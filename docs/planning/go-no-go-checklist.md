@@ -37,7 +37,7 @@ seção 5 de [Plano de Entrega (27/11/2026)](DELIVERY_PLAN_2026_12_05.md) e cons
 ## 3. Ata de Decisão (Preencher em 27/11/2026)
 
 - **Data da reunião:** `____/11/2026`
-- **Commit / Tag candidata avaliada:** `________________`
+- **Commit / Tag candidata avaliada:** `78e65a51cb5e90175858a1a10fe217d4d19f7b60` (`main`, tag `v1.0.0-rc.1`, pré-release publicada em 27/11/2026 via PR #192). Resultados dos critérios nesse SHA na seção 4.
 - **Veredito:**
   - `[ ]` **GO** — Todos os 6 critérios obrigatórios comprovados no commit candidato.
   - `[ ]` **GO COM RESTRIÇÕES** — Critérios 1–4 e 6 comprovados; item 5 substituído ou restrição formalmente aceita e documentada abaixo.
@@ -45,3 +45,24 @@ seção 5 de [Plano de Entrega (27/11/2026)](DELIVERY_PLAN_2026_12_05.md) e cons
 - **Riscos residuais aceitos e responsáveis:**
   - *(Registrar na reunião de 27/11/2026)*
 - **Aprovadores:** Tech Lead (`pedrohpsantos`) e integrantes presentes.
+
+---
+
+## 4. Evidências no SHA candidato `78e65a5` (28/11/2026)
+
+Verificação feita em 28/11/2026 sobre `78e65a51cb5e90175858a1a10fe217d4d19f7b60` (`v1.0.0-rc.1`),
+após a integração de #138, #146 e #147 (via #191), #125 e #189 em `main` (issue #168).
+
+| # | Critério | Resultado em `78e65a5` | Evidência |
+| :- | :--- | :--- | :--- |
+| 1 | Gates de qualidade | **OK** | CI de `main` no SHA: `CI`, `CodeQL`, `Release` e `Scorecard` com `success`. Local (Windows, `uv sync --frozen --all-packages --all-extras`): `pytest backend/tests/` 335 passed / 11 skipped (somente testes que exigem PostgreSQL); `black --check` 80 arquivos sem alteração; `flake8` 0 ocorrências; `npm run lint` OK; `npm test` 24/24; `npm run build` OK. |
+| 2 | Evals com 0 falsos positivos | **OK** | `evals/eval_pipeline.py`: 48/48 verificações, **0** falsos positivos, acurácia 100% (inclui RULE-BNDES-005/006 do #146). |
+| 3 | `make up && make smoke` | **Parcial** | Smoke passa no CI (`Infra / Stack`); execução ao vivo no ambiente de apresentação não registrada. |
+| 4 | Roteiro de demo ponta a ponta | **Parcial (`#63` aberta)** | `test_demo_flow.py` passa no SHA; ensaio ao vivo pendente. |
+| 5 | Segregação na revisão humana | **OK** | `test_reviews.py` e `test_demo_flow.py` passam no SHA. |
+| 6 | Nenhum bloqueador aberto | **A decidir na reunião** | Fechados: #62 (RC1), #102 (CD/GHCR), #104, #60, #162. Abertas com label `bug`: #165 (P1, Maker-Checker), #164 (P1, isolamento de serviços em produção), #169 (P2) e #173 (P2) — classificar como bloqueador ou risco residual aceito. #55 segue aberta (critério 1 não coberto pelo #189). #58 (dataset real) segue aberta: risco residual. |
+
+> **Observação de ambiente:** no clone em `OneDrive\Área de Trabalho`, 7 testes SQLite de
+> `test_migrations.py` falham porque o Alembic não resolve as revisões em caminho com caractere
+> não ASCII (`Área`). Em cópia do mesmo SHA em caminho ASCII e no CI, todos passam; não é defeito
+> do código candidato.
