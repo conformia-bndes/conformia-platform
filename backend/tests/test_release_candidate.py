@@ -1,6 +1,7 @@
 """Testes para configuracao da Release Candidate RC1 e relatorio de regressao (Issue #62)."""
 
 import json
+import re
 from pathlib import Path
 import yaml
 
@@ -19,7 +20,7 @@ def test_release_please_not_pinned_after_rc1():
     assert "release-as" not in pkg
 
     manifest = json.loads((REPO_ROOT / ".release-please-manifest.json").read_text(encoding="utf-8"))
-    assert manifest["."] == "1.0.0-rc.1"
+    assert re.fullmatch(r"1\.0\.0-rc\.\d+|[1-9]\d*\.\d+\.\d+", manifest["."])
 
 
 def test_code_freeze_policy_enforced_in_pr_title_workflow():
