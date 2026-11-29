@@ -383,3 +383,105 @@ def test_local_copy_removal_failure_does_not_break_upload(client, monkeypatch, c
     assert f"doc_id={doc_id}" in caplog.text
     assert "PermissionError" in caplog.text
     assert "certidao_sigilosa" not in caplog.text  # o caminho nao vai ao log
+
+
+def test_worker_removes_local_copy_after_success(db_session, monkeypatch):
+    """AUD-15 (worker): copia baixada do MinIO em UPLOAD_DIR e removida apos sucesso."""
+    from app.core.celery_app import process_document_task
+    from tests.conftest import TestingSessionLocal
+    from tests.synthetic_pdfs import build_native_pdf
+
+    doc_id = "doc-worker-clean-ok"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    pdf_bytes = build_native_pdf(
+        [
+            [
+                "SECRETARIA ESPECIAL DA RECEITA FEDERAL DO BRASIL",
+                "CERTIDAO NEGATIVA DE DEBITOS RELATIVOS AOS TRIBUTOS FEDERAIS "
+                "E A DIVIDA ATIVA DA UNIAO",
+                "CNPJ: 12.345.678/0001-90",
+                "Valida ate: 31/12/2099",
+            ]
+        ]
+    )
+
+    def fake_download(object_name, destination_path):
+        with open(destination_path, "wb") as fh:
+            fh.write(pdf_bytes)
+
+    monkeypatch.setattr("app.core.storage.storage_service.download_file", fake_download)
+
+    result = process_document_task.run(doc_id)
+    assert result["status"] == "COMPLETED"
+    assert os.listdir(os.environ["UPLOAD_DIR"]) == []
+
+
+def test_worker_failure_removes_local_copy_and_hides_internal_details(
+    client, db_session, monkeypatch, caplog
+):
+    """AUD-15 (worker): falha no worker limpa copia local e nao grava str(exc) nos metadados."""
+    from app.core.celery_app import process_document_task
+    from app.idp.extractor import GENERIC_EXTRACTION_ERROR
+    from tests.conftest import TestingSessionLocal
+
+    doc_id = "doc-worker-clean-fail"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    def fake_download(object_name, destination_path):
+        with open(destination_path, "wb") as fh:
+            fh.write(VALID_PDF)
+
+    def broken_extract(self, file_path, document_id=None):
+        raise RuntimeError("SEGREDO_WORKER em /tmp/interno/worker.pdf")
+
+    monkeypatch.setattr("app.core.storage.storage_service.download_file", fake_download)
+    monkeypatch.setattr(DocumentExtractor, "extract", broken_extract)
+    monkeypatch.setattr(
+        process_document_task,
+        "retry",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("retry-disparado")),
+    )
+
+    try:
+        process_document_task.run(doc_id)
+    except RuntimeError:
+        pass
+
+    assert os.listdir(os.environ["UPLOAD_DIR"]) == []
+
+    detail = client.get(f"/api/v1/documents/{doc_id}")
+    processing = client.get(f"/api/v1/documents/{doc_id}/processing")
+    for resp in (detail, processing):
+        assert resp.status_code == 200
+        for forbidden in ("SEGREDO_WORKER", "/tmp", "s3://", "storage_path"):
+            assert forbidden not in resp.text
+
+    err = processing.json()["error"]
+    assert err["message"] == GENERIC_EXTRACTION_ERROR
+    assert err["details"]["error_class"] == "RuntimeError"
+    assert "SEGREDO_WORKER" in caplog.text

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.celery_app import celery, process_document_task
 from app.core.config import settings
 from app.core.security import Principal, require_read_access, require_write_access
-from app.core.storage import storage_service
+from app.core.storage import discard_local_copy, storage_service
 from app.core.upload_timeout import UploadDependencyTimeout, upload_operation_runner
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
@@ -68,20 +68,6 @@ def _log_upload_dependency_failure(dependency: str, exc: Exception, started_at: 
             "Upload dependency unavailable: dependency=%s failure_type=%s",
             dependency,
             failure_type,
-        )
-
-
-def _discard_local_copy(path: str, doc_id: str) -> None:
-    """Remove a copia temporaria do upload; o caminho (com o nome original) nao vai ao log."""
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        logger.warning(
-            "Falha ao remover copia local do upload (doc_id=%s): failure_type=%s",
-            doc_id,
-            type(exc).__name__,
         )
 
 
@@ -301,7 +287,7 @@ def upload_document(
 
         if async_process:
             # O worker baixa o original do MinIO; a copia local ja nao e necessaria.
-            _discard_local_copy(destination_path, doc_id)
+            discard_local_copy(destination_path, doc_id)
 
         # Criacao do registro no banco
         initial_status = (
@@ -410,7 +396,7 @@ def upload_document(
     finally:
         # Rede de seguranca: nenhuma saida (sucesso, 503, erro inesperado) deixa a copia
         # local em disco. No modo sincrono roda apos a extracao, com o arquivo ja fechado.
-        _discard_local_copy(destination_path, doc_id)
+        discard_local_copy(destination_path, doc_id)
 
 
 @router.get(

@@ -78,6 +78,7 @@ def _isolated_upload_dir(monkeypatch, tmp_path):
 
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
+    monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
     monkeypatch.setattr(documents_module, "UPLOAD_DIR", str(upload_dir))
 
 

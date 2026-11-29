@@ -205,7 +205,7 @@ def test_audit_records_real_executor_for_upload_verify_and_worker(
 
     # 3. Propagacao do autor do upload quando o worker Celery avalia o documento
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
-    doc_path = tmp_path / f"{doc_id}_worker_cnd.pdf"
+    doc_path = tmp_path / f"{doc_id}_cnd_real.pdf"
     doc_path.write_bytes(pdf_bytes)
     worker_res = process_document_task(doc_id, str(doc_path))
     assert worker_res["status"] == "COMPLETED"
