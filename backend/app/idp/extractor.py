@@ -1,12 +1,36 @@
 """Document Extractor for PDFs using pdfplumber and Tesseract OCR fallback."""
 
+import io
 import logging
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
 import pdfplumber
+from pypdf import PdfReader
 
 logger = logging.getLogger(__name__)
+
+GENERIC_EXTRACTION_ERROR = "Falha ao extrair conteudo do documento."
+
+
+class ExtractionError(RuntimeError):
+    """
+    Falha de extracao com mensagem publica: o texto da excecao e escrito pelo proprio
+    codigo e pode ir para respostas e metadados. O detalhe tecnico fica so no log.
+    """
+
+    def __init__(self, message: str, code: str = "EXTRACTION_FAILED"):
+        super().__init__(message)
+        self.code = code
+
+
+def count_pdf_pages(content: bytes) -> Optional[int]:
+    """Conta as paginas sem renderizar nada; devolve None se o PDF nao puder ser lido."""
+    try:
+        return len(PdfReader(io.BytesIO(content)).pages)
+    except Exception as exc:
+        logger.warning("Contagem de paginas indisponivel: failure_type=%s", type(exc).__name__)
+        return None
 
 
 class DocumentExtractor:
@@ -16,9 +40,21 @@ class DocumentExtractor:
     - OCR via Tesseract para páginas digitalizadas (scanned) ou com baixa densidade textual.
     """
 
-    def __init__(self, min_char_threshold: int = 50, ocr_lang: str = "por"):
+    def __init__(
+        self,
+        min_char_threshold: int = 50,
+        ocr_lang: str = "por",
+        max_pages: Optional[int] = None,
+    ):
         self.min_char_threshold = min_char_threshold
         self.ocr_lang = ocr_lang
+        if max_pages is None:
+            # Import tardio: o modulo continua importavel sem Settings; o worker, que
+            # instancia DocumentExtractor() sem argumentos, herda o limite configurado.
+            from app.core.config import settings
+
+            max_pages = settings.MAX_PDF_PAGES
+        self.max_pages = max_pages
 
     def extract(self, file_path: str, document_id: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -26,7 +62,8 @@ class DocumentExtractor:
 
         Erros por página ficam em `pages[i]["error"]` (formato ErrorDetail: code, message,
         details) e em `metadata["page_errors"]`. Se NENHUMA página tiver texto legível, ou
-        se o documento inteiro falhar, lança RuntimeError com mensagem legível.
+        se o documento inteiro falhar, lança ExtractionError (subclasse de RuntimeError) com
+        mensagem publica; acima de max_pages, lança ExtractionError antes de qualquer OCR.
         """
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"Arquivo não encontrado: {file_path}")
@@ -39,6 +76,12 @@ class DocumentExtractor:
             with pdfplumber.open(file_path) as pdf:
                 doc_metadata = pdf.metadata or {}
                 total_pages = len(pdf.pages)
+                if total_pages > self.max_pages:
+                    raise ExtractionError(
+                        f"Documento com {total_pages} paginas excede o limite de "
+                        f"{self.max_pages} paginas.",
+                        code="PAGE_LIMIT_EXCEEDED",
+                    )
 
                 for page_idx, page in enumerate(pdf.pages, start=1):
                     page_text = page.extract_text() or ""
@@ -94,7 +137,11 @@ class DocumentExtractor:
             page_errors = [p["error"] for p in extracted_pages if p["error"]]
 
             if extracted_pages and len(page_errors) == len(extracted_pages):
-                raise ValueError("Nenhuma pagina com texto legivel. " + page_errors[0]["message"])
+                # As mensagens por pagina sao escritas por este modulo (sem str(exc)).
+                raise ExtractionError(
+                    "Nenhuma pagina com texto legivel. " + page_errors[0]["message"],
+                    code="NO_LEGIBLE_TEXT",
+                )
 
             return {
                 "document_id": document_id,
@@ -109,12 +156,17 @@ class DocumentExtractor:
                 "full_text": full_text,
             }
 
+        except ExtractionError as e:
+            logger.warning("Extracao documental recusada: code=%s", e.code)
+            raise
         except Exception as e:
             logger.error(
                 f"Falha na extração documental do arquivo {file_path}: {str(e)}",
                 exc_info=True,
             )
-            raise RuntimeError(f"Erro ao extrair conteúdo do documento: {str(e)}") from e
+            # O texto da excecao vai para metadados e respostas (API e worker): so a
+            # mensagem publica; o detalhe tecnico fica no log acima.
+            raise ExtractionError(GENERIC_EXTRACTION_ERROR) from e
 
     def _perform_ocr(self, page, page_idx: int) -> Tuple[str, Optional[str]]:
         """
@@ -127,6 +179,10 @@ class DocumentExtractor:
             img = page.to_image(resolution=300).original
             return pytesseract.image_to_string(img, lang=self.ocr_lang), None
         except Exception as err:
-            message = f"OCR falhou na pagina {page_idx}: {str(err)}"
-            logger.warning(message)
-            return "", message
+            logger.warning(
+                "OCR falhou na pagina %s: failure_type=%s",
+                page_idx,
+                type(err).__name__,
+                exc_info=True,
+            )
+            return "", f"OCR falhou na pagina {page_idx}."

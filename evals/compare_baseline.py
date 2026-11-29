@@ -41,6 +41,7 @@ def build_baseline(report: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "accuracy": metrics["accuracy"],
         "false_positives": metrics["false_positives"],
+        "false_negatives": metrics.get("false_negatives", 0),
         "total_checks": metrics["total_checks"],
         "rules_sha256": report.get("rules_sha256"),
         "datasets_sha256": report.get("datasets_sha256"),
@@ -87,18 +88,25 @@ def compare(report: Dict[str, Any], baseline: Dict[str, Any]) -> Dict[str, Any]:
         "notes": notes,
         "accuracy": metrics["accuracy"],
         "baseline_accuracy": baseline["accuracy"],
+        "false_positives": metrics.get("false_positives", 0),
+        "false_negatives": metrics.get("false_negatives", 0),
     }
 
 
 def render_markdown(result: Dict[str, Any]) -> str:
     status = "Aprovado" if result["ok"] else "Regressao detectada"
+    fp = result.get("false_positives", 0)
+    fn = result.get("false_negatives", 0)
     lines = [
         "### Gate de regressao dos evals",
         "",
-        "| Resultado | Acuracia | Linha de base | Verificacoes novas | Corrigidas |",
-        "| :-- | --: | --: | --: | --: |",
+        (
+            "| Resultado | Acuracia | Linha de base | Falsos Positivos "
+            "| Falsos Negativos | Novas | Corrigidas |"
+        ),
+        "| :-- | --: | --: | --: | --: | --: | --: |",
         f"| **{status}** | {result['accuracy']}% | {result['baseline_accuracy']}% | "
-        f"{len(result['new_checks'])} | {len(result['fixed'])} |",
+        f"{fp} | {fn} | {len(result['new_checks'])} | {len(result['fixed'])} |",
         "",
     ]
     lines += [f"- {e}" for e in result["errors"]]

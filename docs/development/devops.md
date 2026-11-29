@@ -104,13 +104,16 @@ versão, e passam por validação em contêiner durante o próprio job (`import 
 resposta HTTP no Nginx do frontend). A chamada vem do `release-please.yml` porque tags criadas com
 o `GITHUB_TOKEN` não disparam outros workflows.
 
-**Validação pré-release (`workflow_dispatch` com `push=false`)**
+**Validação pré-release (`workflow_dispatch` com `push=false` e gate de CI)**
 
 Antes de publicar uma release ou ao alterar os `Dockerfile`s/`cd.yml`, execute **Actions → CD →
-Run workflow** informando `tag=v0.2.0` (ou a tag alvo) com `push` desligado (`false`, padrão). Os
-dois jobs da matriz (`Deploy (backend)` e `Deploy (frontend)`) constroem as imagens com provenance
-e SBOM, carregam a imagem localmente no runner e validam a inicialização do contêiner sem publicar
-no registro.
+Run workflow** informando `tag=v1.0.0-rc.1` (ou a tag alvo), `push=false` e `verify_ci=true`
+(padrão). O job `Gate de CI da tag` (`verify-ci`, via `scripts/verify_release_ci.py`) consulta a
+API de check-runs do GitHub e **bloqueia o workflow se o check `CI OK` do SHA exato da tag não
+estiver verde (`conclusion == "success"`)**. Com `push=true`, esse gate é obrigatório e não pode
+ser desativado. Em seguida, os dois jobs da matriz (`Deploy (backend)` e `Deploy (frontend)`)
+constroem as imagens com provenance e SBOM, carregam a imagem localmente no runner e validam a
+inicialização do contêiner sem publicar no registro.
 
 **Visibilidade dos pacotes no GHCR**
 
@@ -210,7 +213,27 @@ detecção de chaves privadas e validação de YAML/JSON.
 | :-- | :-- | :-- |
 | Local | `make up` + `make smoke` | `.env` gerado por `make env` com segredos aleatórios; nada versionado |
 | CI | Serviços efêmeros do GitHub Actions | `.env` gerado a cada execução |
-| Demonstração / Produção | `docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d --wait` | Sem `--reload`, com `WEB_CONCURRENCY`, `CELERY_CONCURRENCY`, pool de conexões e frontend Nginx na porta `8080` |
+| Demonstração / Produção | `docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d --wait` | Sem `--reload`, com `WEB_CONCURRENCY`, `CELERY_CONCURRENCY`, pool de conexões e frontend Nginx na porta `8080`; PostgreSQL, Redis e MinIO **sem portas publicadas no host** |
+
+### Isolamento dos serviços de dados e autenticação do Redis (#164)
+
+| Item | Desenvolvimento (`docker-compose.yml`) | Produção (`+ docker-compose.prod.yml`) |
+| :-- | :-- | :-- |
+| PostgreSQL `5432`, Redis `6380`, MinIO `9000`/`9001` | Publicados no host para depuração | `ports: !reset []`: acessíveis só pela rede interna `conformia-net` |
+| Autenticação do Redis | `requirepass` com `REDIS_PASSWORD` | Igual |
+| Imagem do Redis | Fixada por digest (`redis:7-alpine@sha256:...`) | Igual |
+
+- `REDIS_PASSWORD` vem do `.env` (gerado por `make env`, nunca versionado) e entra em `REDIS_URL`,
+  `CELERY_BROKER_URL` e `CELERY_RESULT_BACKEND`. Em um `.env` criado antes desta mudança, rode
+  `bash scripts/setup-env.sh --sync` para acrescentar a variável sem trocar as demais senhas.
+- O job **Infra / Stack** confirma que `redis-cli ping` sem senha responde `NOAUTH`, e o job
+  **Infra / Lint** valida `docker compose config` do perfil de produção.
+- Para inspecionar o banco em produção, use `docker compose exec postgres psql ...` em vez de
+  publicar a porta.
+- A tarefa Celery `process_document` não confia no caminho recebido pelo broker: `file_path` precisa
+  estar dentro de `UPLOAD_DIR` e pertencer ao `document_id`, e o `object_name` do MinIO é derivado
+  do documento persistido.
+- Fora do escopo do repositório (não verificado): regras de firewall/NAT do host.
 
 ### Concorrência, Pool de Conexões e Limites de Recursos
 
@@ -224,6 +247,8 @@ O `infra/docker-compose.yml` define limites explícitos de CPU e memória (`depl
 | `BACKEND_CPU_LIMIT` / `BACKEND_MEMORY_LIMIT` | `2.0` / `1024M` | Limite de recursos do contêiner `backend` |
 | `WORKER_CPU_LIMIT` / `WORKER_MEMORY_LIMIT` | `2.0` / `2048M` | Limite de recursos do contêiner `worker` (dimensionado para ~900 MB por processo OCR) |
 | `FRONTEND_CPU_LIMIT` / `FRONTEND_MEMORY_LIMIT` | `1.0` / `512M` | Limite de recursos do contêiner `frontend` |
+| `MAX_PDF_PAGES` | `50` | Limite máximo de páginas por PDF aceito no upload (HTTP `413`) e antes do OCR no extrator |
+| `PROCESSING_TIMEOUT_SECONDS` | `900` | Prazo máximo (em segundos) para um documento permanecer em `PROCESSING` antes de expirar para `EXTRACTION_FAILED` |
 
 !!! danger "Antes da demonstração"
     O `.env` gerado por `make env` vem do perfil de desenvolvimento local (`ENVIRONMENT=development`,
@@ -231,18 +256,98 @@ O `infra/docker-compose.yml` define limites explícitos de CPU e memória (`depl
     revisão humana). No ambiente de demonstração, ajuste esses três valores
     (`ENVIRONMENT=production`, `DEBUG=False`, `ALLOW_ANONYMOUS_ACCESS=false`) e cadastre os
     analistas em `API_USERS` (`python backend/scripts/create_api_user.py <user_id> ANALISTA`).
-    Em `production`, a aplicação recusa iniciar com `DEBUG` ou acesso anônimo ativos.
+    Em `production`, a aplicação recusa iniciar com `DEBUG` ou acesso anônimo ativos e oculta
+    a documentação interativa (`/docs`, `/redoc` e `/api/v1/openapi.json` retornam HTTP 404).
+
+### Runbook: Documentação Interativa da API e Terminação TLS 1.3 (#172 / RNF01)
+
+#### 1. Ocultação de `/docs`, `/redoc` e `/api/v1/openapi.json` em Produção (AUD-18b)
+
+- **Decisão registrada:** com `ENVIRONMENT=production`, a fábrica `create_app()` em `backend/app/main.py` define `docs_url=None`, `redoc_url=None` e `openapi_url=None` (além de bloqueio em middleware HTTP retornando `404 Not Found` para `/docs`, `/redoc` e `/api/v1/openapi.json`).
+- **Ambientes de desenvolvimento e CI (`development` e `test`):** os três endpoints permanecem ativos (`200 OK`), garantindo que a etapa **Fuzz de contrato da API (Schemathesis)** do workflow `ci-infra.yml` continue consumindo `http://127.0.0.1:8000/api/v1/openapi.json`.
+
+#### 2. Localização e Administração da Terminação TLS 1.3 (AUD-18c / RNF01)
+
+O Nginx interno do contêiner `frontend` (`infra/nginx.conf`) escuta somente HTTP na porta `8080` sem privilégio (`UID 101`) e não realiza terminação TLS. A terminação TLS 1.3 (requisito **RNF01**) ocorre na camada de borda externa conforme a topologia de cada ambiente:
+
+| Ambiente / Superfície | Onde termina o TLS 1.3 | Quem administra | Destino interno (upstream) |
+| :-- | :-- | :-- | :-- |
+| **Portal de Documentação e Relatórios de Qualidade** (`https://conformia-bndes.github.io/conformia-platform/`) | Proxy/CDN de borda gerenciado do GitHub Pages (Fastly / certificado Let's Encrypt `CN=*.github.io` na porta `443/tcp`) | Time `@conformia-bndes/maintainers` (Tech Lead: `pedrohpsantos`) | Artefato estático publicado pelo workflow `docs.yml` |
+| **Implantação / Demonstração Remota da Aplicação** (`docker-compose.yml` + `docker-compose.prod.yml`) | Proxy reverso / balanceador de borda externo do host ou nuvem (Nginx/Caddy/ALB na porta `443/tcp` com `ssl_protocols TLSv1.3;`) | Time `@conformia-bndes/devops` (`pedrohpsantos`, `arthurmgl99`) | `http://127.0.0.1:8080` (SPA) e `http://127.0.0.1:8000` (API FastAPI) |
+| **Demonstração Local em Estação Única** ([Roteiro de Demonstração](../planning/demo-script.md)) | Sem tráfego em rede externa; comunicação restrita à interface de loopback (`127.0.0.1:8080` e `127.0.0.1:8000`) | Operador da estação / `@conformia-bndes/devops` | `127.0.0.1` (loopback local) |
+
+#### 3. Procedimento de Verificação e Evidência (`openssl s_client`)
+
+Para comprovar a negociação estrita de **TLS 1.3** em qualquer endpoint publicado na porta `443`:
+
+```bash
+openssl s_client -connect <host>:443 -servername <host> -tls1_3 </dev/null
+```
+
+Critérios de aprovação na saída do comando:
+
+- `Protocol  : TLSv1.3` (ou `New, TLSv1.3, Cipher is TLS_AES_...`);
+- `Verify return code: 0 (ok)`.
+
+Evidência coletada contra o endpoint público publicado do projeto (`conformia-bndes.github.io:443`, sem segredos ou tickets de sessão):
+
+```text
+$ openssl s_client -connect conformia-bndes.github.io:443 -servername conformia-bndes.github.io -tls1_3 </dev/null
+CONNECTED(0000019C)
+depth=3 C=US, O=Internet Security Research Group, CN=ISRG Root X1
+verify return:1
+depth=2 C=US, O=ISRG, CN=Root YR
+verify return:1
+depth=1 C=US, O=Let's Encrypt, CN=YR1
+verify return:1
+depth=0 CN=*.github.io
+verify return:1
+---
+Certificate chain
+ 0 s:CN=*.github.io
+   i:C=US, O=Let's Encrypt, CN=YR1
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Sep 30 23:44:46 2026 GMT; NotAfter: Dec 29 23:44:45 2026 GMT
+---
+No client certificate CA names sent
+Peer signing digest: SHA256
+Peer signature type: rsa_pss_rsae_sha256
+Negotiated TLS1.3 group: X25519MLKEM768
+---
+SSL handshake has read 5772 bytes and written 1556 bytes
+Verification: OK
+---
+New, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256
+Protocol: TLSv1.3
+Server public key is 2048 bit
+This TLS version forbids renegotiation.
+Compression: NONE
+Expansion: NONE
+Verify return code: 0 (ok)
+```
 
 ---
 
-## 5. Release e rollback
+## 5. Runbook Reproduzível de Release e Rollback
 
-**Release**
+**Runbook Reproduzível de Release**
 
-1. Promover `dev` para `main` por PR.
-2. O release-please atualiza o PR de release (versão em `pyproject.toml`,
-   `backend/pyproject.toml`, `frontend/package.json` e `config.py`, mais o CHANGELOG).
-3. Merge do PR de release → tag `vX.Y.Z` e GitHub Release.
+1. **Conferir PRs e qualidade em `dev`:** garantir `gh pr list --state open` sem PRs bloqueadores
+   pendentes e `CI OK` verde no HEAD de `dev`.
+2. **Promover `dev` → `main` por PR:** abrir PR de `dev` para `main`, aguardar `CI OK` verde e
+   obter aprovação de par (ou registrar exceção conforme [Governança](governance.md)).
+3. **Revisar o PR automático do `release-please`:** conferir versão semântica (`pyproject.toml`,
+   `backend/pyproject.toml`, `frontend/package.json`, `backend/app/core/config.py`) e `CHANGELOG.md`;
+   confirmar `CI OK` verde no PR.
+4. **Fazer merge do PR de release:** o `release-please.yml` cria a tag `vX.Y.Z`, publica o GitHub
+   Release e aciona `cd.yml` com `push: true` e `verify_ci: true`.
+5. **Validar gate de CI e publicação no GHCR:**
+   - Confirmar job `Gate de CI da tag` (`verify-ci`) verde para o SHA exato da tag `vX.Y.Z`.
+   - Confirmar `Deploy (backend)` e `Deploy (frontend)` verdes (build, validação em contêiner e
+     `docker pull` das tags `vX.Y.Z` e `latest`).
+   - Em simulação sem publicação (`workflow_dispatch`), executar `gh workflow run cd.yml -f tag=v1.0.0-rc.1 -f push=false -f verify_ci=true`.
+6. **Sincronizar `main` → `dev`:** abrir PR de sincronização para manter versão e `CHANGELOG.md`
+   alinhados em `dev`.
 
 **Rollback**
 
