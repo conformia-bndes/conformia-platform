@@ -1,7 +1,9 @@
 # Relatório de Validação
 
-Execução mais recente registrada: **13/11/2026**, branch de integração `dev` (seção 4). A validação
-de infraestrutura, fila e OCR integrada em 22/11 (PR #123) está na seção 5.
+Execução mais recente registrada: **29/11/2026**, branch de integração `dev`
+([`73176e4`](https://github.com/conformia-bndes/conformia-platform/commit/73176e405b437eadac34db069e73b87d11d460e8),
+seção 6) e RC1 `v1.0.0-rc.1` (`78e65a5` em `main`). As validações anteriores de 13/11 (seção 4) e
+infraestrutura/OCR de 22/11 (PR #123, seção 5) permanecem preservadas abaixo.
 
 As seções 1 a 3 são **histórico da auditoria de 29/10/2026**: base `d76f41c` na antiga branch
 de integração `developer` (hoje `dev`), working tree limpa no início. Ambiente daquela execução:
@@ -173,7 +175,37 @@ Execução com Docker ativo e validação contínua nos workflows `ci-infra.yml`
 
 ---
 
-## 6. Limitações desta validação
+## 6. Consolidação Final Pós-RC1 e Pré-v1.0.0 (Issues #64 e #168) — 29/11/2026
+
+Base técnica verificada em **29/11/2026**: `origin/dev` no commit
+[`73176e405b437eadac34db069e73b87d11d460e8`](https://github.com/conformia-bndes/conformia-platform/commit/73176e405b437eadac34db069e73b87d11d460e8)
+(após integração dos PRs `#195`–`#215`, fechando as pendências técnicas de `#55`, `#162`, `#163`,
+`#164`, `#165`, `#166`, `#167`, `#169`, `#170`, `#171`, `#172`, `#173`, `#174`, `#199` e desbloqueio
+do teste pós-RC1 em `#214`). O PR documental de consolidação altera apenas arquivos Markdown em
+`docs/planning/`.
+
+| Verificação | Referência / Comando | Resultado |
+| :--- | :--- | :--- |
+| **CI completo em `dev` (`73176e4`)** | GitHub Actions run [46227310581](https://github.com/conformia-bndes/conformia-platform/actions/runs/46227310581) | **Sucesso** (`CI OK`, `Backend / Backend OK`, `Frontend / Frontend OK`, `Infra / Infra OK`, `Docs` verdes) |
+| **CodeQL em `dev` (`73176e4`)** | GitHub Actions run [46227310462](https://github.com/conformia-bndes/conformia-platform/actions/runs/46227310462) | **Sucesso** (`actions`, `javascript-typescript`, `python` sem alertas) |
+| **Testes backend e cobertura (`pytest`)** | CI `Backend / Test (3.11)` e `(3.12)` com PostgreSQL 16 + Tesseract; host Windows `uv run --frozen pytest backend/tests/ -q` | **Sucesso**: `503` testes coletados, cobertura global **93,17%** (`2182` statements, `149` miss). No host Windows sem PostgreSQL/Tesseract: `13` skips esperados (`2` OCR + `11` migrations PG) |
+| **Migrations `001`–`003` em PostgreSQL 16 real (`#167`)** | `MIGRATION_TEST_DATABASE_URL=postgresql+psycopg2://... pytest backend/tests/test_migrations.py -v` contra `postgres:16-alpine` | **PASS**: `23 passed, 0 skipped` (triggers PL/pgSQL `audit_logs` / `review_events` + `CHECK` constraints comprovados em banco real) |
+| **Formatação e Lint (`black`, `flake8`)** | `uv run --frozen black --check backend/ docs_hooks/ evals/ scripts/` e `flake8 --max-line-length=100` | **PASS**: `94` arquivos sem alterações; `0` apontamentos no `flake8` |
+| **Evals (`#162`, `#165`, `#166`)** | `uv run --frozen python evals/eval_pipeline.py` + `evals/compare_baseline.py` | **PASS**: **62/62 verificações** (`100,00%`), **0 falsos positivos**, **0 falsos negativos**, sem regressão contra `evals/baseline.json` (LLM desativada: regras `HYBRID` terminam em revisão manual) |
+| **Frontend (`eslint`, `tsc`, `vitest`, `build`)** | `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build` | **PASS**: `0` warnings no lint, tipagem limpa, **26 passed** em `3` arquivos, build Vite OK (`348,30 kB` JS / `33,15 kB` CSS) |
+| **Docker Compose dev (`smoke_test.py` e OCR)** | `docker compose --env-file ... -f infra/docker-compose.yml up -d --wait`, `smoke_test.py` e `validate_ocr_container.py` | **Código 0**: `1/6 health` (`database`, `redis`, `minio` healthy) -> `2/6 upload` -> `3/6 worker SUCCESS` (`COMPLETED`) -> `5/6 laudo COMPLIANT` -> `6/6 revisão FINAL` (`smoke.maker` / `smoke.checker`); `[ocr-check] OK - method=ocr type=CND_FEDERAL` |
+| **Perfil Compose de Produção (`#164`, `#215`)** | `docker compose --env-file ... -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d --wait` | **OK**: `!override` publica `conformia-frontend` em `0.0.0.0:8080->8080/tcp` (`GET http://127.0.0.1:8080/` -> HTTP `200`); `postgres`, `redis` e `minio` sem portas publicadas no host |
+| **Stack de Infraestrutura no CI (`Infra / Stack`)** | CI `ci-infra.yml` no run `46227310581` | **Sucesso**: Redis autenticado (`NOAUTH` sem senha), `smoke_test.py`, Schemathesis, k6, resiliência de dependências e scans Trivy verdes |
+| **Documentação (`mkdocs`)** | `uv run --frozen mkdocs build --strict` | **Sucesso**: documentação compilada sem avisos ou links quebrados |
+
+> **Observação de ambiente Windows:** em clones locais sob diretórios com caracteres não ASCII
+> (ex.: `OneDrive\Área de Trabalho`), testes SQLite do Alembic em `test_migrations.py` podem falhar
+> por resolução de caminho do próprio Alembic; em caminho ASCII e no CI (`ubuntu-latest`), todos
+> executam integralmente (`23 passed, 0 skipped` em PostgreSQL 16).
+
+---
+
+## 7. Limitações desta validação
 
 1. Histórico (29/10): nenhum teste com serviços reais. Desde o PR #95 o smoke do CI exercita
    PostgreSQL, Redis, MinIO e o worker pela fila; o registro manual está na seção 5 (PR #123).
