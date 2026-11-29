@@ -215,9 +215,7 @@ def process_document_task(
                 public_message = (
                     str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
                 )
-                error_code = (
-                    exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
-                )
+                error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
                 doc.status = "EXTRACTION_FAILED"
                 doc.extracted_metadata = {
                     "error": public_message,
