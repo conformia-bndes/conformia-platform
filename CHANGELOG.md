@@ -5,6 +5,52 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.0.0](https://github.com/conformia-bndes/conformia-platform/compare/v1.0.0-rc.1...v1.0.0) (2026-11-29)
+
+
+### Corrigido
+
+* **api,worker:** completar limpeza local e sanitizacao de erros no worker ([#169](https://github.com/conformia-bndes/conformia-platform/issues/169)) ([b9375d0](https://github.com/conformia-bndes/conformia-platform/commit/b9375d059826eb6c16839776687c6df8adaeda5c))
+* **api,worker:** endurecer upload, worker e OCR (AUD-15) ([#169](https://github.com/conformia-bndes/conformia-platform/issues/169)) ([76439d1](https://github.com/conformia-bndes/conformia-platform/commit/76439d1597ecadbec120024248a3d00cf96e45e7))
+* **api:** endurecer upload (modo sincrono, limite de paginas, copia local e erros) ([3193078](https://github.com/conformia-bndes/conformia-platform/commit/3193078b9c4b82c0724204b3e12b8faf0194cc2e))
+* **backend:** alinhar teste de auditoria do worker ao UPLOAD_DIR validado ([#164](https://github.com/conformia-bndes/conformia-platform/issues/164)) ([af21da7](https://github.com/conformia-bndes/conformia-platform/commit/af21da7327fada3dd1879cf52e25bcea29534bf7))
+* **idp:** limitar paginas e usar mensagens publicas no extrator ([76b2a77](https://github.com/conformia-bndes/conformia-platform/commit/76b2a7750fd4e5a14e26205a512678882efc4e3c))
+* **infra:** usar !override no compose de producao para expor frontend e rules ([#164](https://github.com/conformia-bndes/conformia-platform/issues/164)) ([73176e4](https://github.com/conformia-bndes/conformia-platform/commit/73176e405b437eadac34db069e73b87d11d460e8))
+* **infra:** usar !override no compose de producao para expor frontend e rules ([#164](https://github.com/conformia-bndes/conformia-platform/issues/164)) ([f0b8956](https://github.com/conformia-bndes/conformia-platform/commit/f0b895683a6fa0762a9c20e9d014be6d9b35b1b2))
+* **reviews,compliance:** bloqueia reavaliacao HTTP 409 durante revisao pendente ou finalizada ([#199](https://github.com/conformia-bndes/conformia-platform/issues/199)) ([279a6fa](https://github.com/conformia-bndes/conformia-platform/commit/279a6fa8bab703c5158f2d42fc5ac081dc95371c))
+* **reviews,compliance:** bloqueia reavaliacao HTTP 409 durante revisao pendente ou finalizada ([#199](https://github.com/conformia-bndes/conformia-platform/issues/199)) ([10fa6b9](https://github.com/conformia-bndes/conformia-platform/commit/10fa6b9a1edc30bc5b4025e86d784f1524a42610))
+* **rules,frontend:** exibir trecho literal e pagina por regra no laudo ([#55](https://github.com/conformia-bndes/conformia-platform/issues/55)) ([e8f4d75](https://github.com/conformia-bndes/conformia-platform/commit/e8f4d75fbccbe83bc30f3a6ca045ec6b0b3834da))
+* **rules,frontend:** exibir trecho literal e pagina por regra no laudo ([#55](https://github.com/conformia-bndes/conformia-platform/issues/55)) ([0b28ab1](https://github.com/conformia-bndes/conformia-platform/commit/0b28ab1183784090291022ee7db246a1f625ae90))
+* **rules:** unificar validade multipla, ampliar termos impeditivos e validar regex_patterns ([54242e6](https://github.com/conformia-bndes/conformia-platform/commit/54242e67882d9d87a680507df00d662239c90401))
+* **rules:** unificar validade multipla, ampliar termos impeditivos e validar regex_patterns ([1319d30](https://github.com/conformia-bndes/conformia-platform/commit/1319d30b047f870b9d888580604c70a9d7893184)), closes [#162](https://github.com/conformia-bndes/conformia-platform/issues/162)
+* **test:** permitir avanco de versao pos-rc1 no release-please ([561d461](https://github.com/conformia-bndes/conformia-platform/commit/561d46137c121b92852a41640056613a4bb04ff7))
+* **test:** permitir avanco de versao pos-rc1 no release-please ([5b917d9](https://github.com/conformia-bndes/conformia-platform/commit/5b917d9f4b4c1e745513d0421457eddc4fd1cad8))
+* **worker:** confirmacao tardia, retry seletivo, guard de status e timeout ([#173](https://github.com/conformia-bndes/conformia-platform/issues/173)) ([0f9b142](https://github.com/conformia-bndes/conformia-platform/commit/0f9b142c796b346a2ceec6dd2093fe34bbb016d3))
+* **worker:** confirmacao tardia, retry seletivo, guard de status e timeout ([#173](https://github.com/conformia-bndes/conformia-platform/issues/173)) ([85c944f](https://github.com/conformia-bndes/conformia-platform/commit/85c944f460ab97a9630da77058f3d0fabc19d5ad))
+
+
+### Seguranca
+
+* **ai:** delimitar documento nao confiavel, fatiar truncamento e reforcar grounding ([#165](https://github.com/conformia-bndes/conformia-platform/issues/165)) ([73e0243](https://github.com/conformia-bndes/conformia-platform/commit/73e0243c0dc4f5834f8299de5425ab026af9725f))
+* **auth,audit:** impor RBAC por rota, executor real na auditoria e ADR-005 ([0d16838](https://github.com/conformia-bndes/conformia-platform/commit/0d16838d0ae89e1ff691deb398845927f5d4446b)), closes [#163](https://github.com/conformia-bndes/conformia-platform/issues/163)
+* **db:** impor triggers append-only e CHECK constraints na migration 003 (RNF03) ([11fa416](https://github.com/conformia-bndes/conformia-platform/commit/11fa416587b8b6b7b799f683b1446b0536493ee3)), closes [#167](https://github.com/conformia-bndes/conformia-platform/issues/167)
+
+
+### Documentacao
+
+* **demo:** atualizar roteiro executavel, plano B de API e validacao de amostras ficticias ([b464167](https://github.com/conformia-bndes/conformia-platform/commit/b464167f38610a3d77cf973f97ee4e628fc25ca8)), closes [#63](https://github.com/conformia-bndes/conformia-platform/issues/63)
+* **demo:** registra evidencias do ensaio ao vivo com Docker e OCR ([#63](https://github.com/conformia-bndes/conformia-platform/issues/63)) ([f4a788d](https://github.com/conformia-bndes/conformia-platform/commit/f4a788dc845476f19a9a2e872eca459b79c2dce6))
+* **demo:** restaurar itens manuais pendentes do ensaio com apresentadores ([#63](https://github.com/conformia-bndes/conformia-platform/issues/63)) ([b5369a7](https://github.com/conformia-bndes/conformia-platform/commit/b5369a7dbcf17ce078ecbae6a10d7a0b342e1b21))
+* **demo:** restaurar itens manuais pendentes do ensaio com apresentadores ([#63](https://github.com/conformia-bndes/conformia-platform/issues/63)) ([f4a2576](https://github.com/conformia-bndes/conformia-platform/commit/f4a2576078ddaa49541a9e2921b010c591ea5123))
+* **demo:** roteiro cronometrado de 5 atos, plano B de OCR e suite de ensaio ([#63](https://github.com/conformia-bndes/conformia-platform/issues/63)) ([1b46587](https://github.com/conformia-bndes/conformia-platform/commit/1b4658778e42e6fa5c07adc81ee6fd1857b6d256))
+* **frontend:** documentar identidade visual institucional BNDES com amostras ([035c255](https://github.com/conformia-bndes/conformia-platform/commit/035c255c9944944f2b4e8cc4ffaebfcf25612138))
+* **frontend:** documentar identidade visual institucional BNDES com amostras ([292d33a](https://github.com/conformia-bndes/conformia-platform/commit/292d33a0ce4a9b15934a29b169c723bfa31d0c9b))
+* **governance:** registrar bypass_mode pull_request aplicado e corte v1.0.0 ([#171](https://github.com/conformia-bndes/conformia-platform/issues/171)) ([a7d35b0](https://github.com/conformia-bndes/conformia-platform/commit/a7d35b0de2359c700ff71a3e5e94ae44dce8b925))
+* **governance:** registrar bypass_mode pull_request aplicado e corte v1.0.0 ([#171](https://github.com/conformia-bndes/conformia-platform/issues/171)) ([02bf752](https://github.com/conformia-bndes/conformia-platform/commit/02bf7521291ad34b8a78697d3b55e5d5b35b2468))
+* **main:** sincronizar governance e preparar corte v1.0.0 ([387d250](https://github.com/conformia-bndes/conformia-platform/commit/387d250a2b1e949ebdadc58ba0fd0183c1d368ad))
+* **planning:** consolidar evidencias finais, SHA candidato e ata Go/No-Go ([#168](https://github.com/conformia-bndes/conformia-platform/issues/168), [#64](https://github.com/conformia-bndes/conformia-platform/issues/64)) ([fce1767](https://github.com/conformia-bndes/conformia-platform/commit/fce17679f308291ccc52b67e3b26ee2bd59da340))
+* **planning:** consolidar evidencias finais, SHA candidato e ata Go/No-Go ([#168](https://github.com/conformia-bndes/conformia-platform/issues/168), [#64](https://github.com/conformia-bndes/conformia-platform/issues/64)) ([8ee4ae0](https://github.com/conformia-bndes/conformia-platform/commit/8ee4ae07ee745059c12f7723cd24ce98f5de8f0b))
+
 ## [1.0.0-rc.1](https://github.com/conformia-bndes/conformia-platform/compare/v0.4.1...v1.0.0-rc.1) (2026-11-27)
 
 
