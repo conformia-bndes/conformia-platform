@@ -187,6 +187,8 @@ class Settings(BaseSettings):
     # Prazo maximo para documento em PROCESSING antes de expirar para EXTRACTION_FAILED
     # (deve superar task_time_limit=600s do worker Celery).
     PROCESSING_TIMEOUT_SECONDS: int = Field(default=900, ge=30)
+    # RF14 (#151): antecedencia, em dias, para listar e avisar certidoes proximas do vencimento.
+    EXPIRY_ALERT_DAYS: int = Field(default=30, ge=1, le=365)
 
     # IA e Avaliações Semânticas (LLM)
     OPENAI_API_KEY: Union[str, None] = None
