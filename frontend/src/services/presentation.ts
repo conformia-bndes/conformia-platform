@@ -226,6 +226,52 @@ export interface FormattedRuleEvidence {
   displayValue: string;
 }
 
+export interface RuleCitation {
+  text: string;
+  page: number | null;
+  matchedTerm?: string;
+}
+
+/** Extrai citações literais e respectivas páginas da evidência de uma regra (RF08 / #55). */
+export function extractRuleCitations(
+  evidence: Record<string, unknown> | null | undefined,
+): RuleCitation[] {
+  if (!evidence) return [];
+
+  const rawCitations = evidence.citations;
+  const citations: RuleCitation[] = [];
+  if (Array.isArray(rawCitations)) {
+    for (const item of rawCitations) {
+      if (typeof item === 'object' && item !== null) {
+        const record = item as Record<string, unknown>;
+        const text = typeof record.text === 'string' ? record.text.trim() : '';
+        if (!text) continue;
+        const page =
+          typeof record.page === 'number' && Number.isFinite(record.page) && record.page >= 1
+            ? Math.trunc(record.page)
+            : null;
+        const matchedTerm =
+          typeof record.matched_term === 'string' && record.matched_term.trim()
+            ? record.matched_term.trim()
+            : undefined;
+        citations.push({ text, page, matchedTerm });
+      }
+    }
+  }
+
+  if (citations.length === 0) {
+    const makerOutput = evidence.maker_output;
+    if (typeof makerOutput === 'object' && makerOutput !== null) {
+      const quote = (makerOutput as Record<string, unknown>).extracted_value;
+      if (typeof quote === 'string' && quote.trim()) {
+        citations.push({ text: quote.trim(), page: null });
+      }
+    }
+  }
+
+  return citations;
+}
+
 /** Formata o dicionário de evidência por regra para exibição legível sem [object Object]. */
 export function formatRuleEvidenceEntries(
   evidence: Record<string, unknown> | null | undefined,
@@ -233,7 +279,8 @@ export function formatRuleEvidenceEntries(
   if (!evidence) return [];
 
   return Object.entries(evidence)
-    .filter(([, value]) => {
+    .filter(([key, value]) => {
+      if (key === 'citations') return false;
       if (value === null || value === undefined) return false;
       if (Array.isArray(value) && value.length === 0) return false;
       return true;
