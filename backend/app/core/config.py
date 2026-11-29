@@ -171,6 +171,8 @@ class Settings(BaseSettings):
     # Motor de Regras e IDP
     RULES_PATH: str = "/rules/schemas"
     TESSERACT_CMD: Union[str, None] = None
+    # Teto de paginas por PDF: acima dele o upload e recusado (413) antes de qualquer OCR.
+    MAX_PDF_PAGES: int = Field(default=50, ge=1)
 
     # IA e Avaliações Semânticas (LLM)
     OPENAI_API_KEY: Union[str, None] = None
