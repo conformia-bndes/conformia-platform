@@ -20,7 +20,12 @@ from app.core.upload_timeout import UploadDependencyTimeout, upload_operation_ru
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
 from app.db.session import get_db
-from app.idp.extractor import DocumentExtractor
+from app.idp.extractor import (
+    GENERIC_EXTRACTION_ERROR,
+    DocumentExtractor,
+    ExtractionError,
+    count_pdf_pages,
+)
 from app.idp.parser import (
     build_processing_status_response,
     extract_fields_and_evidence,
@@ -63,6 +68,20 @@ def _log_upload_dependency_failure(dependency: str, exc: Exception, started_at: 
             "Upload dependency unavailable: dependency=%s failure_type=%s",
             dependency,
             failure_type,
+        )
+
+
+def _discard_local_copy(path: str, doc_id: str) -> None:
+    """Remove a copia temporaria do upload; o caminho (com o nome original) nao vai ao log."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        logger.warning(
+            "Falha ao remover copia local do upload (doc_id=%s): failure_type=%s",
+            doc_id,
+            type(exc).__name__,
         )
 
 
@@ -154,7 +173,7 @@ PROCESSING_EXAMPLES: Dict[str, Dict[str, Any]] = {
             "extraction": None,
             "error": {
                 "code": "EXTRACTION_FAILED",
-                "message": "Erro ao extrair conteudo do documento: Arquivo corrompido.",
+                "message": "Falha ao extrair conteudo do documento.",
                 "details": {
                     "stage": "pdfplumber_parsing",
                     "error_class": "RuntimeError",
@@ -180,7 +199,8 @@ def upload_document(
         True,
         description=(
             "Despacha o processamento ao worker Celery (padrao) e retorna 'task_id'. "
-            "Use false apenas para depuracao: executa a extracao dentro da requisicao."
+            "Use false apenas para depuracao: executa a extracao dentro da requisicao. "
+            "Indisponivel com ENVIRONMENT=production."
         ),
     ),
     db: Session = Depends(get_db),
@@ -192,6 +212,13 @@ def upload_document(
     async_process=false). O estado pode ser consultado em GET /documents/{id} ou
     GET /documents/tasks/{task_id}.
     """
+    # O modo sincrono roda o OCR dentro da requisicao: so para depuracao, nunca em producao.
+    if not async_process and settings.ENVIRONMENT == "production":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Processamento sincrono (async_process=false) indisponivel em producao.",
+        )
+
     deadline_started = time.monotonic()
     deadline = deadline_started + settings.UPLOAD_TOTAL_TIMEOUT_SECONDS
 
@@ -223,6 +250,18 @@ def upload_document(
             detail="Arquivo fornecido nao possui assinatura binaria valida de PDF (%PDF-).",
         )
 
+    # Contagem barata (sem renderizar) antes de disco, MinIO e fila. Se o PDF nao puder
+    # ser contado, segue: o extrator tambem aplica o limite antes de qualquer OCR.
+    total_pages = count_pdf_pages(content)
+    if total_pages is not None and total_pages > settings.MAX_PDF_PAGES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=(
+                f"Documento com {total_pages} paginas excede o limite de "
+                f"{settings.MAX_PDF_PAGES} paginas."
+            ),
+        )
+
     doc_id = str(uuid.uuid4())
     safe_filename = f"{doc_id}_{os.path.basename(file.filename)}"
     destination_path = os.path.join(UPLOAD_DIR, safe_filename)
@@ -239,127 +278,139 @@ def upload_document(
             detail="Falha ao processar o upload.",
         )
 
-    # Upload para o MinIO / S3 com fallback para armazenamento local
-    storage_path = destination_path
     try:
-        storage_path = upload_operation_runner.run(
-            lambda cancellation_event: storage_service.upload_file(
-                file_data=content,
-                object_name=safe_filename,
-                content_type=file.content_type or "application/pdf",
-                cancellation_event=cancellation_event,
-            ),
-            deadline,
-        )
-    except Exception as storage_err:
-        _log_upload_dependency_failure("minio", storage_err, deadline_started)
+        # Upload para o MinIO / S3: a unica copia duravel do original.
+        try:
+            storage_path = upload_operation_runner.run(
+                lambda cancellation_event: storage_service.upload_file(
+                    file_data=content,
+                    object_name=safe_filename,
+                    content_type=file.content_type or "application/pdf",
+                    cancellation_event=cancellation_event,
+                ),
+                deadline,
+            )
+        except Exception as storage_err:
+            _log_upload_dependency_failure("minio", storage_err, deadline_started)
+            # A copia local e descartada (finally abaixo): sem o MinIO o documento ficaria
+            # sem nenhum original, entao os dois modos recusam o upload.
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Servico temporariamente indisponivel. Tente novamente em instantes.",
+            )
+
         if async_process:
-            # O worker roda em outro container e so enxerga o arquivo via MinIO.
-            os.remove(destination_path)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Servico temporariamente indisponivel. Tente novamente em instantes.",
-            )
+            # O worker baixa o original do MinIO; a copia local ja nao e necessaria.
+            _discard_local_copy(destination_path, doc_id)
 
-    # Criacao do registro no banco
-    initial_status = (
-        ProcessingStatus.PROCESSING.value if async_process else ProcessingStatus.PENDING.value
-    )
-    doc = Document(
-        id=doc_id,
-        filename=safe_filename,
-        original_filename=file.filename,
-        content_type=file.content_type or "application/pdf",
-        file_size=file_size,
-        storage_path=storage_path,
-        status=initial_status,
-    )
-    db.add(doc)
-    # RF10: o hash fixa a identidade do arquivo e o executor real fica na trilha.
-    file_sha256 = hashlib.sha256(content).hexdigest()
-    actor_id = principal.user_id if isinstance(principal, Principal) else "API_UPLOAD"
-    actor_role = principal.role if isinstance(principal, Principal) else None
-    upload_details: Dict[str, Any] = {
-        "sha256": file_sha256,
-        "file_size": file_size,
-        "content_type": doc.content_type,
-    }
-    if actor_role:
-        upload_details["actor_role"] = actor_role
-    db.add(
-        AuditLog(
-            entity_type="DOCUMENT",
-            entity_id=doc_id,
-            action="DOCUMENT_UPLOADED",
-            performed_by=actor_id,
-            details=upload_details,
+        # Criacao do registro no banco
+        initial_status = (
+            ProcessingStatus.PROCESSING.value if async_process else ProcessingStatus.PENDING.value
         )
-    )
-    db.commit()
-    db.refresh(doc)
-
-    task_id = None
-    if async_process:
-        try:
-            # The worker does not guard EXTRACTION_FAILED; a publish may arrive after timeout.
-            def dispatch_task(cancellation_event):
-                if cancellation_event.is_set():
-                    raise UploadDependencyTimeout
-                return process_document_task.delay(doc.id, destination_path, safe_filename)
-
-            task_id = upload_operation_runner.run(dispatch_task, deadline).id
-        except Exception as task_err:
-            _log_upload_dependency_failure("redis", task_err, deadline_started)
-            doc.status = "EXTRACTION_FAILED"
-            doc.extracted_metadata = {"error": "Fila de processamento indisponivel."}
-            db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Servico temporariamente indisponivel. Tente novamente em instantes.",
+        doc = Document(
+            id=doc_id,
+            filename=safe_filename,
+            original_filename=file.filename,
+            content_type=file.content_type or "application/pdf",
+            file_size=file_size,
+            storage_path=storage_path,
+            status=initial_status,
+        )
+        db.add(doc)
+        # RF10: o hash fixa a identidade do arquivo e o executor real fica na trilha.
+        file_sha256 = hashlib.sha256(content).hexdigest()
+        actor_id = principal.user_id if isinstance(principal, Principal) else "API_UPLOAD"
+        actor_role = principal.role if isinstance(principal, Principal) else None
+        upload_details: Dict[str, Any] = {
+            "sha256": file_sha256,
+            "file_size": file_size,
+            "content_type": doc.content_type,
+        }
+        if actor_role:
+            upload_details["actor_role"] = actor_role
+        db.add(
+            AuditLog(
+                entity_type="DOCUMENT",
+                entity_id=doc_id,
+                action="DOCUMENT_UPLOADED",
+                performed_by=actor_id,
+                details=upload_details,
             )
-    else:
-        try:
-            extractor = DocumentExtractor()
-            extracted = extractor.extract(destination_path, document_id=doc.id)
-            doc.extracted_text = extracted.get("full_text")
-            doc_metadata = extracted.get("metadata") or {}
-
-            # Processamento de entidades tipadas e evidencias ancoradas
-            extraction_res = extract_fields_and_evidence(
-                text=doc.extracted_text or "",
-                pages=extracted.get("pages"),
-            )
-            doc_metadata["pages"] = extracted.get("pages", [])
-            doc_metadata["extraction"] = extraction_res.model_dump()
-            doc.extracted_metadata = doc_metadata
-            doc.status = ProcessingStatus.COMPLETED.value
-        except Exception as ex:
-            doc.status = ProcessingStatus.EXTRACTION_FAILED.value
-            doc.extracted_metadata = {
-                "error": str(ex),
-                "error_detail": {
-                    "code": ProcessingStatus.EXTRACTION_FAILED.value,
-                    "message": str(ex),
-                    "details": {"stage": "idp_extraction"},
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                },
-            }
+        )
         db.commit()
         db.refresh(doc)
 
-    return DocumentUploadResponse(
-        id=doc.id,
-        task_id=task_id,
-        filename=doc.original_filename,
-        original_filename=doc.original_filename,
-        status=ProcessingStatus(doc.status),
-        file_size=doc.file_size,
-        sha256=file_sha256,
-        total_pages=(
-            (doc.extracted_metadata.get("total_pages") or 0) if doc.extracted_metadata else 0
-        ),
-        created_at=doc.created_at,
-    )
+        task_id = None
+        if async_process:
+            try:
+                # The worker does not guard EXTRACTION_FAILED; a publish may arrive after timeout.
+                def dispatch_task(cancellation_event):
+                    if cancellation_event.is_set():
+                        raise UploadDependencyTimeout
+                    return process_document_task.delay(doc.id, destination_path, safe_filename)
+
+                task_id = upload_operation_runner.run(dispatch_task, deadline).id
+            except Exception as task_err:
+                _log_upload_dependency_failure("redis", task_err, deadline_started)
+                doc.status = "EXTRACTION_FAILED"
+                doc.extracted_metadata = {"error": "Fila de processamento indisponivel."}
+                db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Servico temporariamente indisponivel. Tente novamente em instantes.",
+                )
+        else:
+            try:
+                extractor = DocumentExtractor()
+                extracted = extractor.extract(destination_path, document_id=doc.id)
+                doc.extracted_text = extracted.get("full_text")
+                doc_metadata = extracted.get("metadata") or {}
+
+                # Processamento de entidades tipadas e evidencias ancoradas
+                extraction_res = extract_fields_and_evidence(
+                    text=doc.extracted_text or "",
+                    pages=extracted.get("pages"),
+                )
+                doc_metadata["pages"] = extracted.get("pages", [])
+                doc_metadata["extraction"] = extraction_res.model_dump()
+                doc.extracted_metadata = doc_metadata
+                doc.status = ProcessingStatus.COMPLETED.value
+            except Exception as ex:
+                # Detalhe tecnico so no log; metadados e respostas recebem mensagem publica.
+                logger.exception("Falha na extracao sincrona (doc_id=%s)", doc.id)
+                public_message = (
+                    str(ex) if isinstance(ex, ExtractionError) else GENERIC_EXTRACTION_ERROR
+                )
+                doc.status = ProcessingStatus.EXTRACTION_FAILED.value
+                doc.extracted_metadata = {
+                    "error": public_message,
+                    "error_detail": {
+                        "code": ProcessingStatus.EXTRACTION_FAILED.value,
+                        "message": public_message,
+                        "details": {"stage": "idp_extraction", "error_class": type(ex).__name__},
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    },
+                }
+            db.commit()
+            db.refresh(doc)
+
+        return DocumentUploadResponse(
+            id=doc.id,
+            task_id=task_id,
+            filename=doc.original_filename,
+            original_filename=doc.original_filename,
+            status=ProcessingStatus(doc.status),
+            file_size=doc.file_size,
+            sha256=file_sha256,
+            total_pages=(
+                (doc.extracted_metadata.get("total_pages") or 0) if doc.extracted_metadata else 0
+            ),
+            created_at=doc.created_at,
+        )
+    finally:
+        # Rede de seguranca: nenhuma saida (sucesso, 503, erro inesperado) deixa a copia
+        # local em disco. No modo sincrono roda apos a extracao, com o arquivo ja fechado.
+        _discard_local_copy(destination_path, doc_id)
 
 
 @router.get(
@@ -386,8 +437,11 @@ def get_task_status(task_id: str):
                 "overall_status": summary.get("overall_status"),
                 "compliance_score": summary.get("compliance_score"),
             }
-        elif state in ("FAILURE", "RETRY"):
-            payload["error"] = str(result.result)
+        # O resultado traz a excecao do worker (ja registrada no log dele): nao repassar.
+        elif state == "FAILURE":
+            payload["error"] = "Falha no processamento do documento."
+        elif state == "RETRY":
+            payload["error"] = "Falha no processamento; nova tentativa agendada."
         return payload
     except Exception as exc:
         logger.error(f"Falha ao consultar backend de resultados: {str(exc)}")
@@ -447,7 +501,6 @@ def get_document(document_id: str, db: Session = Depends(get_db)) -> DocumentDet
         original_filename=doc.original_filename,
         status=ProcessingStatus(doc.status),
         file_size=doc.file_size,
-        storage_path=doc.storage_path,
         created_at=doc.created_at,
         metadata=doc.extracted_metadata,
         extracted_text_preview=((doc.extracted_text[:1000] + "...") if doc.extracted_text else ""),
