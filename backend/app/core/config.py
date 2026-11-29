@@ -184,6 +184,9 @@ class Settings(BaseSettings):
     TESSERACT_CMD: Union[str, None] = None
     # Teto de paginas por PDF: acima dele o upload e recusado (413) antes de qualquer OCR.
     MAX_PDF_PAGES: int = Field(default=50, ge=1)
+    # Prazo maximo para documento em PROCESSING antes de expirar para EXTRACTION_FAILED
+    # (deve superar task_time_limit=600s do worker Celery).
+    PROCESSING_TIMEOUT_SECONDS: int = Field(default=900, ge=30)
 
     # IA e Avaliações Semânticas (LLM)
     OPENAI_API_KEY: Union[str, None] = None

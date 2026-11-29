@@ -30,6 +30,7 @@ from app.idp.parser import (
     build_processing_status_response,
     extract_fields_and_evidence,
 )
+from app.services.document_recovery import expire_stale_processing_documents
 from app.schemas.document import (
     DocumentDetailResponse,
     DocumentListItem,
@@ -448,6 +449,7 @@ def list_documents(
 ) -> DocumentListResponse:
     """Retorna lista paginada de documentos processados."""
     docs = db.query(Document).order_by(Document.created_at.desc()).offset(skip).limit(limit).all()
+    expire_stale_processing_documents(db, docs)
     total = db.query(Document).count()
     return DocumentListResponse(
         total=total,
@@ -481,6 +483,7 @@ def get_document(document_id: str, db: Session = Depends(get_db)) -> DocumentDet
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Documento nao encontrado.",
         )
+    expire_stale_processing_documents(db, [doc])
 
     return DocumentDetailResponse(
         id=doc.id,
@@ -545,4 +548,5 @@ def get_document_processing_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Documento nao encontrado.",
         )
+    expire_stale_processing_documents(db, [doc])
     return build_processing_status_response(doc)
