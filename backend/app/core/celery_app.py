@@ -1,5 +1,6 @@
 """Celery application configuration and task queue definition."""
 
+from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
@@ -147,17 +148,16 @@ def process_document_task(
     registro persistido do documento).
     """
     # Valida os argumentos antes de qualquer acesso a disco ou storage externo.
-    validated_path, _ = _validate_and_resolve_task_paths(document_id, file_path)
-    logger.info(
-        f"Iniciando processamento IDP do documento {document_id} a partir de {validated_path}"
-    )
+    _validate_and_resolve_task_paths(document_id, file_path)
+    logger.info("Iniciando processamento IDP do documento doc_id=%s", document_id)
     from app.db.session import SessionLocal
     from app.db.models.document import Document
-    from app.idp.extractor import DocumentExtractor
+    from app.idp.extractor import DocumentExtractor, ExtractionError, GENERIC_EXTRACTION_ERROR
     from app.services.compliance_service import evaluate_and_persist
-    from app.core.storage import storage_service
+    from app.core.storage import discard_local_copy, storage_service
 
     db = SessionLocal()
+    safe_file_path: Optional[str] = None
     try:
         doc = db.query(Document).filter(Document.id == document_id).first()
         if not doc:
@@ -212,13 +212,21 @@ def process_document_task(
         try:
             doc = db.query(Document).filter(Document.id == document_id).first()
             if doc:
+                public_message = (
+                    str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
+                )
+                error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
                 doc.status = "EXTRACTION_FAILED"
                 doc.extracted_metadata = {
-                    "error": str(exc),
+                    "error": public_message,
                     "error_detail": {
-                        "code": "EXTRACTION_FAILED",
-                        "message": str(exc),
-                        "details": {"stage": "celery_worker_idp"},
+                        "code": error_code,
+                        "message": public_message,
+                        "details": {
+                            "stage": "celery_worker_idp",
+                            "error_class": type(exc).__name__,
+                        },
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
                     },
                 }
                 db.commit()
@@ -226,4 +234,6 @@ def process_document_task(
             logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
         self.retry(exc=exc, countdown=10, max_retries=3)
     finally:
+        if safe_file_path:
+            discard_local_copy(safe_file_path, document_id)
         db.close()

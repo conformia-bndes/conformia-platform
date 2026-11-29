@@ -70,7 +70,6 @@ class DocumentDetailResponse(BaseModel):
     original_filename: str = Field(..., description="Nome original do arquivo")
     status: ProcessingStatus = Field(..., description="Estado atual do processamento")
     file_size: int = Field(..., ge=0, description="Tamanho em bytes")
-    storage_path: str = Field(..., description="Caminho ou URI de armazenamento")
     created_at: Optional[UTCDateTime] = Field(default=None, description="Data/hora de criacao")
     metadata: Optional[Dict[str, Any]] = Field(
         default=None, description="Metadados de extracao e documento"

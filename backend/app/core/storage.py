@@ -2,6 +2,7 @@
 
 import io
 import logging
+import os
 import threading
 from typing import Optional
 
@@ -144,6 +145,20 @@ class StorageService:
             if response:
                 response.close()
                 response.release_conn()
+
+
+def discard_local_copy(path: str, doc_id: str) -> None:
+    """Remove copia temporaria local de upload/download sem expor o caminho no log."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        logger.warning(
+            "Falha ao remover copia local do arquivo (doc_id=%s): failure_type=%s",
+            doc_id,
+            type(exc).__name__,
+        )
 
 
 storage_service = StorageService()

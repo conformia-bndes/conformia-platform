@@ -1,12 +1,16 @@
 """Testes de endurecimento do upload"""
 
 import io
+import os
 from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
+from pypdf import PdfWriter
 
 from app.api.v1.endpoints import documents
+from app.core.config import settings
+from app.idp.extractor import DocumentExtractor
 
 PDF_MINIMO = b"%PDF-1.4\n%conteudo de teste\n"
 
@@ -90,3 +94,137 @@ def test_falha_de_gravacao_retorna_500_generico(client, monkeypatch, tmp_path, c
     assert "nao_existe" not in resp.text
     assert "Errno" not in resp.text
     assert "nao_existe" in caplog.text  # o detalhe tecnico ficou no log
+
+
+# ---------------------------------------------------------------------------
+# AUD-15: modo sincrono so fora de producao
+# ---------------------------------------------------------------------------
+
+
+def _spy_extractor(monkeypatch):
+    calls = []
+
+    def fake_extract(self, file_path, document_id=None):
+        calls.append(file_path)
+        raise AssertionError("o extrator nao deveria ser chamado")
+
+    monkeypatch.setattr(DocumentExtractor, "extract", fake_extract)
+    return calls
+
+
+def test_modo_sincrono_recusado_em_producao(client, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    calls = _spy_extractor(monkeypatch)
+
+    resp = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("doc.pdf", PDF_MINIMO, "application/pdf")},
+    )
+
+    assert resp.status_code == 400
+    assert "producao" in resp.json()["detail"]
+    assert calls == []
+    assert os.listdir(documents.UPLOAD_DIR) == []
+
+
+def test_modo_assincrono_continua_aceito_em_producao(client, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(
+        documents.process_document_task, "delay", lambda *a, **k: SimpleNamespace(id="t-1")
+    )
+
+    resp = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("doc.pdf", PDF_MINIMO, "application/pdf")},
+    )
+
+    assert resp.status_code == 201
+    assert resp.json()["task_id"] == "t-1"
+
+
+# ---------------------------------------------------------------------------
+# AUD-15: limite de paginas antes de disco, MinIO, fila e OCR
+# ---------------------------------------------------------------------------
+
+
+def _blank_pdf(pages: int) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=595, height=842)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+def _spy_storage_and_queue(monkeypatch):
+    calls = {"upload": 0, "delay": 0}
+
+    def fake_upload(*args, **kwargs):
+        calls["upload"] += 1
+        return "s3://documents/x.pdf"
+
+    def fake_delay(*args, **kwargs):
+        calls["delay"] += 1
+        return SimpleNamespace(id="t-1")
+
+    monkeypatch.setattr(documents.storage_service, "upload_file", fake_upload)
+    monkeypatch.setattr(documents.process_document_task, "delay", fake_delay)
+    return calls
+
+
+def test_pdf_acima_do_limite_de_paginas_retorna_413_sem_ocr_modo_sincrono(client, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_PDF_PAGES", 3)
+    extractor_calls = _spy_extractor(monkeypatch)
+    calls = _spy_storage_and_queue(monkeypatch)
+
+    resp = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("longo.pdf", _blank_pdf(4), "application/pdf")},
+    )
+
+    assert resp.status_code == 413
+    assert resp.json()["detail"] == "Documento com 4 paginas excede o limite de 3 paginas."
+    assert extractor_calls == []
+    assert calls == {"upload": 0, "delay": 0}
+    assert os.listdir(documents.UPLOAD_DIR) == []
+
+
+def test_pdf_acima_do_limite_de_paginas_retorna_413_modo_assincrono(client, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_PDF_PAGES", 3)
+    calls = _spy_storage_and_queue(monkeypatch)
+
+    resp = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("longo.pdf", _blank_pdf(4), "application/pdf")},
+    )
+
+    assert resp.status_code == 413
+    assert calls == {"upload": 0, "delay": 0}
+    assert os.listdir(documents.UPLOAD_DIR) == []
+
+
+def test_pdf_exatamente_no_limite_de_paginas_e_aceito(client, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_PDF_PAGES", 3)
+    calls = _spy_storage_and_queue(monkeypatch)
+
+    resp = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("limite.pdf", _blank_pdf(3), "application/pdf")},
+    )
+
+    assert resp.status_code == 201
+    assert calls == {"upload": 1, "delay": 1}
+
+
+def test_pdf_sem_contagem_de_paginas_segue_e_registra_no_log(client, monkeypatch, caplog):
+    """Sem conseguir contar, o upload nao e bloqueado; o extrator aplica o limite depois."""
+    calls = _spy_storage_and_queue(monkeypatch)
+
+    resp = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("minimo.pdf", PDF_MINIMO, "application/pdf")},
+    )
+
+    assert resp.status_code == 201
+    assert calls == {"upload": 1, "delay": 1}
+    assert "Contagem de paginas indisponivel" in caplog.text

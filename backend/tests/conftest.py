@@ -67,6 +67,21 @@ def _no_network(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True, scope="function")
+def _isolated_upload_dir(monkeypatch, tmp_path):
+    """Cada teste grava uploads numa pasta propria e descartavel, nunca no UPLOAD_DIR real.
+
+    Testes que fazem monkeypatch do UPLOAD_DIR por conta propria continuam valendo: o
+    monkeypatch do teste e aplicado depois desta fixture.
+    """
+    from app.api.v1.endpoints import documents as documents_module
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setenv("UPLOAD_DIR", str(upload_dir))
+    monkeypatch.setattr(documents_module, "UPLOAD_DIR", str(upload_dir))
+
+
 @pytest.fixture(scope="function")
 def db_session():
     """Cria uma base de dados limpa para cada caso de teste."""

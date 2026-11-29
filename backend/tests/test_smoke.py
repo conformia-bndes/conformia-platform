@@ -83,7 +83,20 @@ def test_extended_smoke_exercises_upload_worker_compliance_and_human_review(
         "_redis_client",
         lambda: SimpleNamespace(ping=lambda: True),
     )
-    monkeypatch.setattr(storage_service, "upload_file", lambda *a, **kw: "s3://documents/smoke")
+    # MinIO falso que guarda o objeto: a API descarta a copia local (AUD-15) e o worker
+    # baixa o original do storage, como no deploy real.
+    stored_objects = {}
+
+    def fake_upload_file(file_data, object_name, *args, **kwargs):
+        stored_objects[object_name] = file_data
+        return f"s3://documents/{object_name}"
+
+    def fake_download_file(object_name, destination_path):
+        with open(destination_path, "wb") as fh:
+            fh.write(stored_objects[object_name])
+
+    monkeypatch.setattr(storage_service, "upload_file", fake_upload_file)
+    monkeypatch.setattr(storage_service, "download_file", fake_download_file)
     monkeypatch.setattr("app.db.session.SessionLocal", lambda: db_session)
     monkeypatch.setattr(db_session, "close", lambda: None)
 

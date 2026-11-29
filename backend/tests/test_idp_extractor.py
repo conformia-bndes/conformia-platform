@@ -5,7 +5,8 @@ import shutil
 
 import pytest
 
-from app.idp.extractor import DocumentExtractor
+from app.core.config import settings
+from app.idp.extractor import DocumentExtractor, ExtractionError, count_pdf_pages
 from tests.synthetic_pdfs import SYNTHETIC_LINES, build_native_pdf, build_scanned_pdf
 
 HAS_TESSERACT = shutil.which("tesseract") is not None
@@ -73,20 +74,62 @@ def test_scanned_pdf_triggers_ocr_fallback(scanned_pdf):
     assert result["metadata"]["has_scanned_pages"] is True
 
 
-def test_ocr_failure_on_all_pages_raises_readable_error(scanned_pdf, monkeypatch):
-    monkeypatch.setattr(
-        DocumentExtractor,
-        "_perform_ocr",
-        lambda self, page, page_idx: ("", f"OCR falhou na pagina {page_idx}: Tesseract ausente"),
-    )
+def _break_tesseract(monkeypatch):
+    """Simula a falha real do OCR: o pytesseract lanca com detalhe tecnico interno."""
+    import pytesseract
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("Tesseract ausente em /usr/bin/tesseract")
+
+    monkeypatch.setattr(pytesseract, "image_to_string", broken)
+
+
+def test_ocr_failure_on_all_pages_raises_readable_error(scanned_pdf, monkeypatch, caplog):
+    # AUD-15: antes o mock injetava o texto tecnico direto no retorno de _perform_ocr e o
+    # teste exigia esse texto na excecao. Agora a falha passa pelo codigo real: o detalhe
+    # fica no log e a excecao (que vai para metadados) traz so a mensagem publica.
+    _break_tesseract(monkeypatch)
     with pytest.raises(RuntimeError) as exc:
         DocumentExtractor().extract(scanned_pdf, document_id="doc-3")
-    assert "Tesseract ausente" in str(exc.value)
+    assert "Nenhuma pagina com texto legivel" in str(exc.value)
+    assert "OCR falhou na pagina 1." in str(exc.value)
+    assert "Tesseract ausente" not in str(exc.value)
+    assert "/usr/bin" not in str(exc.value)
+    assert "Tesseract ausente" in caplog.text
 
 
 def test_missing_file_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         DocumentExtractor().extract(str(tmp_path / "nao_existe.pdf"))
+
+
+def test_page_limit_is_enforced_before_any_ocr(tmp_path, monkeypatch):
+    """AUD-15: acima do limite, o extrator recusa antes do laco de paginas (sem OCR)."""
+    path = tmp_path / "duas_paginas.pdf"
+    path.write_bytes(build_native_pdf(TWO_PAGES))
+    ocr_calls = []
+    monkeypatch.setattr(
+        DocumentExtractor,
+        "_perform_ocr",
+        lambda self, page, page_idx: ocr_calls.append(page_idx) or ("", None),
+    )
+
+    with pytest.raises(ExtractionError) as exc:
+        DocumentExtractor(max_pages=1).extract(str(path), document_id="doc-limite")
+
+    assert exc.value.code == "PAGE_LIMIT_EXCEEDED"
+    assert str(exc.value) == "Documento com 2 paginas excede o limite de 1 paginas."
+    assert ocr_calls == []
+
+
+def test_extractor_uses_configured_page_limit_by_default(monkeypatch):
+    monkeypatch.setattr(settings, "MAX_PDF_PAGES", 7)
+    assert DocumentExtractor().max_pages == 7
+
+
+def test_count_pdf_pages():
+    assert count_pdf_pages(build_native_pdf(TWO_PAGES)) == 2
+    assert count_pdf_pages(b"%PDF-1.4\nnao e um pdf de verdade") is None
 
 
 def test_upload_native_pdf_matches_processing_contract(client):
@@ -118,11 +161,8 @@ def test_upload_native_pdf_matches_processing_contract(client):
 
 def test_upload_scanned_pdf_with_ocr_failure_reports_error(client, monkeypatch):
     """Se o OCR falha em todas as paginas, /processing devolve EXTRACTION_FAILED + erro legivel."""
-    monkeypatch.setattr(
-        DocumentExtractor,
-        "_perform_ocr",
-        lambda self, page, page_idx: ("", "OCR falhou na pagina 1: Tesseract ausente"),
-    )
+    # AUD-15: mesma troca de mock do teste acima; a resposta nao repete o detalhe tecnico.
+    _break_tesseract(monkeypatch)
     response = client.post(
         "/api/v1/documents/upload?async_process=false",
         files={
@@ -139,4 +179,8 @@ def test_upload_scanned_pdf_with_ocr_failure_reports_error(client, monkeypatch):
     data = client.get(f"/api/v1/documents/{doc_id}/processing").json()
     assert data["document_id"] == doc_id
     assert data["status"] == "EXTRACTION_FAILED"
-    assert "Tesseract ausente" in data["error"]["message"]
+    assert "OCR falhou na pagina 1." in data["error"]["message"]
+    assert "Tesseract ausente" not in data["error"]["message"]
+    assert "Tesseract ausente" not in str(
+        client.get(f"/api/v1/documents/{doc_id}").json()["metadata"]
+    )

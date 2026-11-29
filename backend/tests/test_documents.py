@@ -1,9 +1,12 @@
 """Tests for document upload, validation and retrieval endpoints."""
 
 import io
+import os
 from types import SimpleNamespace
 
+from app.api.v1.endpoints import documents
 from app.db.models.document import Document
+from app.idp.extractor import DocumentExtractor
 
 VALID_PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
 
@@ -86,6 +89,7 @@ def test_upload_dispatches_task_to_worker_by_default(client, db_session, monkeyp
     detail = client.get(f"/api/v1/documents/{data['id']}")
     assert detail.status_code == 200
     assert detail.json()["status"] == "PROCESSING"
+    assert "storage_path" not in detail.json()  # AUD-15: URI interna nao sai na resposta
 
 
 def test_upload_returns_503_when_queue_is_down(client, monkeypatch):
@@ -143,14 +147,59 @@ def test_task_status_success(client, monkeypatch):
     assert data["result"]["overall_status"] == "MANUAL_REVIEW"
 
 
-def test_task_status_failure_exposes_error(client, monkeypatch):
-    fake_result = SimpleNamespace(state="FAILURE", result=RuntimeError("boom"))
+def test_task_status_failure_hides_error(client, monkeypatch):
+    # AUD-15: antes este teste exigia o texto da excecao do worker na resposta ("boom"),
+    # que e justamente o vazamento proibido. Agora a resposta traz so mensagem neutra.
+    fake_result = SimpleNamespace(state="FAILURE", result=RuntimeError("boom /tmp/segredo.pdf"))
     monkeypatch.setattr(
         "app.api.v1.endpoints.documents.AsyncResult", lambda task_id, app=None: fake_result
     )
     data = client.get("/api/v1/documents/tasks/task-x").json()
     assert data["state"] == "FAILURE"
-    assert "boom" in data["error"]
+    assert data["error"] == "Falha no processamento do documento."
+    assert "boom" not in data["error"]
+
+
+def test_task_status_retry_hides_error(client, monkeypatch):
+    fake_result = SimpleNamespace(state="RETRY", result=RuntimeError("boom /tmp/segredo.pdf"))
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.documents.AsyncResult", lambda task_id, app=None: fake_result
+    )
+    data = client.get("/api/v1/documents/tasks/task-x").json()
+    assert data["state"] == "RETRY"
+    assert "boom" not in data["error"]
+    assert "segredo" not in data["error"]
+
+
+def test_failed_sync_extraction_does_not_expose_internal_details(client, monkeypatch, caplog):
+    """AUD-15: detalhe, /processing e metadados sem storage_path nem str(exc)."""
+    _patch_storage_ok(monkeypatch)
+
+    def broken_extract(self, file_path, document_id=None):
+        raise RuntimeError("SEGREDO_TECNICO em /tmp/interno/x.pdf")
+
+    monkeypatch.setattr(DocumentExtractor, "extract", broken_extract)
+
+    response = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+    assert response.status_code == 201
+    doc_id = response.json()["id"]
+    assert response.json()["status"] == "EXTRACTION_FAILED"
+
+    detail = client.get(f"/api/v1/documents/{doc_id}")
+    processing = client.get(f"/api/v1/documents/{doc_id}/processing")
+    for resp in (response, detail, processing):
+        assert resp.status_code in (200, 201)
+        for forbidden in ("SEGREDO_TECNICO", "/tmp", "s3://", "storage_path"):
+            assert forbidden not in resp.text
+
+    assert "storage_path" not in detail.json()
+    error = processing.json()["error"]
+    assert error["message"] == "Falha ao extrair conteudo do documento."
+    assert error["details"]["error_class"] == "RuntimeError"
+    assert "SEGREDO_TECNICO" in caplog.text  # o detalhe ficou so no log
 
 
 def test_list_documents(client, db_session):
@@ -198,3 +247,241 @@ def test_upload_records_sha256_in_audit_trail(client, db_session, monkeypatch):
     audit = db_session.query(AuditLog).filter_by(entity_id=data["id"]).one()
     assert audit.action == "DOCUMENT_UPLOADED"
     assert audit.details["sha256"] == expected
+
+
+# ---------------------------------------------------------------------------
+# AUD-15: a copia local do upload nao fica em disco
+# ---------------------------------------------------------------------------
+
+
+def _upload_dir_contents():
+    return os.listdir(documents.UPLOAD_DIR)
+
+
+def test_sync_success_removes_local_copy(client, monkeypatch):
+    _patch_storage_ok(monkeypatch)
+    seen = {}
+
+    def fake_extract(self, file_path, document_id=None):
+        seen["existed_during_extraction"] = os.path.exists(file_path)
+        return {"full_text": "CNPJ: 12.345.678/0001-90", "metadata": {}, "pages": []}
+
+    monkeypatch.setattr(DocumentExtractor, "extract", fake_extract)
+
+    response = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "COMPLETED"
+    assert seen["existed_during_extraction"] is True
+    assert _upload_dir_contents() == []
+
+
+def test_sync_failure_removes_local_copy(client, monkeypatch):
+    _patch_storage_ok(monkeypatch)
+
+    def broken_extract(self, file_path, document_id=None):
+        raise RuntimeError("falha qualquer")
+
+    monkeypatch.setattr(DocumentExtractor, "extract", broken_extract)
+
+    response = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "EXTRACTION_FAILED"
+    assert _upload_dir_contents() == []
+
+
+def test_async_removes_local_copy_before_dispatch(client, monkeypatch):
+    _patch_storage_ok(monkeypatch)
+    seen = {}
+
+    def fake_delay(document_id, file_path, object_name):
+        seen["existed_at_dispatch"] = os.path.exists(file_path)
+        return SimpleNamespace(id="task-1")
+
+    monkeypatch.setattr("app.api.v1.endpoints.documents.process_document_task.delay", fake_delay)
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    assert seen["existed_at_dispatch"] is False  # o worker baixa do MinIO
+    assert _upload_dir_contents() == []
+
+
+def test_async_queue_down_removes_local_copy(client, monkeypatch):
+    _patch_storage_ok(monkeypatch)
+
+    def broken_delay(*args, **kwargs):
+        raise ConnectionError("redis fora do ar")
+
+    monkeypatch.setattr("app.api.v1.endpoints.documents.process_document_task.delay", broken_delay)
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 503
+    assert _upload_dir_contents() == []
+
+
+def test_sync_storage_down_returns_503_without_extracting(client, db_session, monkeypatch):
+    """Sem MinIO nao ha original duravel: o modo sincrono recusa, como o assincrono."""
+
+    class BrokenStorage:
+        def upload_file(self, *args, **kwargs):
+            raise ConnectionError("minio fora do ar")
+
+    monkeypatch.setattr("app.api.v1.endpoints.documents.storage_service", BrokenStorage())
+    extractor_calls = []
+    monkeypatch.setattr(
+        DocumentExtractor,
+        "extract",
+        lambda self, file_path, document_id=None: extractor_calls.append(file_path),
+    )
+
+    response = client.post(
+        "/api/v1/documents/upload?async_process=false",
+        files={"file": ("certidao.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 503
+    assert "minio" not in response.text.lower()
+    assert extractor_calls == []
+    assert db_session.query(Document).count() == 0
+    assert _upload_dir_contents() == []
+
+
+def test_local_copy_removal_failure_does_not_break_upload(client, monkeypatch, caplog):
+    _patch_storage_ok(monkeypatch)
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.documents.process_document_task.delay",
+        lambda *a, **k: SimpleNamespace(id="task-1"),
+    )
+
+    def locked(path):
+        raise PermissionError(f"arquivo em uso: {path}")
+
+    monkeypatch.setattr(documents.os, "remove", locked)
+
+    response = client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("certidao_sigilosa.pdf", io.BytesIO(VALID_PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    doc_id = response.json()["id"]
+    assert f"doc_id={doc_id}" in caplog.text
+    assert "PermissionError" in caplog.text
+    assert "certidao_sigilosa" not in caplog.text  # o caminho nao vai ao log
+
+
+def test_worker_removes_local_copy_after_success(db_session, monkeypatch):
+    """AUD-15 (worker): copia baixada do MinIO em UPLOAD_DIR e removida apos sucesso."""
+    from app.core.celery_app import process_document_task
+    from tests.conftest import TestingSessionLocal
+    from tests.synthetic_pdfs import build_native_pdf
+
+    doc_id = "doc-worker-clean-ok"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    pdf_bytes = build_native_pdf(
+        [
+            [
+                "SECRETARIA ESPECIAL DA RECEITA FEDERAL DO BRASIL",
+                "CERTIDAO NEGATIVA DE DEBITOS RELATIVOS AOS TRIBUTOS FEDERAIS "
+                "E A DIVIDA ATIVA DA UNIAO",
+                "CNPJ: 12.345.678/0001-90",
+                "Valida ate: 31/12/2099",
+            ]
+        ]
+    )
+
+    def fake_download(object_name, destination_path):
+        with open(destination_path, "wb") as fh:
+            fh.write(pdf_bytes)
+
+    monkeypatch.setattr("app.core.storage.storage_service.download_file", fake_download)
+
+    result = process_document_task.run(doc_id)
+    assert result["status"] == "COMPLETED"
+    assert os.listdir(os.environ["UPLOAD_DIR"]) == []
+
+
+def test_worker_failure_removes_local_copy_and_hides_internal_details(
+    client, db_session, monkeypatch, caplog
+):
+    """AUD-15 (worker): falha no worker limpa copia local e nao grava str(exc) nos metadados."""
+    from app.core.celery_app import process_document_task
+    from app.idp.extractor import GENERIC_EXTRACTION_ERROR
+    from tests.conftest import TestingSessionLocal
+
+    doc_id = "doc-worker-clean-fail"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    def fake_download(object_name, destination_path):
+        with open(destination_path, "wb") as fh:
+            fh.write(VALID_PDF)
+
+    def broken_extract(self, file_path, document_id=None):
+        raise RuntimeError("SEGREDO_WORKER em /tmp/interno/worker.pdf")
+
+    monkeypatch.setattr("app.core.storage.storage_service.download_file", fake_download)
+    monkeypatch.setattr(DocumentExtractor, "extract", broken_extract)
+    monkeypatch.setattr(
+        process_document_task,
+        "retry",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("retry-disparado")),
+    )
+
+    try:
+        process_document_task.run(doc_id)
+    except RuntimeError:
+        pass
+
+    assert os.listdir(os.environ["UPLOAD_DIR"]) == []
+
+    detail = client.get(f"/api/v1/documents/{doc_id}")
+    processing = client.get(f"/api/v1/documents/{doc_id}/processing")
+    for resp in (detail, processing):
+        assert resp.status_code == 200
+        for forbidden in ("SEGREDO_WORKER", "/tmp", "s3://", "storage_path"):
+            assert forbidden not in resp.text
+
+    err = processing.json()["error"]
+    assert err["message"] == GENERIC_EXTRACTION_ERROR
+    assert err["details"]["error_class"] == "RuntimeError"
+    assert "SEGREDO_WORKER" in caplog.text
