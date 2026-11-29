@@ -7,6 +7,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Quote,
 } from 'lucide-react';
 import {
   apiService,
@@ -16,6 +17,7 @@ import {
 } from '../services/api';
 import {
   describeApiError,
+  extractRuleCitations,
   formatRuleEvidenceEntries,
   presentDocumentType,
   presentStatus,
@@ -32,20 +34,52 @@ interface ComplianceReportPanelProps {
   onClose: () => void;
 }
 
-function renderRuleEvidenceSummary(evidence: Record<string, unknown> | null | undefined) {
+function renderRuleEvidenceSummary(
+  evidence: Record<string, unknown> | null | undefined,
+  status: string,
+) {
+  const citations = extractRuleCitations(evidence);
   const entries = formatRuleEvidenceEntries(evidence);
-  if (entries.length === 0) return null;
 
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {entries.map((entry) => (
-        <span
-          key={entry.key}
-          className="inline-flex items-center px-2 py-0.5 rounded bg-bndes-surface-muted border border-bndes-border text-[11px] font-mono text-bndes-ink-secondary"
-        >
-          {entry.label}: {entry.displayValue}
-        </span>
-      ))}
+    <div className="mt-2 space-y-2">
+      {citations.length > 0 ? (
+        <div className="space-y-1.5">
+          {citations.map((citation, idx) => (
+            <div
+              key={`${citation.page ?? 'sem-pagina'}-${idx}`}
+              className="flex items-start justify-between gap-2 rounded border border-bndes-border bg-bndes-bg px-2.5 py-1.5"
+            >
+              <div className="flex items-start gap-1.5 min-w-0">
+                <Quote className="w-3.5 h-3.5 text-bndes-blue mt-0.5 shrink-0" aria-hidden="true" />
+                <p className="text-[11px] font-mono text-bndes-ink break-words">{citation.text}</p>
+              </div>
+              <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border">
+                {citation.page !== null ? `Pág. ${citation.page}` : 'Página não informada'}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        status !== 'NOT_APPLICABLE' && (
+          <p className="text-[11px] italic text-bndes-ink-muted">
+            Nenhuma citação literal localizada no documento para esta regra.
+          </p>
+        )
+      )}
+
+      {entries.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {entries.map((entry) => (
+            <span
+              key={entry.key}
+              className="inline-flex items-center px-2 py-0.5 rounded bg-bndes-surface-muted border border-bndes-border text-[11px] font-mono text-bndes-ink-secondary"
+            >
+              {entry.label}: {entry.displayValue}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -232,7 +266,7 @@ export function ComplianceReportPanel({
                   </span>
                 </div>
                 <p className="text-xs text-bndes-ink-secondary">{c.findings}</p>
-                {renderRuleEvidenceSummary(c.evidence)}
+                {renderRuleEvidenceSummary(c.evidence, c.status)}
               </div>
               <div className="flex items-center space-x-2 shrink-0">
                 <span

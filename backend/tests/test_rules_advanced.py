@@ -522,3 +522,84 @@ def test_parser_and_engine_share_single_validity_source():
     )
     parsed_rep = extract_fields_and_evidence(repeated)
     assert parsed_rep.fields["data_validade"].value == "2027-06-30"
+
+
+# ==============================================================================
+# Issue #55 (Criterio 1): trecho literal e pagina nas evidencias por regra
+# ==============================================================================
+
+
+def test_rule_evidence_includes_literal_citations_and_page_numbers():
+    """Issue #55: cada regra devolve trecho literal e numero da pagina na evidencia."""
+    page_1 = (
+        "SECRETARIA ESPECIAL DA RECEITA FEDERAL DO BRASIL\n"
+        "CERTIDAO NEGATIVA DE DEBITOS RELATIVOS AOS TRIBUTOS FEDERAIS\n"
+        "E A DIVIDA ATIVA DA UNIAO\n"
+        "Nao constam debitos inscritos em divida ativa.\n"
+    )
+    page_2 = "CNPJ: 12.345.678/0001-90\n" "Valida ate: 31/12/2030\n"
+    engine = RulesEngine(today=lambda: FIXED_TODAY)
+    result = engine.evaluate(
+        {
+            "full_text": f"{page_1}\n{page_2}",
+            "metadata": {
+                "pages": [
+                    {"page_number": 1, "text": page_1},
+                    {"page_number": 2, "text": page_2},
+                ]
+            },
+        },
+        document_type="CND_FEDERAL",
+    )
+    cnd = next(r for r in result["results"] if r["rule_id"] == "RULE-BNDES-001")
+    citations = cnd["evidence"]["citations"]
+    assert citations
+    assert any(c["page"] == 1 and "CERTIDAO NEGATIVA" in c["text"] for c in citations)
+    assert any(c["page"] == 2 and "12.345.678/0001-90" in c["text"] for c in citations)
+    assert any(c["page"] == 2 and "31/12/2030" in c["text"] for c in citations)
+
+
+def test_anti_keyword_citation_skips_negated_occurrence_on_earlier_page():
+    """Issue #55: citacao impeditiva aponta para a pagina nao negada, nao para frase negada."""
+    page_1 = (
+        "CERTIDAO DE DEBITOS TRABALHISTAS\n"
+        "JUSTICA DO TRABALHO\n"
+        "Nao constam debitos na esfera administrativa.\n"
+    )
+    page_2 = "Observacao: constam debitos em cobranca judicial.\nValida ate: 31/12/2030\n"
+    engine = RulesEngine(today=lambda: FIXED_TODAY)
+    result = engine.evaluate(
+        {
+            "full_text": f"{page_1}\n{page_2}",
+            "metadata": {
+                "pages": [
+                    {"page_number": 1, "text": page_1},
+                    {"page_number": 2, "text": page_2},
+                ]
+            },
+        },
+        document_type="CNDT_TRABALHISTA",
+    )
+    cndt = next(r for r in result["results"] if r["rule_id"] == "RULE-BNDES-003")
+    assert cndt["status"] == "NON_COMPLIANT"
+    citations = cndt["evidence"]["citations"]
+    assert citations
+    assert citations[0]["page"] == 2
+    assert "cobranca judicial" in citations[0]["text"]
+
+
+def test_rule_without_matched_evidence_returns_empty_citations_list():
+    """Issue #55: quando nao ha trecho correspondente, citations e explicitamente vazia."""
+    engine = RulesEngine(today=lambda: FIXED_TODAY)
+    result = engine.evaluate(
+        {
+            "full_text": "DOCUMENTO SEM NENHUMA PALAVRA CHAVE",
+            "metadata": {
+                "pages": [{"page_number": 1, "text": "DOCUMENTO SEM NENHUMA PALAVRA CHAVE"}]
+            },
+        },
+        document_type="CND_FEDERAL",
+    )
+    cnd = next(r for r in result["results"] if r["rule_id"] == "RULE-BNDES-001")
+    assert cnd["status"] == "MANUAL_REVIEW_REQUIRED"
+    assert cnd["evidence"]["citations"] == []

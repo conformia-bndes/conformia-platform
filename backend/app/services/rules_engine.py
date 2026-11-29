@@ -268,6 +268,120 @@ class RulesEngine:
             return True
         return False
 
+    def _extract_page_sources(
+        self, full_text: str, extracted_data: Dict[str, Any]
+    ) -> List[Tuple[int, str]]:
+        """Extrai pares (pagina, texto) priorizando metadados por pagina da extracao."""
+        metadata = extracted_data.get("metadata") if isinstance(extracted_data, dict) else None
+        pages = metadata.get("pages") if isinstance(metadata, dict) else None
+        if isinstance(pages, list) and pages:
+            sources: List[Tuple[int, str]] = []
+            for idx, page_data in enumerate(pages, start=1):
+                if not isinstance(page_data, dict):
+                    continue
+                page_num = page_data.get("page_number") or idx
+                page_text = page_data.get("text") or ""
+                if page_text:
+                    sources.append((int(page_num), str(page_text)))
+            if sources:
+                return sources
+        return [(1, full_text)] if full_text else []
+
+    def _find_term_citation(
+        self,
+        term: str,
+        sources: List[Tuple[int, str]],
+        check_negation: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        """Localiza a linha literal e o numero da pagina para um termo ou trecho."""
+        term_norm = self._normalize(term)
+        if not term_norm:
+            return None
+
+        pattern = (
+            re.compile(r"(?<!\w)" + re.escape(term_norm) + r"(?!\w)") if check_negation else None
+        )
+        starts_with_neg = term_norm.startswith(("NAO ", "SEM "))
+
+        for page_num, page_text in sources:
+            for line in page_text.splitlines():
+                line_clean = unicodedata.normalize("NFC", line).strip()
+                if not line_clean:
+                    continue
+                line_norm = self._normalize(line_clean)
+                if pattern is not None:
+                    for match in pattern.finditer(line_norm):
+                        if starts_with_neg:
+                            return {"text": line_clean, "page": page_num, "matched_term": term}
+                        prefix = line_norm[max(0, match.start() - 32) : match.start()]
+                        if not _NEGATION_PREFIX_RE.search(prefix):
+                            return {"text": line_clean, "page": page_num, "matched_term": term}
+                elif term_norm in line_norm:
+                    return {"text": line_clean, "page": page_num, "matched_term": term}
+
+            # Fallback se o trecho estiver quebrado entre linhas na mesma pagina.
+            compact_page = re.sub(r"\s+", " ", unicodedata.normalize("NFC", page_text)).strip()
+            compact_norm = self._normalize(compact_page)
+            idx = compact_norm.find(term_norm)
+            if idx != -1 and not check_negation:
+                start = max(0, idx - 40)
+                end = min(len(compact_page), idx + len(term) + 80)
+                return {
+                    "text": compact_page[start:end].strip(),
+                    "page": page_num,
+                    "matched_term": term,
+                }
+        return None
+
+    def _find_pattern_citation(
+        self, pattern: str, sources: List[Tuple[int, str]]
+    ) -> Optional[Dict[str, Any]]:
+        """Localiza a linha literal e a pagina de um padrao regex estrutural."""
+        pattern_ascii = self._strip_accents(pattern)
+        try:
+            rx_raw = re.compile(pattern, re.IGNORECASE)
+            rx_ascii = re.compile(pattern_ascii, re.IGNORECASE)
+        except re.error:
+            return None
+
+        for page_num, page_text in sources:
+            for line in page_text.splitlines():
+                line_clean = unicodedata.normalize("NFC", line).strip()
+                if not line_clean:
+                    continue
+                line_ascii = re.sub(r"\s+", " ", self._strip_accents(line_clean)).strip()
+                if rx_raw.search(line_clean) or rx_ascii.search(line_ascii):
+                    return {"text": line_clean, "page": page_num, "matched_term": pattern}
+        return None
+
+    def _build_rule_citations(
+        self,
+        sources: List[Tuple[int, str]],
+        terms: Optional[List[str]] = None,
+        patterns: Optional[List[str]] = None,
+        anti_terms: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Agrupa citacoes literais unicas por (pagina, texto) preservando ordem."""
+        citations: List[Dict[str, Any]] = []
+        seen: set[Tuple[int, str]] = set()
+
+        def _append(item: Optional[Dict[str, Any]]) -> None:
+            if not item or not item.get("text"):
+                return
+            key = (int(item["page"]), str(item["text"]))
+            if key not in seen:
+                seen.add(key)
+                citations.append(item)
+
+        for term in anti_terms or []:
+            _append(self._find_term_citation(term, sources, check_negation=True))
+        for term in terms or []:
+            _append(self._find_term_citation(term, sources, check_negation=False))
+        for pattern in patterns or []:
+            _append(self._find_pattern_citation(pattern, sources))
+
+        return citations
+
     def _evaluate_single_rule(
         self, rule: Dict[str, Any], full_text: str, extracted_data: Dict[str, Any]
     ) -> Dict[str, Any]:
@@ -275,6 +389,7 @@ class RulesEngine:
         text_norm = self._normalize(full_text)
         text_ascii_compact = re.sub(r"\s+", " ", self._strip_accents(full_text)).strip()
         rule_type = rule.get("type", "DETERMINISTIC")
+        sources = self._extract_page_sources(full_text, extracted_data)
 
         # 1. Avaliacao de palavras-chave excludentes (anti-keywords)
         anti_keywords = rule.get("anti_keywords", [])
@@ -288,7 +403,10 @@ class RulesEngine:
                 "findings": f"Termos restritivos no texto: {', '.join(matched_anti)}",
                 "confidence_score": 1.0,
                 "checker_type": "DETERMINISTIC",
-                "evidence": {"matched_anti_keywords": matched_anti},
+                "evidence": {
+                    "matched_anti_keywords": matched_anti,
+                    "citations": self._build_rule_citations(sources, anti_terms=matched_anti),
+                },
             }
 
         # 1b. Termos que exigem analise humana (ex.: sancao descrita sem a frase exata de um
@@ -306,7 +424,10 @@ class RulesEngine:
                 ),
                 "confidence_score": 1.0,
                 "checker_type": "DETERMINISTIC",
-                "evidence": {"matched_manual_review_keywords": matched_manual},
+                "evidence": {
+                    "matched_manual_review_keywords": matched_manual,
+                    "citations": self._build_rule_citations(sources, terms=matched_manual),
+                },
             }
 
         # 2. Avaliacao de palavras-chave requeridas
@@ -328,7 +449,10 @@ class RulesEngine:
                 "findings": rule.get("failure_message", "Criterios minimos nao encontrados."),
                 "confidence_score": 0.9,
                 "checker_type": "DETERMINISTIC",
-                "evidence": {"missing_keywords": missing},
+                "evidence": {
+                    "missing_keywords": missing,
+                    "citations": self._build_rule_citations(sources, terms=matched_required),
+                },
             }
 
         # 3. Verificacao de validade temporal (fonte unica com parser IDP; AGENTS.md diretriz 1).
@@ -344,6 +468,9 @@ class RulesEngine:
 
         if expired_dates:
             earliest_expired = min(expired_dates)
+            expired_terms = [
+                m.raw_match for m in validity_scan.matches if m.parsed_date in expired_dates
+            ]
             return {
                 "rule_id": rule["id"],
                 "rule_title": rule["title"],
@@ -357,12 +484,23 @@ class RulesEngine:
                     "validity_dates": [d.strftime("%d/%m/%Y") for d in validity_scan.valid_dates],
                     "expired_dates": [d.strftime("%d/%m/%Y") for d in expired_dates],
                     "matched_keywords": matched_required,
+                    "citations": self._build_rule_citations(
+                        sources, terms=expired_terms + matched_required
+                    ),
                 },
             }
 
         if requires_validity:
             if not validity_scan.valid_dates:
-                evidence_missing: Dict[str, Any] = {"matched_keywords": matched_required}
+                invalid_terms = [
+                    m.raw_match for m in validity_scan.matches if m.parsed_date is None
+                ]
+                evidence_missing: Dict[str, Any] = {
+                    "matched_keywords": matched_required,
+                    "citations": self._build_rule_citations(
+                        sources, terms=invalid_terms + matched_required
+                    ),
+                }
                 if validity_scan.invalid_raw_dates:
                     evidence_missing["invalid_validity_dates"] = list(
                         validity_scan.invalid_raw_dates
@@ -381,9 +519,13 @@ class RulesEngine:
                     "evidence": evidence_missing,
                 }
             if len(validity_scan.valid_dates) > 1 or validity_scan.invalid_raw_dates:
+                validity_terms = [m.raw_match for m in validity_scan.matches]
                 evidence_ambiguous: Dict[str, Any] = {
                     "matched_keywords": matched_required,
                     "validity_dates": [d.strftime("%d/%m/%Y") for d in validity_scan.valid_dates],
+                    "citations": self._build_rule_citations(
+                        sources, terms=validity_terms + matched_required
+                    ),
                 }
                 if validity_scan.invalid_raw_dates:
                     evidence_ambiguous["invalid_validity_dates"] = list(
@@ -425,11 +567,18 @@ class RulesEngine:
                 logger.warning(f"Padrao regex invalido na regra {rule['id']}: {pattern} - {re_err}")
                 missing_patterns.append(pattern)
 
+        validity_terms = [m.raw_match for m in validity_scan.matches]
+
         if missing_patterns:
             evidence_regex: Dict[str, Any] = {
                 "matched_keywords": matched_required,
                 "matched_regex_patterns": matched_patterns,
                 "missing_regex_patterns": missing_patterns,
+                "citations": self._build_rule_citations(
+                    sources,
+                    terms=matched_required + validity_terms,
+                    patterns=matched_patterns,
+                ),
             }
             if valid_date:
                 evidence_regex["validity_date"] = valid_date.strftime("%d/%m/%Y")
@@ -449,7 +598,14 @@ class RulesEngine:
 
         # Determinístico aprovado
         if rule_type == "DETERMINISTIC":
-            evidence_data: Dict[str, Any] = {"matched_keywords": matched_required}
+            evidence_data: Dict[str, Any] = {
+                "matched_keywords": matched_required,
+                "citations": self._build_rule_citations(
+                    sources,
+                    terms=matched_required + validity_terms,
+                    patterns=matched_patterns,
+                ),
+            }
             if matched_patterns:
                 evidence_data["matched_regex_patterns"] = matched_patterns
             if valid_date:
@@ -468,9 +624,18 @@ class RulesEngine:
 
         # Regra HIBRIDA / SEMANTICA: Se o deterministico deu positivo, valida com Maker-Checker
         harness_result = self.maker_checker.evaluate_rule(rule, full_text)
-        reasoning = (harness_result.get("maker_output") or {}).get(
-            "reasoning"
-        ) or harness_result.get("reasoning", "")
+        maker_output = harness_result.get("maker_output") or {}
+        reasoning = maker_output.get("reasoning") or harness_result.get("reasoning", "")
+        extracted_quote = maker_output.get("extracted_value")
+        hybrid_terms: List[str] = []
+        if isinstance(extracted_quote, str) and extracted_quote.strip():
+            hybrid_terms.append(extracted_quote)
+        hybrid_terms.extend(matched_required + validity_terms)
+
+        evidence_hybrid = dict(harness_result)
+        evidence_hybrid["citations"] = self._build_rule_citations(
+            sources, terms=hybrid_terms, patterns=matched_patterns
+        )
         return {
             "rule_id": rule["id"],
             "rule_title": rule["title"],
@@ -479,5 +644,5 @@ class RulesEngine:
             "findings": f"Avaliacao Maker-Checker: {reasoning}",
             "confidence_score": harness_result.get("final_confidence", 0.0),
             "checker_type": "MAKER_CHECKER",
-            "evidence": harness_result,
+            "evidence": evidence_hybrid,
         }

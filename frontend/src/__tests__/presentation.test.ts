@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
   describeApiError,
+  extractRuleCitations,
   formatRuleEvidenceEntries,
   presentAuditAction,
   formatConfidence,
@@ -16,6 +19,7 @@ import {
   presentRuleType,
   presentStatus,
 } from '../services/presentation';
+import { ComplianceReportPanel } from '../components/ComplianceReportPanel';
 
 function axiosError(status?: number, data?: unknown): AxiosError {
   const config = { headers: new AxiosHeaders() };
@@ -173,5 +177,70 @@ describe('formatConfidence', () => {
     expect(formatConfidence(Number.NaN)).toBeNull();
     expect(formatConfidence(-0.1)).toBeNull();
     expect(formatConfidence(1.5)).toBeNull();
+  });
+});
+
+describe('rule evidence citations (#55)', () => {
+  it('extracts citations with page numbers and omits duplicate raw citations chip', () => {
+    const evidence = {
+      matched_keywords: ['CERTIDÃO NEGATIVA'],
+      citations: [
+        { text: 'CNPJ: 12.345.678/0001-90', page: 2, matched_term: 'cnpj' },
+        { text: '   ', page: 1 },
+      ],
+    };
+
+    expect(extractRuleCitations(evidence)).toEqual([
+      { text: 'CNPJ: 12.345.678/0001-90', page: 2, matchedTerm: 'cnpj' },
+    ]);
+    expect(formatRuleEvidenceEntries(evidence).map((e) => e.key)).toEqual(['matched_keywords']);
+  });
+
+  it('renders literal quote with page badge and explicit empty state in report panel', () => {
+    const html = renderToStaticMarkup(
+      createElement(ComplianceReportPanel, {
+        report: {
+          document_id: 'doc-55',
+          document_filename: 'cnd.pdf',
+          document_type: 'CND_FEDERAL',
+          overall_status: 'MANUAL_REVIEW_REQUIRED',
+          compliance_score: 0.5,
+          total_rules: 2,
+          evaluated_rules: 2,
+          compliant_rules: 1,
+          checks: [
+            {
+              rule_id: 'RULE-BNDES-001',
+              rule_title: 'CND Federal',
+              category: 'FISCAL',
+              status: 'COMPLIANT',
+              confidence_score: 1,
+              checker_type: 'DETERMINISTIC',
+              findings: 'Atendida',
+              evidence: {
+                citations: [{ text: 'Valida ate: 31/12/2030', page: 2 }],
+              },
+            },
+            {
+              rule_id: 'RULE-BNDES-002',
+              rule_title: 'CRF FGTS',
+              category: 'TRABALHISTA',
+              status: 'MANUAL_REVIEW_REQUIRED',
+              confidence_score: 0.5,
+              checker_type: 'DETERMINISTIC',
+              findings: 'Sem evidencia',
+              evidence: { citations: [] },
+            },
+          ],
+        },
+        apiKeyLabel: null,
+        onOpenApiKeyModal: () => {},
+        onClose: () => {},
+      }),
+    );
+
+    expect(html).toContain('Valida ate: 31/12/2030');
+    expect(html).toContain('Pág. 2');
+    expect(html).toContain('Nenhuma citação literal localizada no documento para esta regra.');
   });
 });
