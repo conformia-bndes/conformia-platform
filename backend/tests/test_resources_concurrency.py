@@ -12,11 +12,14 @@ from app.db.models.document import Document
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def _strip_compose_tags(text: str) -> str:
+    """Remove tags customizadas (!reset / !override) do Docker Compose para PyYAML."""
+    return text.replace("!override", "").replace("!reset", "")
+
+
 def _load_yaml(rel_path: str) -> dict:
     text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-    # Remove a tag customizada !reset do Docker Compose para parsear com PyYAML padrao.
-    cleaned = text.replace("!reset", "")
-    return yaml.safe_load(cleaned)
+    return yaml.safe_load(_strip_compose_tags(text))
 
 
 def _merge_production_compose() -> dict:
@@ -24,16 +27,16 @@ def _merge_production_compose() -> dict:
     base_text = (REPO_ROOT / "infra" / "docker-compose.yml").read_text(encoding="utf-8")
     prod_raw = (REPO_ROOT / "infra" / "docker-compose.prod.yml").read_text(encoding="utf-8")
     base = yaml.safe_load(base_text)
-    prod = yaml.safe_load(prod_raw.replace("!reset", ""))
+    prod = yaml.safe_load(_strip_compose_tags(prod_raw))
 
-    # Identifica quais servicos usam `ports: !reset` no overlay de producao.
+    # Identifica quais servicos usam `ports: !reset` ou `ports: !override` no overlay de producao.
     reset_ports_services = set()
     current_service = None
     for line in prod_raw.splitlines():
         m_svc = re.match(r"^  ([a-z0-9_-]+):\s*$", line)
         if m_svc:
             current_service = m_svc.group(1)
-        elif current_service and re.match(r"^    ports:\s*!reset", line):
+        elif current_service and re.match(r"^    ports:\s*!(?:reset|override)", line):
             reset_ports_services.add(current_service)
 
     merged_services = {}
@@ -94,6 +97,14 @@ def test_production_compose_profile_runs_without_reload_and_exposes_8080():
     frontend = services["frontend"]
     assert frontend["build"]["target"] == "production"
     assert any("8080" in str(p) for p in frontend["ports"])
+
+
+def test_production_compose_uses_override_tag_for_nonempty_ports_and_volumes():
+    """Garante uso de !override (e nao !reset) quando ports/volumes de prod nao sao vazios."""
+    prod_raw = (REPO_ROOT / "infra" / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    assert re.search(r"^\s+ports:\s*!override\s*$", prod_raw, flags=re.MULTILINE)
+    assert re.search(r"^\s+volumes:\s*!override\s*$", prod_raw, flags=re.MULTILINE)
+    assert not re.search(r"^\s+(?:ports|volumes):\s*!reset\s*$", prod_raw, flags=re.MULTILINE)
 
 
 def test_effective_production_profile_does_not_publish_data_service_ports():
