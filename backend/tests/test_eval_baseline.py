@@ -77,3 +77,43 @@ def test_update_refuses_false_positives(tmp_path):
         [str(report_file), "--update", "--baseline", str(tmp_path / "baseline.json")]
     )
     assert code == 1 and not (tmp_path / "baseline.json").exists()
+
+
+def test_eval_pipeline_covers_all_checklist_typologies_and_separates_fp_fn(tmp_path):
+    """Issue #166: eval_pipeline cobre todas as tipologias (C/NC/MR) e separa FP e FN."""
+    spec = importlib.util.spec_from_file_location(
+        "eval_pipeline", Path(__file__).resolve().parents[2] / "evals" / "eval_pipeline.py"
+    )
+    eval_pipeline = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(eval_pipeline)
+
+    report_path = tmp_path / "eval_report.json"
+    assert eval_pipeline.run_evaluation(json_report=str(report_path)) is True
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert report["metrics"]["false_positives"] == 0
+    assert report["metrics"]["false_negatives"] == 0
+    assert report["metrics"]["accuracy"] == 100.0
+
+    # Verifica cobertura de COMPLIANT, NON_COMPLIANT e MANUAL_REVIEW_REQUIRED por regra do MVP
+    rules_path = (
+        Path(__file__).resolve().parents[2] / "rules" / "schemas" / "bndes_sample_checklist.json"
+    )
+    rule_ids = [r["id"] for r in json.loads(rules_path.read_text(encoding="utf-8"))["rules"]]
+    statuses_by_rule = {rid: set() for rid in rule_ids}
+    for check in report["checks"]:
+        rid = check["rule_id"]
+        if rid in statuses_by_rule and check["outcome"] == "PASS":
+            statuses_by_rule[rid].add(check["actual"])
+
+    for rid in rule_ids:
+        assert {"COMPLIANT", "NON_COMPLIANT", "MANUAL_REVIEW_REQUIRED"}.issubset(
+            statuses_by_rule[rid]
+        ), f"Tipologia {rid} sem cobertura completa em evals: {statuses_by_rule[rid]}"
+
+    # Verifica que compare_baseline renderiza Falsos Positivos e Falsos Negativos separadamente
+    summary_md = compare_baseline.render_markdown(
+        compare_baseline.compare(report, compare_baseline.build_baseline(report))
+    )
+    assert "Falsos Positivos" in summary_md
+    assert "Falsos Negativos" in summary_md
