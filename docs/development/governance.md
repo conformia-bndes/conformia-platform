@@ -94,7 +94,7 @@ Somente o time `maintainers` pode ignorar os rulesets, e apenas para correções
   1. **Modo alvo (`bypass_mode: pull_request`):** restringir o bypass do time `maintainers` exclusivamente ao merge de Pull Request (alinhado ao `dev-protection`), eliminando qualquer possibilidade de push direto em `main` (`always` → `pull_request`).
   2. **Proteção inviolável do `CI OK`:** nenhum merge em `main` nem publicação de release (`cd.yml`) pode ocorrer sem o check `CI OK` verde no SHA exato do commit. O bypass de revisão nunca dispensa o CI verde.
   3. **Política de exceções (mantenedor único):** o bypass de revisão de par só é permitido em emergência ou indisponibilidade comprovada de revisores perto de entrega, devendo registrar comentário explícito no PR com motivo, SHA avaliado e solicitação de auditoria posterior ao time `devops` (`@arthurmgl99`), mitigando o conflito de interesse do mantenedor único.
-- **Verificação e atualização do ruleset (ação manual após aprovação do time `devops`):**
+- **Verificação e atualização do ruleset (`#171`, aplicado e validado em `29/11/2026` com `bypass_mode: "pull_request"` em `id: 24061709`):**
 
 ```bash
 # Inspecionar o estado atual do ruleset main-protection (somente leitura)
