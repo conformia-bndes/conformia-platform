@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.db.models.document import Document
 from app.db.models.compliance import ComplianceCheck, AuditLog
 from app.services.compliance_service import evaluate_and_persist
+from app.services.document_recovery import expire_stale_processing_documents
 from app.services.review_service import ReviewConflict
 from app.services.rules_engine import RulesEngine, summarize_statuses
 
@@ -33,6 +34,7 @@ def verify_document_compliance(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Documento não encontrado."
         )
+    expire_stale_processing_documents(db, [doc])
 
     if not doc.extracted_text:
         raise HTTPException(

@@ -248,6 +248,7 @@ O `infra/docker-compose.yml` define limites explícitos de CPU e memória (`depl
 | `WORKER_CPU_LIMIT` / `WORKER_MEMORY_LIMIT` | `2.0` / `2048M` | Limite de recursos do contêiner `worker` (dimensionado para ~900 MB por processo OCR) |
 | `FRONTEND_CPU_LIMIT` / `FRONTEND_MEMORY_LIMIT` | `1.0` / `512M` | Limite de recursos do contêiner `frontend` |
 | `MAX_PDF_PAGES` | `50` | Limite máximo de páginas por PDF aceito no upload (HTTP `413`) e antes do OCR no extrator |
+| `PROCESSING_TIMEOUT_SECONDS` | `900` | Prazo máximo (em segundos) para um documento permanecer em `PROCESSING` antes de expirar para `EXTRACTION_FAILED` |
 
 !!! danger "Antes da demonstração"
     O `.env` gerado por `make env` vem do perfil de desenvolvimento local (`ENVIRONMENT=development`,

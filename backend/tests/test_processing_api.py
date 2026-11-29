@@ -1,6 +1,6 @@
 """Tests for Pydantic v2 schemas and document processing status query API."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import pytest
 from pydantic import ValidationError
 
@@ -357,3 +357,264 @@ def test_processing_status_aliases(client, db_session):
     assert resp_extr.status_code == 200
     assert resp_proc.json()["status"] == resp_stat.json()["status"]
     assert resp_proc.json()["status"] == resp_extr.json()["status"]
+
+
+# ==============================================================================
+# 4. Testes de Resiliencia do Worker Celery e Recuperacao de Timeout (Issue #173)
+# ==============================================================================
+
+
+def test_celery_config_enables_acks_late_and_reject_on_worker_lost():
+    """Issue #173: confirmacao tardia e rejeicao na queda do worker habilitadas."""
+    from app.core.celery_app import celery, process_document_task
+
+    assert celery.conf.task_acks_late is True
+    assert celery.conf.task_reject_on_worker_lost is True
+    assert process_document_task.acks_late is True
+    assert process_document_task.reject_on_worker_lost is True
+
+
+def test_worker_task_reexecution_is_idempotent(db_session, monkeypatch, tmp_path):
+    """Issue #173 (criterio 1): reexecucao nao duplica laudo nem auditoria indevidamente."""
+    from app.core.celery_app import process_document_task
+    from app.db.models.compliance import AuditLog, ComplianceCheck
+    from app.services.compliance_service import evaluate_and_persist
+    from tests.conftest import TestingSessionLocal
+    from tests.synthetic_pdfs import build_native_pdf
+
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    doc_id = "doc-idempotente-173"
+    filename = f"{doc_id}_cnd.pdf"
+    pdf_bytes = build_native_pdf(
+        [
+            [
+                "SECRETARIA ESPECIAL DA RECEITA FEDERAL DO BRASIL",
+                "CERTIDAO NEGATIVA DE DEBITOS RELATIVOS AOS TRIBUTOS FEDERAIS "
+                "E A DIVIDA ATIVA DA UNIAO",
+                "CNPJ: 12.345.678/0001-90",
+                "Valida ate: 31/12/2099",
+            ]
+        ]
+    )
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=len(pdf_bytes),
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    monkeypatch.setattr(
+        "app.core.storage.storage_service.download_file",
+        lambda obj, dest: open(dest, "wb").write(pdf_bytes),
+    )
+
+    first = process_document_task.run(doc_id)
+    second = process_document_task.run(doc_id)
+
+    assert first["status"] == "COMPLETED"
+    assert second["skipped"] is True
+
+    # Mesmo reexecutando evaluate_and_persist com CELERY_WORKER, nao duplica laudo nem auditoria.
+    db_session.expire_all()
+    stored = db_session.get(Document, doc_id)
+    evaluate_and_persist(db_session, stored, performed_by="CELERY_WORKER")
+    db_session.commit()
+
+    checks = db_session.query(ComplianceCheck).filter_by(document_id=doc_id).all()
+    eval_audits = (
+        db_session.query(AuditLog).filter_by(entity_id=doc_id, action="COMPLIANCE_EVALUATION").all()
+    )
+    assert len(checks) == len({c.rule_id for c in checks})
+    assert len(eval_audits) == 1
+
+
+def test_deterministic_extraction_error_does_not_retry(db_session, monkeypatch, tmp_path):
+    """Issue #173 (criterio 2): erro deterministico nao dispara retry e marca EXTRACTION_FAILED."""
+    from app.core.celery_app import process_document_task
+    from app.idp.extractor import DocumentExtractor, ExtractionError
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    doc_id = "doc-deterministico-173"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    monkeypatch.setattr(
+        "app.core.storage.storage_service.download_file",
+        lambda obj, dest: open(dest, "wb").write(b"%PDF-1.4\n"),
+    )
+    monkeypatch.setattr(
+        DocumentExtractor,
+        "extract",
+        lambda self, fp, document_id=None: (_ for _ in ()).throw(
+            ExtractionError("PDF corrompido.", code="EXTRACTION_FAILED")
+        ),
+    )
+    retry_calls = []
+    monkeypatch.setattr(
+        process_document_task,
+        "retry",
+        lambda *a, **kw: retry_calls.append((a, kw)),
+    )
+
+    res = process_document_task.run(doc_id)
+    assert res["status"] == "EXTRACTION_FAILED"
+    assert retry_calls == []
+
+    db_session.expire_all()
+    stored = db_session.get(Document, doc_id)
+    assert stored.status == "EXTRACTION_FAILED"
+
+
+def test_transient_error_triggers_retry_and_keeps_processing(db_session, monkeypatch, tmp_path):
+    """Issue #173: falha transitoria chama retry e mantem PROCESSING ate esgotar tentativas."""
+    from app.core.celery_app import process_document_task
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    doc_id = "doc-transitorio-173"
+    filename = f"{doc_id}_cnd.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    def transient_storage_failure(obj, dest):
+        raise ConnectionError("MinIO temporariamente indisponivel")
+
+    monkeypatch.setattr("app.core.storage.storage_service.download_file", transient_storage_failure)
+    retry_calls = []
+
+    def fake_retry(*args, **kwargs):
+        retry_calls.append(kwargs)
+        raise RuntimeError("retry-agendado")
+
+    monkeypatch.setattr(process_document_task, "retry", fake_retry)
+
+    with pytest.raises(RuntimeError, match="retry-agendado"):
+        process_document_task.run(doc_id)
+
+    assert len(retry_calls) == 1
+    db_session.expire_all()
+    assert db_session.get(Document, doc_id).status == "PROCESSING"
+
+
+@pytest.mark.parametrize("final_status", ["EXTRACTION_FAILED", "COMPLETED"])
+def test_worker_ignores_document_already_in_final_status(
+    db_session, monkeypatch, tmp_path, final_status
+):
+    """Issue #173 (criterio 3): worker ignora documento ja em EXTRACTION_FAILED ou COMPLETED."""
+    from app.core.celery_app import process_document_task
+    from app.idp.extractor import DocumentExtractor
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    doc_id = f"doc-guard-{final_status.lower()}"
+    doc = Document(
+        id=doc_id,
+        filename=f"{doc_id}_cnd.pdf",
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{doc_id}_cnd.pdf",
+        status=final_status,
+        extracted_metadata=(
+            {"error": "Fila indisponivel"} if final_status == "EXTRACTION_FAILED" else {}
+        ),
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    calls = []
+    monkeypatch.setattr(
+        "app.core.storage.storage_service.download_file",
+        lambda *a, **kw: calls.append("download"),
+    )
+    monkeypatch.setattr(
+        DocumentExtractor,
+        "extract",
+        lambda *a, **kw: calls.append("extract"),
+    )
+
+    result = process_document_task.run(doc_id)
+    assert result["skipped"] is True
+    assert result["status"] == final_status
+    assert calls == []
+
+
+def test_stale_processing_document_expires_to_extraction_failed(client, db_session, monkeypatch):
+    """Issue #173 (criterio 4): documento preso em PROCESSING expira para EXTRACTION_FAILED."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PROCESSING_TIMEOUT_SECONDS", 120)
+    stale_time = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=300)
+    fresh_time = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=10)
+
+    stale_doc = Document(
+        id="doc-stale-173",
+        filename="preso.pdf",
+        original_filename="preso.pdf",
+        content_type="application/pdf",
+        file_size=1024,
+        storage_path="s3://documents/preso.pdf",
+        status="PROCESSING",
+        created_at=stale_time,
+        updated_at=stale_time,
+    )
+    fresh_doc = Document(
+        id="doc-fresh-173",
+        filename="ativo.pdf",
+        original_filename="ativo.pdf",
+        content_type="application/pdf",
+        file_size=1024,
+        storage_path="s3://documents/ativo.pdf",
+        status="PROCESSING",
+        created_at=fresh_time,
+        updated_at=fresh_time,
+    )
+    db_session.add_all([stale_doc, fresh_doc])
+    db_session.commit()
+
+    stale_resp = client.get("/api/v1/documents/doc-stale-173/processing")
+    assert stale_resp.status_code == 200
+    stale_payload = stale_resp.json()
+    assert stale_payload["status"] == "EXTRACTION_FAILED"
+    assert stale_payload["error"]["code"] == "PROCESSING_TIMEOUT"
+    assert "tempo limite" in stale_payload["error"]["message"].lower()
+
+    fresh_resp = client.get("/api/v1/documents/doc-fresh-173/processing")
+    assert fresh_resp.status_code == 200
+    assert fresh_resp.json()["status"] == "PROCESSING"
+
+    db_session.expire_all()
+    assert db_session.get(Document, "doc-stale-173").status == "EXTRACTION_FAILED"

@@ -204,6 +204,11 @@ def test_audit_records_real_executor_for_upload_verify_and_worker(
     assert ver.status_code == 200, ver.text
 
     # 3. Propagacao do autor do upload quando o worker Celery avalia o documento
+    # Reinicia o estado para PROCESSING simulando execucao assincrona pendente no worker
+    # (o guard da #173 ignora documentos que ja estao em COMPLETED).
+    doc_row = db_session.get(Document, doc_id)
+    doc_row.status = "PROCESSING"
+    db_session.commit()
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
     doc_path = tmp_path / f"{doc_id}_cnd_real.pdf"
     doc_path.write_bytes(pdf_bytes)

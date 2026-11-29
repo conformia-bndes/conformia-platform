@@ -461,16 +461,10 @@ def test_worker_failure_removes_local_copy_and_hides_internal_details(
 
     monkeypatch.setattr("app.core.storage.storage_service.download_file", fake_download)
     monkeypatch.setattr(DocumentExtractor, "extract", broken_extract)
-    monkeypatch.setattr(
-        process_document_task,
-        "retry",
-        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("retry-disparado")),
-    )
+    monkeypatch.setattr(process_document_task, "max_retries", 0)
 
-    try:
-        process_document_task.run(doc_id)
-    except RuntimeError:
-        pass
+    result = process_document_task.run(doc_id)
+    assert result["status"] == "EXTRACTION_FAILED"
 
     assert os.listdir(os.environ["UPLOAD_DIR"]) == []
 

@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 from typing import Optional, Tuple
 from celery import Celery
+from celery.exceptions import MaxRetriesExceededError
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/tmp/conformia_uploads")
+FINAL_DOCUMENT_STATUSES = ("COMPLETED", "EXTRACTION_FAILED")
 
 
 def _get_upload_root() -> Path:
@@ -111,6 +113,8 @@ celery.conf.update(
     timezone="America/Sao_Paulo",
     enable_utc=True,
     task_track_started=True,
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
     task_time_limit=600,  # 10 minutos máximo por documento
     worker_concurrency=settings.CELERY_CONCURRENCY,
     # Com o Redis fora do ar, o publicador reconectava indefinidamente e o upload travava por
@@ -136,7 +140,39 @@ celery.conf.update(
 )
 
 
-@celery.task(bind=True, name="app.idp.tasks.process_document")
+def _record_extraction_failure(db, document_id: str, exc: Exception) -> Tuple[str, str]:
+    """Registra falha definitiva no documento sem expor detalhes internos."""
+    from app.db.models.document import Document
+    from app.idp.extractor import ExtractionError, GENERIC_EXTRACTION_ERROR
+
+    public_message = str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
+    error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
+    doc = db.query(Document).filter(Document.id == document_id).first()
+    if doc:
+        doc.status = "EXTRACTION_FAILED"
+        doc.extracted_metadata = {
+            "error": public_message,
+            "error_detail": {
+                "code": error_code,
+                "message": public_message,
+                "details": {
+                    "stage": "celery_worker_idp",
+                    "error_class": type(exc).__name__,
+                },
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        }
+        db.commit()
+    return error_code, public_message
+
+
+@celery.task(
+    bind=True,
+    name="app.idp.tasks.process_document",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    max_retries=3,
+)
 def process_document_task(
     self, document_id: str, file_path: Optional[str] = None, object_name: Optional[str] = None
 ):
@@ -154,8 +190,10 @@ def process_document_task(
     from app.db.models.document import Document
     from app.idp.extractor import DocumentExtractor, ExtractionError, GENERIC_EXTRACTION_ERROR
     from app.services.compliance_service import evaluate_and_persist
+    from app.services.review_service import ReviewConflict
     from app.core.storage import discard_local_copy, storage_service
 
+    deterministic_errors = (ExtractionError, ValueError, FileNotFoundError, ReviewConflict)
     db = SessionLocal()
     safe_file_path: Optional[str] = None
     try:
@@ -164,11 +202,24 @@ def process_document_task(
             logger.error(f"Documento {document_id} nao encontrado no banco de dados.")
             return {"error": "Document not found"}
 
+        if doc.status in FINAL_DOCUMENT_STATUSES:
+            logger.info(
+                "Documento ja em estado final (%s); tarefa ignorada (doc_id=%s).",
+                doc.status,
+                document_id,
+            )
+            return {
+                "document_id": document_id,
+                "status": doc.status,
+                "skipped": True,
+            }
+
         safe_file_path, safe_object_name = _validate_and_resolve_task_paths(
             document_id, file_path, doc_filename=doc.filename
         )
 
         doc.status = "PROCESSING"
+        doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
 
         # Baixar do MinIO se nao existir localmente (usando apenas object_name e caminho derivados)
@@ -209,30 +260,48 @@ def process_document_task(
     except Exception as exc:
         db.rollback()
         logger.error(f"Erro ao processar documento {document_id}: {str(exc)}", exc_info=True)
+        is_deterministic = isinstance(exc, deterministic_errors)
+        retries = int(getattr(getattr(self, "request", None), "retries", 0) or 0)
+        max_retries = int(getattr(self, "max_retries", 3) or 0)
+
+        if is_deterministic or retries >= max_retries:
+            try:
+                error_code, public_message = _record_extraction_failure(db, document_id, exc)
+            except Exception:
+                logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
+                error_code, public_message = "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
+            return {
+                "document_id": document_id,
+                "status": "EXTRACTION_FAILED",
+                "error_code": error_code,
+                "error": public_message,
+            }
+
+        # Falha transitoria com tentativas restantes: mantem PROCESSING para nao ser
+        # bloqueada pelo guard de status final quando o retry executar.
         try:
             doc = db.query(Document).filter(Document.id == document_id).first()
-            if doc:
-                public_message = (
-                    str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
-                )
-                error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
-                doc.status = "EXTRACTION_FAILED"
-                doc.extracted_metadata = {
-                    "error": public_message,
-                    "error_detail": {
-                        "code": error_code,
-                        "message": public_message,
-                        "details": {
-                            "stage": "celery_worker_idp",
-                            "error_class": type(exc).__name__,
-                        },
-                        "timestamp": datetime.now(timezone.utc).isoformat(),
-                    },
-                }
+            if doc and doc.status not in FINAL_DOCUMENT_STATUSES:
+                doc.status = "PROCESSING"
+                doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 db.commit()
         except Exception:
-            logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
-        self.retry(exc=exc, countdown=10, max_retries=3)
+            logger.exception(f"Falha ao manter status PROCESSING antes do retry para {document_id}")
+
+        try:
+            self.retry(exc=exc, countdown=10, max_retries=max_retries)
+        except MaxRetriesExceededError:
+            try:
+                error_code, public_message = _record_extraction_failure(db, document_id, exc)
+            except Exception:
+                logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
+                error_code, public_message = "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
+            return {
+                "document_id": document_id,
+                "status": "EXTRACTION_FAILED",
+                "error_code": error_code,
+                "error": public_message,
+            }
     finally:
         if safe_file_path:
             discard_local_copy(safe_file_path, document_id)

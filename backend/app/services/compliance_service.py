@@ -129,13 +129,30 @@ def evaluate_and_persist(
     if trigger:
         audit_details["trigger"] = trigger
 
-    db.add(
-        AuditLog(
-            entity_type="DOCUMENT",
-            entity_id=doc.id,
-            action="COMPLIANCE_EVALUATION",
-            performed_by=resolved_actor,
-            details=audit_details,
+    should_record_audit = True
+    if trigger == "CELERY_WORKER":
+        last_worker_eval = (
+            db.query(AuditLog)
+            .filter(
+                AuditLog.entity_type == "DOCUMENT",
+                AuditLog.entity_id == doc.id,
+                AuditLog.action == "COMPLIANCE_EVALUATION",
+                AuditLog.performed_by == resolved_actor,
+            )
+            .order_by(AuditLog.created_at.desc())
+            .first()
         )
-    )
+        if last_worker_eval and last_worker_eval.details == audit_details:
+            should_record_audit = False
+
+    if should_record_audit:
+        db.add(
+            AuditLog(
+                entity_type="DOCUMENT",
+                entity_id=doc.id,
+                action="COMPLIANCE_EVALUATION",
+                performed_by=resolved_actor,
+                details=audit_details,
+            )
+        )
     return evaluation, checks
