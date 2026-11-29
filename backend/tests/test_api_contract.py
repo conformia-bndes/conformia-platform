@@ -54,7 +54,14 @@ def test_protected_routes_document_error_responses(path, operations):
         assert schema["$ref"].endswith("/HTTPErrorResponse")
 
 
-@pytest.mark.parametrize("path", ["/api/v1/documents", "/api/v1/compliance/audit-trail"])
+PAGINATED_PATHS = [
+    "/api/v1/documents",
+    "/api/v1/compliance/audit-trail",
+    "/api/v1/documents/expiring",
+]
+
+
+@pytest.mark.parametrize("path", PAGINATED_PATHS)
 @pytest.mark.parametrize(
     "query",
     [
@@ -71,7 +78,7 @@ def test_pagination_rejects_out_of_range_values(client, path, query):
     assert client.get(f"{path}?{query}").status_code == 422
 
 
-@pytest.mark.parametrize("path", ["/api/v1/documents", "/api/v1/compliance/audit-trail"])
+@pytest.mark.parametrize("path", PAGINATED_PATHS)
 def test_pagination_accepts_the_documented_range(client, path):
     assert client.get(f"{path}?skip=0&limit=200").status_code == 200
     assert client.get(path).status_code == 200
