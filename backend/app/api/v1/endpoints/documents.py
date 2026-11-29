@@ -1,11 +1,11 @@
 """Document ingestion, status query and retrieval endpoints with MinIO and Celery."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import logging
 import os
 import time
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 import uuid
 
 from celery.result import AsyncResult
@@ -30,7 +30,9 @@ from app.idp.parser import (
     build_processing_status_response,
     extract_fields_and_evidence,
 )
+from app.services import expiry_service
 from app.services.document_recovery import expire_stale_processing_documents
+from app.services.notifications import LogExpiryNotifier
 from app.schemas.document import (
     DocumentDetailResponse,
     DocumentListItem,
@@ -38,6 +40,7 @@ from app.schemas.document import (
     DocumentUploadResponse,
 )
 from app.schemas.enums import ProcessingStatus
+from app.schemas.expiry import ExpiringDocumentsResponse, ExpiryAlertsResponse
 from app.api.v1.pagination import LimitParam, SkipParam
 from app.schemas.error import HTTPErrorResponse
 from app.schemas.processing import ProcessingStatusResponse
@@ -466,6 +469,94 @@ def list_documents(
             )
             for d in docs
         ],
+    )
+
+
+# RF14 (#151): as rotas /expiring ficam antes de /{document_id}, que capturaria "expiring".
+ExpiryDaysParam = Query(
+    None,
+    ge=1,
+    le=365,
+    description="Antecedencia em dias (padrao: EXPIRY_ALERT_DAYS, inicialmente 30)",
+)
+
+
+def get_reference_date() -> date:
+    """'Hoje' do calculo de vencimento (mesmo criterio do motor de regras); substituivel."""
+    return date.today()
+
+
+@router.get(
+    "/expiring",
+    response_model=ExpiringDocumentsResponse,
+    summary="Listar Certidoes Proximas do Vencimento (RF14)",
+    dependencies=[Depends(require_read_access)],
+)
+def list_expiring_documents(
+    days: Optional[int] = ExpiryDaysParam,
+    include_expired: bool = Query(True, description="Inclui certidoes ja vencidas"),
+    skip: SkipParam = 0,
+    limit: LimitParam = 50,
+    today: date = Depends(get_reference_date),
+    db: Session = Depends(get_db),
+) -> ExpiringDocumentsResponse:
+    """
+    Lista certidoes processadas cuja validade vence ate `days` dias a partir de hoje (e as ja
+    vencidas, salvo `include_expired=false`), ordenadas pela validade mais proxima. Entram
+    apenas as tipologias cujas regras do checklist exigem validade. Certidoes sem data de
+    validade inequivoca nao sao listadas e sao contadas em `undetermined_count`.
+    Consulta somente leitura: nao emite avisos.
+    """
+    window_days = days or settings.EXPIRY_ALERT_DAYS
+    total, undetermined_count, items = expiry_service.list_expiring(
+        db,
+        today=today,
+        days=window_days,
+        include_expired=include_expired,
+        skip=skip,
+        limit=limit,
+    )
+    return ExpiringDocumentsResponse(
+        reference_date=today,
+        days=window_days,
+        total=total,
+        undetermined_count=undetermined_count,
+        items=items,
+    )
+
+
+@router.post(
+    "/expiring/alerts",
+    response_model=ExpiryAlertsResponse,
+    summary="Emitir Avisos Provisorios de Vencimento (RF14)",
+)
+def emit_expiring_alerts(
+    days: Optional[int] = ExpiryDaysParam,
+    today: date = Depends(get_reference_date),
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(require_write_access),
+) -> ExpiryAlertsResponse:
+    """
+    Emite um aviso provisorio (registro no log) para cada certidao da janela, inclusive as
+    vencidas, e registra cada aviso na trilha de auditoria com o executor. Cada certidao recebe
+    no maximo um aviso por estagio (a vencer, vencida) para a mesma data de validade:
+    chamadas repetidas contam os ja avisados em `already_emitted`.
+    """
+    window_days = days or settings.EXPIRY_ALERT_DAYS
+    emitted, already_emitted = expiry_service.emit_expiry_alerts(
+        db,
+        LogExpiryNotifier(),
+        today=today,
+        days=window_days,
+        performed_by=principal.user_id,
+        actor_role=principal.role,
+    )
+    db.commit()
+    return ExpiryAlertsResponse(
+        reference_date=today,
+        days=window_days,
+        emitted=emitted,
+        already_emitted=already_emitted,
     )
 
 
