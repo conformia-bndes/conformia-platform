@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -28,7 +28,10 @@ import {
 import { createDocumentPoller } from '../services/polling';
 import { PageEvidencesSection } from './PageEvidencesSection';
 import { HumanReviewPanel } from './HumanReviewPanel';
-import { PdfViewerPanel } from './PdfViewerPanel';
+
+const LazyPdfViewerPanel = lazy(() =>
+  import('./PdfViewerPanel').then((mod) => ({ default: mod.PdfViewerPanel })),
+);
 
 interface ComplianceReportPanelProps {
   report: ComplianceReport;
@@ -40,7 +43,7 @@ interface ComplianceReportPanelProps {
 function renderRuleEvidenceSummary(
   evidence: Record<string, unknown> | null | undefined,
   status: string,
-  onOpenPdfPage?: (page: number) => void,
+  onOpenPdfPage?: (page: number, highlightText?: string) => void,
 ) {
   const citations = extractRuleCitations(evidence);
   const entries = formatRuleEvidenceEntries(evidence);
@@ -61,8 +64,8 @@ function renderRuleEvidenceSummary(
               {citation.page !== null && onOpenPdfPage ? (
                 <button
                   type="button"
-                  onClick={() => onOpenPdfPage(citation.page!)}
-                  title={`Abrir PDF na página ${citation.page}`}
+                  onClick={() => onOpenPdfPage(citation.page!, citation.text)}
+                  title={`Abrir PDF na página ${citation.page} e destacar trecho`}
                   className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
                 >
                   Pág. {citation.page}
@@ -114,10 +117,13 @@ export function ComplianceReportPanel({
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [checksExpanded, setChecksExpanded] = useState<boolean>(true);
   const [pdfOpen, setPdfOpen] = useState<boolean>(false);
+  const [pdfExpanded, setPdfExpanded] = useState<boolean>(false);
   const [pdfTargetPage, setPdfTargetPage] = useState<number>(1);
+  const [pdfHighlightText, setPdfHighlightText] = useState<string | null>(null);
 
-  const handleOpenPdfPage = useCallback((page: number) => {
+  const handleOpenPdfPage = useCallback((page: number, highlightText?: string) => {
     setPdfTargetPage(Math.max(1, page));
+    setPdfHighlightText(highlightText ?? null);
     setPdfOpen(true);
   }, []);
 
@@ -216,10 +222,10 @@ export function ComplianceReportPanel({
   }, [report.document_id]);
 
   return (
-    <div className={pdfOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start' : ''}>
+    <div className={pdfOpen && !pdfExpanded ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start' : ''}>
       <div
         className={`bg-white rounded-md shadow-(--shadow-bndes-elevated) border border-bndes-border border-t-[3px] border-t-bndes-blue p-6 space-y-6 ${
-          pdfOpen ? 'xl:col-span-7' : ''
+          pdfOpen && !pdfExpanded ? 'xl:col-span-7' : ''
         }`}
       >
         <div className="flex flex-wrap justify-between items-start gap-3 border-b border-bndes-border pb-4">
@@ -391,18 +397,43 @@ export function ComplianceReportPanel({
 
       {pdfOpen && (
         <div
-          className="fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center xl:block xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:p-0 xl:col-span-5"
+          className={
+            pdfExpanded
+              ? 'fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center'
+              : 'fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center xl:block xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:p-0 xl:col-span-5'
+          }
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPdfOpen(false);
+            if (e.target === e.currentTarget) {
+              setPdfOpen(false);
+              setPdfExpanded(false);
+            }
           }}
         >
-          <PdfViewerPanel
-            key={report.document_id}
-            documentId={report.document_id}
-            filename={report.document_filename}
-            targetPage={pdfTargetPage}
-            onClose={() => setPdfOpen(false)}
-          />
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-md border border-bndes-border p-8 text-center text-xs text-bndes-ink-secondary">
+                Carregando visualizador de PDF...
+              </div>
+            }
+          >
+            <LazyPdfViewerPanel
+              key={report.document_id}
+              documentId={report.document_id}
+              filename={report.document_filename}
+              page={pdfTargetPage}
+              highlightText={pdfHighlightText}
+              isExpanded={pdfExpanded}
+              onToggleExpand={() => setPdfExpanded((prev) => !prev)}
+              onPageChange={(nextPage) => {
+                setPdfTargetPage(nextPage);
+                setPdfHighlightText(null);
+              }}
+              onClose={() => {
+                setPdfOpen(false);
+                setPdfExpanded(false);
+              }}
+            />
+          </Suspense>
         </div>
       )}
     </div>

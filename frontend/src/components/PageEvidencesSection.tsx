@@ -11,7 +11,7 @@ interface PageEvidencesSectionProps {
   extraction: ExtractionResult | null | undefined;
   loading: boolean;
   error: string | null;
-  onOpenPdfPage?: (page: number) => void;
+  onOpenPdfPage?: (page: number, highlightText?: string) => void;
 }
 
 export function PageEvidencesSection({
@@ -95,8 +95,15 @@ export function PageEvidencesSection({
                       (onOpenPdfPage ? (
                         <button
                           type="button"
-                          onClick={() => onOpenPdfPage(field.evidence!.page!)}
-                          title={`Abrir PDF na página ${field.evidence.page}`}
+                          onClick={() =>
+                            onOpenPdfPage(
+                              field.evidence!.page!,
+                              field.evidence?.text ||
+                                field.raw_value ||
+                                (typeof field.value === 'string' ? field.value : undefined),
+                            )
+                          }
+                          title={`Abrir PDF na página ${field.evidence.page} e destacar trecho`}
                           className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
                         >
                           Pág. {field.evidence.page}
@@ -136,8 +143,8 @@ export function PageEvidencesSection({
                       {onOpenPdfPage ? (
                         <button
                           type="button"
-                          onClick={() => onOpenPdfPage(ev.page)}
-                          title={`Abrir PDF na página ${ev.page}`}
+                          onClick={() => onOpenPdfPage(ev.page, ev.text)}
+                          title={`Abrir PDF na página ${ev.page} e destacar trecho`}
                           className="text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border hover:bg-[#D4EEDF] transition-colors cursor-pointer"
                         >
                           Pág. {ev.page}
