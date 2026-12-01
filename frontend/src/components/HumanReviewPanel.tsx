@@ -176,7 +176,7 @@ export function HumanReviewPanel({
       {!loading && !loadError && reviewState && (
         <div className="space-y-4">
           {!apiKeyLabel && (
-            <div className="p-3.5 rounded-md bg-bndes-ochre-tint border border-bndes-ochre-border border-l-4 border-l-bndes-ochre flex flex-wrap items-center justify-between gap-3">
+            <div className="no-print p-3.5 rounded-md bg-bndes-ochre-tint border border-bndes-ochre-border border-l-4 border-l-bndes-ochre flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-2 text-xs text-bndes-ochre-ink">
                 <KeyRound className="w-4 h-4 text-bndes-ochre shrink-0" />
                 <span>
@@ -216,7 +216,7 @@ export function HumanReviewPanel({
           {canPropose && (
             <form
               onSubmit={handlePropose}
-              className="p-4 rounded-md bg-bndes-bg border border-bndes-border space-y-3"
+              className="no-print p-4 rounded-md bg-bndes-bg border border-bndes-border space-y-3"
             >
               <p className="text-xs font-bold text-bndes-ink">
                 Propor Decisão sobre o Laudo (1º Analista - Maker)
@@ -288,7 +288,7 @@ export function HumanReviewPanel({
 
           {/* Etapa 2: Confirmar ou Devolver Proposta (Checker) */}
           {canResolve && pendingProposal && (
-            <div className="p-4 rounded-md bg-bndes-ochre-tint/70 border border-bndes-ochre-border space-y-3">
+            <div className="no-print p-4 rounded-md bg-bndes-ochre-tint/70 border border-bndes-ochre-border space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-bndes-ochre-ink">
                   Proposta Pendente de Verificação (2º Analista - Checker)

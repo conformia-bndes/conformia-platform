@@ -40,7 +40,7 @@ export function Header({
         : 'bg-bndes-ochre-tint border-bndes-ochre-border text-bndes-ochre-ink';
 
   return (
-    <header className="bg-white shadow-(--shadow-bndes-card)">
+    <header className="no-print bg-white shadow-(--shadow-bndes-card)">
       {/* Faixa institucional do sistema visual BNDES */}
       <div className="h-1 w-full bndes-brand-bar" aria-hidden="true" />
 

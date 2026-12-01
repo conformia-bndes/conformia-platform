@@ -2,7 +2,7 @@ import logoBndesConformiaNegativa from '../assets/logo-bndes-conformia-negativa.
 
 export function Footer() {
   return (
-    <footer className="bg-bndes-blue border-t-[3px] border-bndes-green py-6 text-xs text-white/90">
+    <footer className="no-print bg-bndes-blue border-t-[3px] border-bndes-green py-6 text-xs text-white/90">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
         <div className="flex flex-col sm:flex-row items-center gap-4">
           {/* Aplicação da versão monocromática negativa sobre fundo escuro (>50% preto - Seções 1.5 e 1.6) */}
