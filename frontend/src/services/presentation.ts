@@ -432,3 +432,36 @@ export function paginateDocuments<T>(
     endIndex: start + sliced.length,
   };
 }
+
+export interface ReviewQueueNavigation {
+  items: DocumentItem[];
+  currentIndex: number;
+  total: number;
+  previousDoc: DocumentItem | null;
+  nextDoc: DocumentItem | null;
+}
+
+export function getReviewQueueNavigation(
+  documents: DocumentItem[],
+  activeDocumentId: string,
+): ReviewQueueNavigation {
+  const items = documents.filter((doc) => doc.status === 'COMPLETED');
+  const currentIndex = items.findIndex((doc) => doc.id === activeDocumentId);
+  const total = items.length;
+
+  const previousDoc = currentIndex > 0 ? items[currentIndex - 1] : null;
+  const nextDoc =
+    currentIndex === -1
+      ? items[0] ?? null
+      : currentIndex < total - 1
+        ? items[currentIndex + 1]
+        : null;
+
+  return {
+    items,
+    currentIndex,
+    total,
+    previousDoc,
+    nextDoc,
+  };
+}

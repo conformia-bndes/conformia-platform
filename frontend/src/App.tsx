@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { isAxiosError } from 'axios';
-import { CheckCircle2, XCircle, Info, X, ArrowLeft } from 'lucide-react';
+import {
+  CheckCircle2,
+  XCircle,
+  Info,
+  X,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+} from 'lucide-react';
 import {
   apiService,
   setApiKey,
@@ -12,7 +21,14 @@ import {
   AuditLogItem,
   ReviewState,
 } from './services/api';
-import { describeApiError, DocumentFilter, DocumentSortOrder } from './services/presentation';
+import {
+  describeApiError,
+  DocumentFilter,
+  DocumentSortOrder,
+  filterDocuments,
+  getReviewQueueNavigation,
+  sortDocuments,
+} from './services/presentation';
 import { createDocumentPoller, PollingSnapshot } from './services/polling';
 import { Header, ActiveTab } from './components/Header';
 import { Footer } from './components/Footer';
@@ -454,6 +470,14 @@ export default function App() {
     }
   };
 
+  const queueDocuments = sortDocuments(
+    filterDocuments(documents, activeFilter, searchQuery),
+    sortOrder,
+  );
+  const queueNav = activeReport
+    ? getReviewQueueNavigation(queueDocuments, activeReport.document_id)
+    : null;
+
   return (
     <div className="min-h-screen flex flex-col bg-bndes-bg text-bndes-ink">
       <Header
@@ -491,17 +515,84 @@ export default function App() {
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     <span>Voltar para a Lista de Documentos</span>
                   </button>
-                  <nav aria-label="Localização atual" className="text-xs text-bndes-ink-secondary flex items-center space-x-1.5">
-                    <button
-                      type="button"
-                      onClick={closeReportView}
-                      className="hover:text-bndes-blue hover:underline cursor-pointer font-medium"
-                    >
-                      Documentos
-                    </button>
-                    <span>/</span>
-                    <span className="font-semibold text-bndes-blue">Resultado da Avaliação</span>
-                  </nav>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {queueNav && queueNav.total > 0 && (
+                      <div className="flex items-center space-x-1.5" role="group" aria-label="Navegação na fila de revisão">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (queueNav.previousDoc) {
+                              handleVerifyCompliance(
+                                queueNav.previousDoc.id,
+                                queueNav.previousDoc.original_filename,
+                              );
+                            }
+                          }}
+                          disabled={!queueNav.previousDoc || verifyingId !== null}
+                          title={
+                            queueNav.previousDoc
+                              ? `Abrir anterior: ${queueNav.previousDoc.original_filename}`
+                              : 'Primeiro documento da fila'
+                          }
+                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Anterior</span>
+                        </button>
+
+                        <span className="px-2 text-xs font-medium text-bndes-ink-secondary">
+                          {verifyingId ? (
+                            <span className="inline-flex items-center space-x-1 text-bndes-blue">
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                              <span>Carregando...</span>
+                            </span>
+                          ) : queueNav.currentIndex >= 0 ? (
+                            <span>
+                              Fila: <strong>{queueNav.currentIndex + 1}</strong> de{' '}
+                              <strong>{queueNav.total}</strong>
+                            </span>
+                          ) : (
+                            <span>Fora do filtro ({queueNav.total} na fila)</span>
+                          )}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (queueNav.nextDoc) {
+                              handleVerifyCompliance(
+                                queueNav.nextDoc.id,
+                                queueNav.nextDoc.original_filename,
+                              );
+                            }
+                          }}
+                          disabled={!queueNav.nextDoc || verifyingId !== null}
+                          title={
+                            queueNav.nextDoc
+                              ? `Abrir próximo: ${queueNav.nextDoc.original_filename}`
+                              : 'Último documento da fila'
+                          }
+                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        >
+                          <span>Próximo da Fila</span>
+                          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+
+                    <nav aria-label="Localização atual" className="hidden sm:flex text-xs text-bndes-ink-secondary items-center space-x-1.5 border-l border-bndes-border pl-3">
+                      <button
+                        type="button"
+                        onClick={closeReportView}
+                        className="hover:text-bndes-blue hover:underline cursor-pointer font-medium"
+                      >
+                        Documentos
+                      </button>
+                      <span>/</span>
+                      <span className="font-semibold text-bndes-blue">Resultado da Avaliação</span>
+                    </nav>
+                  </div>
                 </div>
 
                 <ComplianceReportPanel

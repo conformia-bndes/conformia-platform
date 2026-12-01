@@ -8,6 +8,7 @@ import {
   extractRuleCitations,
   filterDocuments,
   formatRuleEvidenceEntries,
+  getReviewQueueNavigation,
   presentAuditAction,
   formatConfidence,
   formatExtractedValue,
@@ -330,5 +331,23 @@ describe('document list filtering', () => {
     expect(empty.totalItems).toBe(0);
     expect(empty.startIndex).toBe(0);
     expect(empty.endIndex).toBe(0);
+  });
+
+  it('builds review queue navigation ignoring non-completed docs and handling out-of-filter active doc', () => {
+    const first = getReviewQueueNavigation(sampleDocs, '1');
+    expect(first.total).toBe(2);
+    expect(first.currentIndex).toBe(0);
+    expect(first.previousDoc).toBeNull();
+    expect(first.nextDoc?.id).toBe('2');
+
+    const second = getReviewQueueNavigation(sampleDocs, '2');
+    expect(second.currentIndex).toBe(1);
+    expect(second.previousDoc?.id).toBe('1');
+    expect(second.nextDoc).toBeNull();
+
+    const outsideFilter = getReviewQueueNavigation(sampleDocs, '999');
+    expect(outsideFilter.currentIndex).toBe(-1);
+    expect(outsideFilter.previousDoc).toBeNull();
+    expect(outsideFilter.nextDoc?.id).toBe('1');
   });
 });
