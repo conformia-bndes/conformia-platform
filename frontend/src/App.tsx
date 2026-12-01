@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { isAxiosError } from 'axios';
-import { CheckCircle2, XCircle, X } from 'lucide-react';
+import { CheckCircle2, XCircle, Info, X } from 'lucide-react';
 import {
   apiService,
   setApiKey,
@@ -49,7 +49,6 @@ export default function App() {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loadingDocs, setLoadingDocs] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
-  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
 
   const [rules, setRules] = useState<ComplianceRule[]>([]);
   const [loadingRules, setLoadingRules] = useState<boolean>(false);
@@ -64,19 +63,51 @@ export default function App() {
   const [sessionKey, setSessionKey] = useState<string | null>(null);
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
 
-  // Falhas sao exibidas como erro; a interface nunca substitui a resposta da API por dados simulados.
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Falhas e avisos sao exibidos em toast flutuante; a interface nunca substitui a resposta da API por dados simulados.
+  type ToastTone = 'success' | 'info' | 'error';
+  interface ToastState {
+    id: number;
+    tone: ToastTone;
+    message: string;
+  }
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [pollingState, setPollingState] = useState<PollingSnapshot | null>(null);
   const [pollingResetCount, setPollingResetCount] = useState<number>(0);
-  const uploadTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const latestVerifySeqRef = useRef<number>(0);
+
+  const clearToastTimer = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    clearToastTimer();
+    setToast(null);
+  }, [clearToastTimer]);
+
+  const showToast = useCallback(
+    (tone: ToastTone, message: string, autoHideMs?: number) => {
+      clearToastTimer();
+      const id = Date.now();
+      setToast({ id, tone, message });
+      if (autoHideMs && autoHideMs > 0) {
+        toastTimerRef.current = window.setTimeout(() => {
+          setToast((current) => (current?.id === id ? null : current));
+          toastTimerRef.current = null;
+        }, autoHideMs);
+      }
+    },
+    [clearToastTimer],
+  );
 
   useEffect(() => {
     return () => {
-      if (uploadTimerRef.current !== null) {
-        window.clearTimeout(uploadTimerRef.current);
-      }
+      clearToastTimer();
     };
-  }, []);
+  }, [clearToastTimer]);
 
   const hasProcessingDocs = documents.some(
     (doc) => doc.status === 'PENDING' || doc.status === 'PROCESSING',
@@ -116,7 +147,7 @@ export default function App() {
   const handleSaveApiKey = (newKey: string | null) => {
     setApiKey(newKey);
     setSessionKey(newKey);
-    setErrorMessage(null);
+    dismissToast();
     if (activeTab === 'upload') loadDocuments();
     if (activeTab === 'checklist') loadRules();
     if (activeTab === 'audit') loadAuditLogs();
@@ -152,10 +183,10 @@ export default function App() {
       const res = await apiService.listDocuments();
       const items = res.items || [];
       setDocuments(items);
-      setErrorMessage(null);
+      dismissToast();
       applyReviewStates(items);
     } catch (error) {
-      setErrorMessage(describeApiError(error, 'Não foi possível carregar os documentos.'));
+      showToast('error', describeApiError(error, 'Não foi possível carregar os documentos.'));
     } finally {
       setLoadingDocs(false);
     }
@@ -222,7 +253,7 @@ export default function App() {
       })
       .catch((error) => {
         if (isMounted) {
-          setErrorMessage(describeApiError(error, 'Não foi possível carregar os documentos.'));
+          showToast('error', describeApiError(error, 'Não foi possível carregar os documentos.'));
         }
       })
       .finally(() => {
@@ -232,17 +263,17 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [showToast]);
 
   const loadRules = async () => {
     try {
       setLoadingRules(true);
       const res = await apiService.getRules();
       setRules(res.rules || []);
-      setErrorMessage(null);
+      dismissToast();
     } catch (error) {
       setRules([]);
-      setErrorMessage(describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
+      showToast('error', describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
     } finally {
       setLoadingRules(false);
     }
@@ -253,10 +284,10 @@ export default function App() {
       setLoadingAudit(true);
       const res = await apiService.getAuditTrail();
       setAuditLogs(res.items || []);
-      setErrorMessage(null);
+      dismissToast();
     } catch (error) {
       setAuditLogs([]);
-      setErrorMessage(describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
+      showToast('error', describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
     } finally {
       setLoadingAudit(false);
     }
@@ -271,41 +302,34 @@ export default function App() {
 
   const uploadPdfFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setErrorMessage('Selecione um arquivo no formato PDF.');
+      showToast('error', 'Selecione um arquivo no formato PDF.');
       return;
     }
 
     if (file.size === 0) {
-      setErrorMessage('O arquivo PDF selecionado está vazio.');
+      showToast('error', 'O arquivo PDF selecionado está vazio.');
       return;
     }
 
     const MAX_PDF_BYTES = 50 * 1024 * 1024;
     if (file.size > MAX_PDF_BYTES) {
-      setErrorMessage('O arquivo excede o limite máximo de 50 MB.');
+      showToast('error', 'O arquivo excede o limite máximo de 50 MB.');
       return;
-    }
-
-    if (uploadTimerRef.current !== null) {
-      window.clearTimeout(uploadTimerRef.current);
-      uploadTimerRef.current = null;
     }
 
     try {
       setUploading(true);
-      setErrorMessage(null);
-      setUploadMessage('Enviando documento para a fila de processamento OCR/IDP...');
+      showToast('info', 'Enviando documento para a fila de processamento OCR/IDP...');
       await apiService.uploadDocument(file);
-      setUploadMessage('Documento recebido e enviado para processamento. O status será atualizado automaticamente.');
       setPollingResetCount((prev) => prev + 1);
       await loadDocuments();
-      uploadTimerRef.current = window.setTimeout(() => {
-        setUploadMessage(null);
-        uploadTimerRef.current = null;
-      }, 4000);
+      showToast(
+        'success',
+        'Documento recebido e enviado para processamento. O status será atualizado automaticamente.',
+        4500,
+      );
     } catch (error) {
-      setUploadMessage(null);
-      setErrorMessage(describeApiError(error, 'Falha no envio do documento.'));
+      showToast('error', describeApiError(error, 'Falha no envio do documento.'));
     } finally {
       setUploading(false);
     }
@@ -323,27 +347,35 @@ export default function App() {
   };
 
   const handleVerifyCompliance = async (docId: string, filename: string) => {
+    const seq = ++latestVerifySeqRef.current;
     try {
       setVerifyingId(docId);
-      setErrorMessage(null);
+      dismissToast();
       const report = await apiService.verifyCompliance(docId);
+      if (seq !== latestVerifySeqRef.current) return;
       setActiveReport(report);
     } catch (error) {
+      if (seq !== latestVerifySeqRef.current) return;
       if (isAxiosError(error) && error.response?.status === 409) {
         try {
           const savedReport = await apiService.getComplianceResults(docId);
+          if (seq !== latestVerifySeqRef.current) return;
           setActiveReport({
             ...savedReport,
             document_filename: savedReport.document_filename || filename,
             document_type: savedReport.document_type ?? null,
           });
-          setUploadMessage(
+          showToast(
+            'info',
             'Este documento já possui revisão humana registrada; exibindo o laudo oficial vigente (reavaliação bloqueada).',
+            5000,
           );
           return;
         } catch (fallbackError) {
+          if (seq !== latestVerifySeqRef.current) return;
           setActiveReport(null);
-          setErrorMessage(
+          showToast(
+            'error',
             describeApiError(
               fallbackError,
               `Não foi possível carregar o laudo salvo de ${filename}.`,
@@ -355,9 +387,14 @@ export default function App() {
 
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
       setActiveReport(null);
-      setErrorMessage(describeApiError(error, `Não foi possível avaliar a conformidade de ${filename}.`));
+      showToast(
+        'error',
+        describeApiError(error, `Não foi possível avaliar a conformidade de ${filename}.`),
+      );
     } finally {
-      setVerifyingId(null);
+      if (seq === latestVerifySeqRef.current) {
+        setVerifyingId(null);
+      }
     }
   };
 
@@ -385,49 +422,6 @@ export default function App() {
 
       {/* Conteúdo Principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Notificações / Toasts */}
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-6 p-4 rounded-md bg-bndes-orange-tint border border-bndes-orange-border border-l-4 border-l-bndes-orange text-bndes-orange-ink text-sm flex items-center justify-between shadow-(--shadow-bndes-card)"
-          >
-            <div className="flex items-center space-x-2.5">
-              <XCircle className="w-5 h-5 text-bndes-orange shrink-0" aria-hidden="true" />
-              <span className="font-medium">{errorMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="text-bndes-orange-ink/80 hover:text-bndes-orange-ink p-1 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
-              title="Fechar"
-              aria-label="Fechar aviso de erro"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {uploadMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-6 p-4 rounded-md bg-bndes-green-tint border border-bndes-green-border border-l-4 border-l-bndes-green text-bndes-green-ink text-sm flex items-center justify-between shadow-(--shadow-bndes-card)"
-          >
-            <div className="flex items-center space-x-2.5">
-              <CheckCircle2 className="w-5 h-5 text-bndes-green shrink-0" aria-hidden="true" />
-              <span className="font-medium">{uploadMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setUploadMessage(null)}
-              className="text-bndes-green-ink/80 hover:text-bndes-green-ink p-1 rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
-              title="Fechar"
-              aria-label="Fechar aviso de envio"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
         {activeTab === 'upload' && (
           <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
             <DocumentUploadTab
@@ -471,6 +465,42 @@ export default function App() {
       </main>
 
       <Footer />
+
+      {/* Toast flutuante no canto superior direito */}
+      {toast && (
+        <div
+          key={toast.id}
+          role={toast.tone === 'error' ? 'alert' : 'status'}
+          aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
+          className={`toast-enter fixed top-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
+            toast.tone === 'error'
+              ? 'bg-bndes-orange-tint border-bndes-orange-border border-l-bndes-orange text-bndes-orange-ink'
+              : toast.tone === 'info'
+                ? 'bg-bndes-blue-tint border-bndes-blue-border border-l-bndes-blue text-bndes-blue'
+                : 'bg-bndes-green-tint border-bndes-green-border border-l-bndes-green text-bndes-green-ink'
+          }`}
+        >
+          <div className="flex items-start space-x-2.5 min-w-0">
+            {toast.tone === 'error' ? (
+              <XCircle className="w-5 h-5 text-bndes-orange shrink-0 mt-0.5" aria-hidden="true" />
+            ) : toast.tone === 'info' ? (
+              <Info className="w-5 h-5 text-bndes-blue shrink-0 mt-0.5" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-bndes-green shrink-0 mt-0.5" aria-hidden="true" />
+            )}
+            <span className="font-medium leading-snug">{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismissToast}
+            className="opacity-75 hover:opacity-100 p-1 rounded transition-opacity cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+            title="Fechar aviso"
+            aria-label="Fechar aviso"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
