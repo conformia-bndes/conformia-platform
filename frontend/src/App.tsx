@@ -601,7 +601,6 @@ export default function App() {
                   apiKeyLabel={getApiKeyLabel(sessionKey)}
                   onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
                   onReviewStateChanged={refreshDocumentsSilent}
-                  onClose={closeReportView}
                 />
               </div>
             ) : (

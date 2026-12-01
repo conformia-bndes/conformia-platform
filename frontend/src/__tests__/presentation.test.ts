@@ -240,7 +240,6 @@ describe('rule evidence citations (#55)', () => {
         },
         apiKeyLabel: null,
         onOpenApiKeyModal: () => {},
-        onClose: () => {},
       }),
     );
 

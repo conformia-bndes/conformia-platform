@@ -209,6 +209,13 @@ export const apiService = {
     return res.data;
   },
 
+  async getDocumentFileBlob(id: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/api/v1/documents/${id}/file`, {
+      responseType: 'blob',
+    });
+    return res.data;
+  },
+
   // Motor de Conformidade e Regras
   async verifyCompliance(documentId: string): Promise<ComplianceReport> {
     const res = await apiClient.post<ComplianceReport>(`/api/v1/compliance/verify/${documentId}`);

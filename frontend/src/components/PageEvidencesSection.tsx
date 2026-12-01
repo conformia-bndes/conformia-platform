@@ -11,12 +11,14 @@ interface PageEvidencesSectionProps {
   extraction: ExtractionResult | null | undefined;
   loading: boolean;
   error: string | null;
+  onOpenPdfPage?: (page: number) => void;
 }
 
 export function PageEvidencesSection({
   extraction,
   loading,
   error,
+  onOpenPdfPage,
 }: PageEvidencesSectionProps) {
   const [expanded, setExpanded] = useState<boolean>(true);
   const fields = extraction ? Object.values(extraction.fields || {}) : [];
@@ -89,11 +91,21 @@ export function PageEvidencesSection({
                     <span className="text-[11px] font-semibold uppercase text-bndes-ink-secondary">
                       {presentExtractedFieldName(field.name)}
                     </span>
-                    {field.evidence?.page && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border">
-                        Pág. {field.evidence.page}
-                      </span>
-                    )}
+                    {field.evidence?.page &&
+                      (onOpenPdfPage ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPdfPage(field.evidence!.page!)}
+                          title={`Abrir PDF na página ${field.evidence.page}`}
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
+                        >
+                          Pág. {field.evidence.page}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border">
+                          Pág. {field.evidence.page}
+                        </span>
+                      ))}
                   </div>
                   <p className="text-xs font-semibold text-bndes-ink break-words">
                     {formatExtractedValue(field.value, field.raw_value)}
@@ -121,9 +133,20 @@ export function PageEvidencesSection({
                       <p className="text-xs font-mono text-bndes-ink break-words">{ev.text}</p>
                     </div>
                     <div className="shrink-0 flex flex-col items-end gap-1">
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border">
-                        Pág. {ev.page}
-                      </span>
+                      {onOpenPdfPage ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPdfPage(ev.page)}
+                          title={`Abrir PDF na página ${ev.page}`}
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border hover:bg-[#D4EEDF] transition-colors cursor-pointer"
+                        >
+                          Pág. {ev.page}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border">
+                          Pág. {ev.page}
+                        </span>
+                      )}
                       {formatConfidence(ev.confidence) && (
                         <span className="text-[10px] font-medium text-amber-700">
                           {formatConfidence(ev.confidence)}
