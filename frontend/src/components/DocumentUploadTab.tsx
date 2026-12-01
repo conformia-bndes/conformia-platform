@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   FileText,
   UploadCloud,
@@ -12,7 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { DocumentItem, ComplianceReport } from '../services/api';
+import { DocumentItem } from '../services/api';
 import { PollingSnapshot } from '../services/polling';
 import {
   countDocumentsByFilter,
@@ -26,23 +26,30 @@ import {
   sortDocuments,
   TONE_CLASSES,
 } from '../services/presentation';
-import { ComplianceReportPanel } from './ComplianceReportPanel';
 
 interface DocumentUploadTabProps {
   documents: DocumentItem[];
   loadingDocs: boolean;
   uploading: boolean;
   verifyingId: string | null;
-  activeReport: ComplianceReport | null;
+  selectedDocumentId?: string | null;
   apiKeyLabel: string | null;
   pollingState?: PollingSnapshot | null;
+  activeFilter: DocumentFilter;
+  searchQuery: string;
+  sortOrder: DocumentSortOrder;
+  pageSize: number;
+  currentPage: number;
+  onFilterChange: (filter: DocumentFilter) => void;
+  onSearchChange: (query: string) => void;
+  onSortOrderChange: (order: DocumentSortOrder) => void;
+  onPageSizeChange: (size: number) => void;
+  onPageChange: (page: number) => void;
   onFileUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onFileDrop: (file: File) => void;
   onRefreshDocuments: () => void;
-  onRefreshDocumentsSilent?: () => void;
   onVerifyCompliance: (docId: string, filename: string) => void;
   onOpenApiKeyModal: () => void;
-  onCloseReport: () => void;
 }
 
 const FILTER_OPTIONS: Array<{ id: DocumentFilter; label: string; highlight?: boolean }> = [
@@ -60,35 +67,31 @@ export function DocumentUploadTab({
   loadingDocs,
   uploading,
   verifyingId,
-  activeReport,
+  selectedDocumentId,
   apiKeyLabel,
   pollingState,
+  activeFilter,
+  searchQuery,
+  sortOrder,
+  pageSize,
+  currentPage,
+  onFilterChange,
+  onSearchChange,
+  onSortOrderChange,
+  onPageSizeChange,
+  onPageChange,
   onFileUpload,
   onFileDrop,
   onRefreshDocuments,
-  onRefreshDocumentsSilent,
   onVerifyCompliance,
   onOpenApiKeyModal,
-  onCloseReport,
 }: DocumentUploadTabProps) {
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<DocumentFilter>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortOrder, setSortOrder] = useState<DocumentSortOrder>('newest');
-  const [pageSize, setPageSize] = useState<number>(10);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const reportSectionRef = useRef<HTMLDivElement | null>(null);
 
   const filterCounts = countDocumentsByFilter(documents);
   const filteredDocuments = filterDocuments(documents, activeFilter, searchQuery);
   const sortedDocuments = sortDocuments(filteredDocuments, sortOrder);
   const pagination = paginateDocuments(sortedDocuments, currentPage, pageSize);
-
-  useEffect(() => {
-    if (activeReport?.document_id) {
-      reportSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [activeReport?.document_id]);
 
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -258,8 +261,8 @@ export function DocumentUploadTab({
                   key={opt.id}
                   type="button"
                   onClick={() => {
-                    setActiveFilter(opt.id);
-                    setCurrentPage(1);
+                    onFilterChange(opt.id);
+                    onPageChange(1);
                   }}
                   aria-pressed={isActive}
                   className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
@@ -299,8 +302,8 @@ export function DocumentUploadTab({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
+                  onSearchChange(e.target.value);
+                  onPageChange(1);
                 }}
                 placeholder="Buscar por nome do arquivo..."
                 aria-label="Buscar documentos por nome do arquivo"
@@ -310,8 +313,8 @@ export function DocumentUploadTab({
                 <button
                   type="button"
                   onClick={() => {
-                    setSearchQuery('');
-                    setCurrentPage(1);
+                    onSearchChange('');
+                    onPageChange(1);
                   }}
                   aria-label="Limpar busca"
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-bndes-ink-muted hover:text-bndes-ink p-0.5 cursor-pointer"
@@ -327,8 +330,8 @@ export function DocumentUploadTab({
                 <select
                   value={sortOrder}
                   onChange={(e) => {
-                    setSortOrder(e.target.value as DocumentSortOrder);
-                    setCurrentPage(1);
+                    onSortOrderChange(e.target.value as DocumentSortOrder);
+                    onPageChange(1);
                   }}
                   aria-label="Ordenar documentos por data"
                   className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
@@ -343,8 +346,8 @@ export function DocumentUploadTab({
                 <select
                   value={pageSize}
                   onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
+                    onPageSizeChange(Number(e.target.value));
+                    onPageChange(1);
                   }}
                   aria-label="Quantidade de documentos por página"
                   className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
@@ -368,9 +371,9 @@ export function DocumentUploadTab({
             <button
               type="button"
               onClick={() => {
-                setActiveFilter('ALL');
-                setSearchQuery('');
-                setCurrentPage(1);
+                onFilterChange('ALL');
+                onSearchChange('');
+                onPageChange(1);
               }}
               className="text-xs font-semibold text-bndes-blue hover:underline cursor-pointer"
             >
@@ -385,7 +388,7 @@ export function DocumentUploadTab({
                 const reviewInfo = doc.review_state ? presentReviewState(doc.review_state) : null;
                 const overallInfo = doc.overall_status ? presentStatus(doc.overall_status) : null;
                 const isCompleted = doc.status === 'COMPLETED';
-                const isSelected = activeReport?.document_id === doc.id;
+                const isSelected = selectedDocumentId === doc.id;
                 return (
                   <div
                     key={doc.id}
@@ -477,7 +480,7 @@ export function DocumentUploadTab({
               <div className="flex items-center space-x-2">
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onClick={() => onPageChange(Math.max(1, pagination.currentPage - 1))}
                   disabled={pagination.currentPage <= 1}
                   aria-label="Página anterior"
                   className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
@@ -492,7 +495,9 @@ export function DocumentUploadTab({
 
                 <button
                   type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}
+                  onClick={() =>
+                    onPageChange(Math.min(pagination.totalPages, pagination.currentPage + 1))
+                  }
                   disabled={pagination.currentPage >= pagination.totalPages}
                   aria-label="Próxima página"
                   className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
@@ -505,20 +510,6 @@ export function DocumentUploadTab({
           </>
         )}
       </div>
-
-      {/* Painel do Relatório de Conformidade Selecionado */}
-      {activeReport && (
-        <div ref={reportSectionRef} className="scroll-mt-6">
-          <ComplianceReportPanel
-            key={activeReport.document_id}
-            report={activeReport}
-            apiKeyLabel={apiKeyLabel}
-            onOpenApiKeyModal={onOpenApiKeyModal}
-            onReviewStateChanged={onRefreshDocumentsSilent}
-            onClose={onCloseReport}
-          />
-        </div>
-      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { isAxiosError } from 'axios';
-import { CheckCircle2, XCircle, Info, X } from 'lucide-react';
+import { CheckCircle2, XCircle, Info, X, ArrowLeft } from 'lucide-react';
 import {
   apiService,
   setApiKey,
@@ -12,11 +12,12 @@ import {
   AuditLogItem,
   ReviewState,
 } from './services/api';
-import { describeApiError } from './services/presentation';
+import { describeApiError, DocumentFilter, DocumentSortOrder } from './services/presentation';
 import { createDocumentPoller, PollingSnapshot } from './services/polling';
 import { Header, ActiveTab } from './components/Header';
 import { Footer } from './components/Footer';
 import { DocumentUploadTab } from './components/DocumentUploadTab';
+import { ComplianceReportPanel } from './components/ComplianceReportPanel';
 import { ChecklistTab } from './components/ChecklistTab';
 import { AuditTrailTab } from './components/AuditTrailTab';
 import { ApiKeyModal } from './components/ApiKeyModal';
@@ -58,6 +59,13 @@ export default function App() {
 
   const [activeReport, setActiveReport] = useState<ComplianceReport | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+
+  // Estado da lista preservado ao navegar para a página de Resultado da Avaliação
+  const [activeFilter, setActiveFilter] = useState<DocumentFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sortOrder, setSortOrder] = useState<DocumentSortOrder>('newest');
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Chave pessoal do analista mantida apenas em memória na sessão.
   const [sessionKey, setSessionKey] = useState<string | null>(null);
@@ -293,8 +301,56 @@ export default function App() {
     }
   };
 
+  const openReportView = useCallback((report: ComplianceReport) => {
+    setActiveReport(report);
+    const targetHash = `#/documento/${report.document_id}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState({ reportDocId: report.document_id }, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const closeReportView = useCallback(() => {
+    setActiveReport(null);
+    if (window.location.hash.startsWith('#/documento/')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncReportFromHash = () => {
+      const match = window.location.hash.match(/^#\/documento\/([^/]+)$/);
+      if (!match) {
+        setActiveReport(null);
+        return;
+      }
+      const docId = decodeURIComponent(match[1]);
+      setActiveTab('upload');
+      apiService
+        .getComplianceResults(docId)
+        .then((savedReport) => {
+          setActiveReport(savedReport);
+        })
+        .catch(() => {
+          setActiveReport(null);
+        });
+    };
+
+    if (window.location.hash.startsWith('#/documento/')) {
+      syncReportFromHash();
+    }
+
+    window.addEventListener('popstate', syncReportFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncReportFromHash);
+    };
+  }, []);
+
   const handleTabChange = (tab: ActiveTab) => {
     setActiveTab(tab);
+    if (activeReport) {
+      closeReportView();
+    }
     if (tab === 'upload') loadDocuments();
     if (tab === 'checklist') loadRules();
     if (tab === 'audit') loadAuditLogs();
@@ -353,14 +409,14 @@ export default function App() {
       dismissToast();
       const report = await apiService.verifyCompliance(docId);
       if (seq !== latestVerifySeqRef.current) return;
-      setActiveReport(report);
+      openReportView(report);
     } catch (error) {
       if (seq !== latestVerifySeqRef.current) return;
       if (isAxiosError(error) && error.response?.status === 409) {
         try {
           const savedReport = await apiService.getComplianceResults(docId);
           if (seq !== latestVerifySeqRef.current) return;
-          setActiveReport({
+          openReportView({
             ...savedReport,
             document_filename: savedReport.document_filename || filename,
             document_type: savedReport.document_type ?? null,
@@ -373,7 +429,7 @@ export default function App() {
           return;
         } catch (fallbackError) {
           if (seq !== latestVerifySeqRef.current) return;
-          setActiveReport(null);
+          closeReportView();
           showToast(
             'error',
             describeApiError(
@@ -386,7 +442,7 @@ export default function App() {
       }
 
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
-      setActiveReport(null);
+      closeReportView();
       showToast(
         'error',
         describeApiError(error, `Não foi possível avaliar a conformidade de ${filename}.`),
@@ -424,22 +480,64 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {activeTab === 'upload' && (
           <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
-            <DocumentUploadTab
-              documents={documents}
-              loadingDocs={loadingDocs}
-              uploading={uploading}
-              verifyingId={verifyingId}
-              activeReport={activeReport}
-              apiKeyLabel={getApiKeyLabel(sessionKey)}
-              pollingState={hasProcessingDocs ? pollingState : null}
-              onFileUpload={handleFileUpload}
-              onFileDrop={uploadPdfFile}
-              onRefreshDocuments={handleManualRefreshDocuments}
-              onRefreshDocumentsSilent={refreshDocumentsSilent}
-              onVerifyCompliance={handleVerifyCompliance}
-              onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
-              onCloseReport={() => setActiveReport(null)}
-            />
+            {activeReport ? (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-md border border-bndes-border shadow-(--shadow-bndes-card)">
+                  <button
+                    type="button"
+                    onClick={closeReportView}
+                    className="inline-flex items-center space-x-2 px-3.5 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  >
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    <span>Voltar para a Lista de Documentos</span>
+                  </button>
+                  <nav aria-label="Localização atual" className="text-xs text-bndes-ink-secondary flex items-center space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={closeReportView}
+                      className="hover:text-bndes-blue hover:underline cursor-pointer font-medium"
+                    >
+                      Documentos
+                    </button>
+                    <span>/</span>
+                    <span className="font-semibold text-bndes-blue">Resultado da Avaliação</span>
+                  </nav>
+                </div>
+
+                <ComplianceReportPanel
+                  key={activeReport.document_id}
+                  report={activeReport}
+                  apiKeyLabel={getApiKeyLabel(sessionKey)}
+                  onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
+                  onReviewStateChanged={refreshDocumentsSilent}
+                  onClose={closeReportView}
+                />
+              </div>
+            ) : (
+              <DocumentUploadTab
+                documents={documents}
+                loadingDocs={loadingDocs}
+                uploading={uploading}
+                verifyingId={verifyingId}
+                apiKeyLabel={getApiKeyLabel(sessionKey)}
+                pollingState={hasProcessingDocs ? pollingState : null}
+                activeFilter={activeFilter}
+                searchQuery={searchQuery}
+                sortOrder={sortOrder}
+                pageSize={pageSize}
+                currentPage={currentPage}
+                onFilterChange={setActiveFilter}
+                onSearchChange={setSearchQuery}
+                onSortOrderChange={setSortOrder}
+                onPageSizeChange={setPageSize}
+                onPageChange={setCurrentPage}
+                onFileUpload={handleFileUpload}
+                onFileDrop={uploadPdfFile}
+                onRefreshDocuments={handleManualRefreshDocuments}
+                onVerifyCompliance={handleVerifyCompliance}
+                onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
+              />
+            )}
           </div>
         )}
 
