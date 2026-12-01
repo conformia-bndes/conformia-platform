@@ -61,6 +61,8 @@ export interface DocumentItem {
   file_size: number;
   created_at: string;
   total_pages: number;
+  overall_status?: string | null;
+  review_state?: ReviewState | null;
 }
 
 export interface PageEvidence {

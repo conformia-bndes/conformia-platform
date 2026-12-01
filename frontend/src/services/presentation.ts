@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios';
-import type { ReviewDecision, ReviewState } from './api';
+import type { DocumentItem, ReviewDecision, ReviewState } from './api';
 
 export type CheckStatus = 'COMPLIANT' | 'NON_COMPLIANT' | 'MANUAL_REVIEW_REQUIRED' | 'NOT_APPLICABLE';
 
@@ -318,4 +318,73 @@ export function formatConfidence(confidence: number | null | undefined): string 
   if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
   if (confidence < 0 || confidence >= 1) return null;
   return `Confiança ${Math.round(confidence * 100)}%`;
+}
+
+export type DocumentFilter =
+  | 'ALL'
+  | 'PENDING_CHECK'
+  | 'RETURNED'
+  | 'NO_REVIEW'
+  | 'FINAL'
+  | 'PROCESSING'
+  | 'FAILED';
+
+export function matchesDocumentFilter(doc: DocumentItem, filter: DocumentFilter): boolean {
+  switch (filter) {
+    case 'ALL':
+      return true;
+    case 'PENDING_CHECK':
+      return doc.review_state === 'PENDING_CHECK';
+    case 'RETURNED':
+      return doc.review_state === 'RETURNED';
+    case 'NO_REVIEW':
+      return doc.review_state === 'NO_REVIEW';
+    case 'FINAL':
+      return doc.review_state === 'FINAL';
+    case 'PROCESSING':
+      return doc.status === 'PENDING' || doc.status === 'PROCESSING';
+    case 'FAILED':
+      return doc.status === 'FAILED' || doc.status === 'EXTRACTION_FAILED';
+  }
+}
+
+export function filterDocuments(
+  documents: DocumentItem[],
+  filter: DocumentFilter,
+  searchQuery: string,
+): DocumentItem[] {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  return documents.filter((doc) => {
+    if (!matchesDocumentFilter(doc, filter)) return false;
+    if (normalizedQuery && !doc.original_filename.toLowerCase().includes(normalizedQuery)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function countDocumentsByFilter(
+  documents: DocumentItem[],
+): Record<DocumentFilter, number> {
+  const counts: Record<DocumentFilter, number> = {
+    ALL: documents.length,
+    PENDING_CHECK: 0,
+    RETURNED: 0,
+    NO_REVIEW: 0,
+    FINAL: 0,
+    PROCESSING: 0,
+    FAILED: 0,
+  };
+
+  for (const doc of documents) {
+    if (doc.review_state === 'PENDING_CHECK') counts.PENDING_CHECK += 1;
+    else if (doc.review_state === 'RETURNED') counts.RETURNED += 1;
+    else if (doc.review_state === 'NO_REVIEW') counts.NO_REVIEW += 1;
+    else if (doc.review_state === 'FINAL') counts.FINAL += 1;
+
+    if (doc.status === 'PENDING' || doc.status === 'PROCESSING') counts.PROCESSING += 1;
+    if (doc.status === 'FAILED' || doc.status === 'EXTRACTION_FAILED') counts.FAILED += 1;
+  }
+
+  return counts;
 }

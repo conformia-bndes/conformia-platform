@@ -24,6 +24,7 @@ import {
   StatusTone,
   TONE_CLASSES,
 } from '../services/presentation';
+import { createDocumentPoller } from '../services/polling';
 import { PageEvidencesSection } from './PageEvidencesSection';
 import { HumanReviewPanel } from './HumanReviewPanel';
 
@@ -31,6 +32,7 @@ interface ComplianceReportPanelProps {
   report: ComplianceReport;
   apiKeyLabel: string | null;
   onOpenApiKeyModal: () => void;
+  onReviewStateChanged?: () => void;
   onClose: () => void;
 }
 
@@ -88,6 +90,7 @@ export function ComplianceReportPanel({
   report,
   apiKeyLabel,
   onOpenApiKeyModal,
+  onReviewStateChanged,
   onClose,
 }: ComplianceReportPanelProps) {
   const [extraction, setExtraction] = useState<ExtractionResult | null | undefined>(undefined);
@@ -105,13 +108,45 @@ export function ComplianceReportPanel({
       setReviewError(null);
       const data = await apiService.getReviewState(report.document_id);
       setReviewState(data);
+      onReviewStateChanged?.();
     } catch (error) {
       setReviewState(null);
       setReviewError(describeApiError(error, 'Não foi possível carregar o estado da revisão humana.'));
     } finally {
       setLoadingReview(false);
     }
-  }, [report.document_id]);
+  }, [report.document_id, onReviewStateChanged]);
+
+  const isPendingCheck = reviewState?.state === 'PENDING_CHECK';
+
+  useEffect(() => {
+    if (!isPendingCheck) return;
+
+    const poller = createDocumentPoller(
+      {
+        poll: () => apiService.getReviewState(report.document_id),
+        onSuccess: (data) => {
+          setReviewState(data);
+          if (data.state !== 'PENDING_CHECK') {
+            onReviewStateChanged?.();
+          }
+        },
+        onStateChange: () => {
+          // Estado de polling silencioso para atualizacao da revisao entre analistas.
+        },
+      },
+      { baseDelayMs: 4000, backoffFactor: 2, maxDelayMs: 30000, maxAttempts: 20 },
+    );
+
+    const onVisibilityChange = () => poller.handleVisibilityChange();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    poller.start();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      poller.stop();
+    };
+  }, [isPendingCheck, report.document_id, onReviewStateChanged]);
 
   useEffect(() => {
     let isMounted = true;
@@ -310,6 +345,7 @@ export function ComplianceReportPanel({
         apiKeyLabel={apiKeyLabel}
         onOpenApiKeyModal={onOpenApiKeyModal}
         onReviewUpdated={loadReviewState}
+        onRefreshReview={loadReviewState}
       />
     </div>
   );

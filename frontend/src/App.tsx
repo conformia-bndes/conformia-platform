@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { isAxiosError } from 'axios';
 import { CheckCircle2, XCircle, X } from 'lucide-react';
 import {
@@ -10,6 +10,7 @@ import {
   ComplianceRule,
   ComplianceReport,
   AuditLogItem,
+  ReviewState,
 } from './services/api';
 import { describeApiError } from './services/presentation';
 import { createDocumentPoller, PollingSnapshot } from './services/polling';
@@ -19,6 +20,24 @@ import { DocumentUploadTab } from './components/DocumentUploadTab';
 import { ChecklistTab } from './components/ChecklistTab';
 import { AuditTrailTab } from './components/AuditTrailTab';
 import { ApiKeyModal } from './components/ApiKeyModal';
+
+async function fetchReviewStatesMap(items: DocumentItem[]): Promise<Record<string, ReviewState>> {
+  const completedIds = items
+    .filter((doc) => doc.status === 'COMPLETED')
+    .map((doc) => doc.id);
+  if (completedIds.length === 0) return {};
+
+  const results = await Promise.allSettled(
+    completedIds.map((id) => apiService.getReviewState(id)),
+  );
+  const byId: Record<string, ReviewState> = {};
+  results.forEach((res, idx) => {
+    if (res.status === 'fulfilled') {
+      byId[completedIds[idx]] = res.value.state;
+    }
+  });
+  return byId;
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('upload');
@@ -69,7 +88,14 @@ export default function App() {
     const poller = createDocumentPoller({
       poll: () => apiService.listDocuments(),
       onSuccess: (res) => {
-        setDocuments(res.items || []);
+        const items = res.items || [];
+        setDocuments(items);
+        void fetchReviewStatesMap(items).then((byId) => {
+          if (Object.keys(byId).length === 0) return;
+          setDocuments((prev) =>
+            prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
+          );
+        });
       },
       onStateChange: (snapshot) => {
         setPollingState(snapshot);
@@ -111,12 +137,23 @@ export default function App() {
     }
   };
 
+  const applyReviewStates = useCallback((items: DocumentItem[]) => {
+    void fetchReviewStatesMap(items).then((byId) => {
+      if (Object.keys(byId).length === 0) return;
+      setDocuments((prev) =>
+        prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
+      );
+    });
+  }, []);
+
   const loadDocuments = async () => {
     try {
       setLoadingDocs(true);
       const res = await apiService.listDocuments();
-      setDocuments(res.items || []);
+      const items = res.items || [];
+      setDocuments(items);
       setErrorMessage(null);
+      applyReviewStates(items);
     } catch (error) {
       setErrorMessage(describeApiError(error, 'Não foi possível carregar os documentos.'));
     } finally {
@@ -129,6 +166,24 @@ export default function App() {
     setPollingResetCount((prev) => prev + 1);
     await loadDocuments();
   };
+
+  const refreshDocumentsSilent = useCallback(() => {
+    apiService
+      .listDocuments()
+      .then((res) => {
+        const items = res.items || [];
+        setDocuments(items);
+        void fetchReviewStatesMap(items).then((byId) => {
+          if (Object.keys(byId).length === 0) return;
+          setDocuments((prev) =>
+            prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
+          );
+        });
+      })
+      .catch(() => {
+        // Atualizacao silenciosa apos mudanca de revisao.
+      });
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -154,7 +209,16 @@ export default function App() {
     apiService
       .listDocuments()
       .then((res) => {
-        if (isMounted) setDocuments(res.items || []);
+        if (isMounted) {
+          const items = res.items || [];
+          setDocuments(items);
+          void fetchReviewStatesMap(items).then((byId) => {
+            if (!isMounted || Object.keys(byId).length === 0) return;
+            setDocuments((prev) =>
+              prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
+            );
+          });
+        }
       })
       .catch((error) => {
         if (isMounted) {
@@ -377,6 +441,7 @@ export default function App() {
               onFileUpload={handleFileUpload}
               onFileDrop={uploadPdfFile}
               onRefreshDocuments={handleManualRefreshDocuments}
+              onRefreshDocumentsSilent={refreshDocumentsSilent}
               onVerifyCompliance={handleVerifyCompliance}
               onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
               onCloseReport={() => setActiveReport(null)}

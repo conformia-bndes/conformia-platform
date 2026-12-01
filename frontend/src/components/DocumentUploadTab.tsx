@@ -1,8 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, UploadCloud, ShieldCheck, RefreshCw, AlertTriangle, Clock } from 'lucide-react';
+import {
+  FileText,
+  UploadCloud,
+  ShieldCheck,
+  RefreshCw,
+  AlertTriangle,
+  Clock,
+  Search,
+  X,
+} from 'lucide-react';
 import { DocumentItem, ComplianceReport } from '../services/api';
 import { PollingSnapshot } from '../services/polling';
-import { presentDocumentStatus, TONE_CLASSES } from '../services/presentation';
+import {
+  countDocumentsByFilter,
+  DocumentFilter,
+  filterDocuments,
+  presentDocumentStatus,
+  presentReviewState,
+  presentStatus,
+  TONE_CLASSES,
+} from '../services/presentation';
 import { ComplianceReportPanel } from './ComplianceReportPanel';
 
 interface DocumentUploadTabProps {
@@ -16,10 +33,21 @@ interface DocumentUploadTabProps {
   onFileUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onFileDrop: (file: File) => void;
   onRefreshDocuments: () => void;
+  onRefreshDocumentsSilent?: () => void;
   onVerifyCompliance: (docId: string, filename: string) => void;
   onOpenApiKeyModal: () => void;
   onCloseReport: () => void;
 }
+
+const FILTER_OPTIONS: Array<{ id: DocumentFilter; label: string; highlight?: boolean }> = [
+  { id: 'ALL', label: 'Todos' },
+  { id: 'PENDING_CHECK', label: 'Aguardando 2ª Confirmação', highlight: true },
+  { id: 'RETURNED', label: 'Devolvidos' },
+  { id: 'NO_REVIEW', label: 'Sem Revisão' },
+  { id: 'FINAL', label: 'Revisão Concluída' },
+  { id: 'PROCESSING', label: 'Em Processamento' },
+  { id: 'FAILED', label: 'Com Falha' },
+];
 
 export function DocumentUploadTab({
   documents,
@@ -32,12 +60,18 @@ export function DocumentUploadTab({
   onFileUpload,
   onFileDrop,
   onRefreshDocuments,
+  onRefreshDocumentsSilent,
   onVerifyCompliance,
   onOpenApiKeyModal,
   onCloseReport,
 }: DocumentUploadTabProps) {
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [activeFilter, setActiveFilter] = useState<DocumentFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const reportSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const filterCounts = countDocumentsByFilter(documents);
+  const visibleDocuments = filterDocuments(documents, activeFilter, searchQuery);
 
   useEffect(() => {
     if (activeReport?.document_id) {
@@ -175,14 +209,96 @@ export function DocumentUploadTab({
           </div>
         )}
 
+        {/* Barra de Filtros e Busca */}
+        <div className="px-5 py-3.5 border-b border-bndes-border bg-white space-y-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar documentos">
+            {FILTER_OPTIONS.map((opt) => {
+              const count = filterCounts[opt.id];
+              const isActive = activeFilter === opt.id;
+              const isHighlighted = Boolean(opt.highlight && count > 0);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setActiveFilter(opt.id)}
+                  aria-pressed={isActive}
+                  className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+                    isActive
+                      ? isHighlighted
+                        ? 'bg-bndes-ochre text-white border-bndes-ochre'
+                        : 'bg-bndes-blue text-white border-bndes-blue'
+                      : isHighlighted
+                        ? 'bg-bndes-ochre-tint text-bndes-ochre-ink border-bndes-ochre-border hover:bg-[#F7E7C8]'
+                        : 'bg-bndes-surface-muted text-bndes-ink-secondary border-bndes-border hover:bg-bndes-blue-tint hover:text-bndes-blue'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : isHighlighted
+                          ? 'bg-bndes-ochre text-white'
+                          : 'bg-white text-bndes-ink-secondary border border-bndes-border'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative max-w-sm">
+            <Search
+              className="w-4 h-4 text-bndes-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por nome do arquivo..."
+              aria-label="Buscar documentos por nome do arquivo"
+              className="w-full pl-9 pr-8 py-1.5 text-xs bg-bndes-bg border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 text-bndes-ink"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpar busca"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-bndes-ink-muted hover:text-bndes-ink p-0.5 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
         {documents.length === 0 ? (
           <div className="p-8 text-center text-bndes-ink-muted text-sm">
             Nenhum documento ingerido até o momento.
           </div>
+        ) : visibleDocuments.length === 0 ? (
+          <div className="p-8 text-center text-bndes-ink-muted text-sm space-y-2">
+            <p>Nenhum documento encontrado para este filtro.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveFilter('ALL');
+                setSearchQuery('');
+              }}
+              className="text-xs font-semibold text-bndes-blue hover:underline cursor-pointer"
+            >
+              Limpar filtros
+            </button>
+          </div>
         ) : (
           <div className="divide-y divide-bndes-border">
-            {documents.map((doc) => {
+            {visibleDocuments.map((doc) => {
               const statusInfo = presentDocumentStatus(doc.status);
+              const reviewInfo = doc.review_state ? presentReviewState(doc.review_state) : null;
+              const overallInfo = doc.overall_status ? presentStatus(doc.overall_status) : null;
               const isCompleted = doc.status === 'COMPLETED';
               const isSelected = activeReport?.document_id === doc.id;
               return (
@@ -210,6 +326,22 @@ export function DocumentUploadTab({
                         >
                           {statusInfo.label}
                         </span>
+                        {overallInfo && (
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${TONE_CLASSES[overallInfo.tone]}`}
+                          >
+                            {overallInfo.label}
+                          </span>
+                        )}
+                        {reviewInfo && (
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${TONE_CLASSES[reviewInfo.tone]}`}
+                          >
+                            {doc.review_state === 'PENDING_CHECK'
+                              ? 'Aguardando 2ª Confirmação'
+                              : reviewInfo.label}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -254,6 +386,7 @@ export function DocumentUploadTab({
             report={activeReport}
             apiKeyLabel={apiKeyLabel}
             onOpenApiKeyModal={onOpenApiKeyModal}
+            onReviewStateChanged={onRefreshDocumentsSilent}
             onClose={onCloseReport}
           />
         </div>

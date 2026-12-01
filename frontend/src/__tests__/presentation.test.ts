@@ -3,8 +3,10 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  countDocumentsByFilter,
   describeApiError,
   extractRuleCitations,
+  filterDocuments,
   formatRuleEvidenceEntries,
   presentAuditAction,
   formatConfidence,
@@ -242,5 +244,58 @@ describe('rule evidence citations (#55)', () => {
     expect(html).toContain('Valida ate: 31/12/2030');
     expect(html).toContain('Pág. 2');
     expect(html).toContain('Nenhuma citação literal localizada no documento para esta regra.');
+  });
+});
+
+describe('document list filtering', () => {
+  const sampleDocs = [
+    {
+      id: '1',
+      original_filename: 'cnd_federal.pdf',
+      status: 'COMPLETED',
+      file_size: 1024,
+      created_at: '2026-12-01T10:00:00Z',
+      total_pages: 1,
+      overall_status: 'COMPLIANT',
+      review_state: 'PENDING_CHECK' as const,
+    },
+    {
+      id: '2',
+      original_filename: 'licenca_ambiental.pdf',
+      status: 'COMPLETED',
+      file_size: 2048,
+      created_at: '2026-12-01T10:05:00Z',
+      total_pages: 2,
+      overall_status: 'MANUAL_REVIEW_REQUIRED',
+      review_state: 'RETURNED' as const,
+    },
+    {
+      id: '3',
+      original_filename: 'crf_fgts.pdf',
+      status: 'PROCESSING',
+      file_size: 512,
+      created_at: '2026-12-01T10:10:00Z',
+      total_pages: 0,
+      overall_status: null,
+      review_state: null,
+    },
+  ];
+
+  it('counts documents per filter category', () => {
+    expect(countDocumentsByFilter(sampleDocs)).toEqual({
+      ALL: 3,
+      PENDING_CHECK: 1,
+      RETURNED: 1,
+      NO_REVIEW: 0,
+      FINAL: 0,
+      PROCESSING: 1,
+      FAILED: 0,
+    });
+  });
+
+  it('filters by review state and search query', () => {
+    expect(filterDocuments(sampleDocs, 'PENDING_CHECK', '').map((d) => d.id)).toEqual(['1']);
+    expect(filterDocuments(sampleDocs, 'RETURNED', '').map((d) => d.id)).toEqual(['2']);
+    expect(filterDocuments(sampleDocs, 'ALL', 'licenca').map((d) => d.id)).toEqual(['2']);
   });
 });
