@@ -506,7 +506,7 @@ export default function App() {
           <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
             {activeReport ? (
               <div className="space-y-5">
-                <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-md border border-bndes-border shadow-(--shadow-bndes-card)">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-md border border-bndes-border shadow-(--shadow-bndes-card)">
                   <button
                     type="button"
                     onClick={closeReportView}
@@ -660,7 +660,7 @@ export default function App() {
           key={toast.id}
           role={toast.tone === 'error' ? 'alert' : 'status'}
           aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
-          className={`no-print toast-enter fixed top-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
+          className={`toast-enter fixed top-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
             toast.tone === 'error'
               ? 'bg-bndes-orange-tint border-bndes-orange-border border-l-bndes-orange text-bndes-orange-ink'
               : toast.tone === 'info'
