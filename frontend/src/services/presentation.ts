@@ -388,3 +388,47 @@ export function countDocumentsByFilter(
 
   return counts;
 }
+
+export type DocumentSortOrder = 'newest' | 'oldest';
+
+export function sortDocuments(
+  documents: DocumentItem[],
+  sortOrder: DocumentSortOrder,
+): DocumentItem[] {
+  return [...documents].sort((a, b) => {
+    const timeA = Date.parse(a.created_at) || 0;
+    const timeB = Date.parse(b.created_at) || 0;
+    return sortOrder === 'newest' ? timeB - timeA : timeA - timeB;
+  });
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function paginateDocuments<T>(
+  items: T[],
+  requestedPage: number,
+  pageSize: number,
+): PaginatedResult<T> {
+  const totalItems = items.length;
+  const safeSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const start = (currentPage - 1) * safeSize;
+  const sliced = items.slice(start, start + safeSize);
+
+  return {
+    items: sliced,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex: totalItems === 0 ? 0 : start + 1,
+    endIndex: start + sliced.length,
+  };
+}

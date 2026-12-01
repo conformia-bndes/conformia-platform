@@ -11,6 +11,7 @@ import {
   presentAuditAction,
   formatConfidence,
   formatExtractedValue,
+  paginateDocuments,
   presentDocumentStatus,
   presentDocumentType,
   presentExtractedFieldName,
@@ -20,6 +21,7 @@ import {
   presentReviewSummary,
   presentRuleType,
   presentStatus,
+  sortDocuments,
 } from '../services/presentation';
 import { ComplianceReportPanel } from '../components/ComplianceReportPanel';
 
@@ -297,5 +299,36 @@ describe('document list filtering', () => {
     expect(filterDocuments(sampleDocs, 'PENDING_CHECK', '').map((d) => d.id)).toEqual(['1']);
     expect(filterDocuments(sampleDocs, 'RETURNED', '').map((d) => d.id)).toEqual(['2']);
     expect(filterDocuments(sampleDocs, 'ALL', 'licenca').map((d) => d.id)).toEqual(['2']);
+  });
+
+  it('sorts documents by created_at newest or oldest', () => {
+    expect(sortDocuments(sampleDocs, 'newest').map((d) => d.id)).toEqual(['3', '2', '1']);
+    expect(sortDocuments(sampleDocs, 'oldest').map((d) => d.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('paginates items, clamps out-of-range pages, and handles empty lists', () => {
+    const items = Array.from({ length: 25 }, (_, i) => i + 1);
+
+    const page2 = paginateDocuments(items, 2, 10);
+    expect(page2.items).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(page2.currentPage).toBe(2);
+    expect(page2.totalPages).toBe(3);
+    expect(page2.totalItems).toBe(25);
+    expect(page2.startIndex).toBe(11);
+    expect(page2.endIndex).toBe(20);
+
+    const clamped = paginateDocuments(items, 99, 10);
+    expect(clamped.currentPage).toBe(3);
+    expect(clamped.items).toEqual([21, 22, 23, 24, 25]);
+    expect(clamped.startIndex).toBe(21);
+    expect(clamped.endIndex).toBe(25);
+
+    const empty = paginateDocuments([], 2, 10);
+    expect(empty.items).toEqual([]);
+    expect(empty.currentPage).toBe(1);
+    expect(empty.totalPages).toBe(1);
+    expect(empty.totalItems).toBe(0);
+    expect(empty.startIndex).toBe(0);
+    expect(empty.endIndex).toBe(0);
   });
 });
