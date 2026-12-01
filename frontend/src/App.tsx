@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { isAxiosError } from 'axios';
 import { CheckCircle2, XCircle, X } from 'lucide-react';
 import {
   apiService,
@@ -264,6 +265,30 @@ export default function App() {
       const report = await apiService.verifyCompliance(docId);
       setActiveReport(report);
     } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        try {
+          const savedReport = await apiService.getComplianceResults(docId);
+          setActiveReport({
+            ...savedReport,
+            document_filename: savedReport.document_filename || filename,
+            document_type: savedReport.document_type ?? null,
+          });
+          setUploadMessage(
+            'Este documento já possui revisão humana registrada; exibindo o laudo oficial vigente (reavaliação bloqueada).',
+          );
+          return;
+        } catch (fallbackError) {
+          setActiveReport(null);
+          setErrorMessage(
+            describeApiError(
+              fallbackError,
+              `Não foi possível carregar o laudo salvo de ${filename}.`,
+            ),
+          );
+          return;
+        }
+      }
+
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
       setActiveReport(null);
       setErrorMessage(describeApiError(error, `Não foi possível avaliar a conformidade de ${filename}.`));

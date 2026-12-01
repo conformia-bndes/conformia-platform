@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { AxiosHeaders } from 'axios';
-import { apiClient, setApiKey, getApiKey, getApiKeyLabel } from '../services/api';
+import { apiClient, apiService, setApiKey, getApiKey, getApiKeyLabel } from '../services/api';
 
 describe('API Service Client Configuration', () => {
   afterEach(() => {
@@ -59,6 +59,38 @@ describe('API Service Client Configuration', () => {
       setApiKey(null);
       await apiClient.get('/api/v1/health');
       expect(adapterCalls[1].apiKey).toBeUndefined();
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+    }
+  });
+
+  it('fetches saved compliance results from /api/v1/compliance/results/{id}', async () => {
+    let requestedUrl = '';
+    const originalAdapter = apiClient.defaults.adapter;
+
+    apiClient.defaults.adapter = async (config) => {
+      requestedUrl = config.url ?? '';
+      return {
+        data: {
+          document_id: 'doc-123',
+          overall_status: 'NON_COMPLIANT',
+          compliance_score: 0,
+          total_rules: 6,
+          evaluated_rules: 1,
+          compliant_rules: 0,
+          checks: [],
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    };
+
+    try {
+      const report = await apiService.getComplianceResults('doc-123');
+      expect(requestedUrl).toBe('/api/v1/compliance/results/doc-123');
+      expect(report.overall_status).toBe('NON_COMPLIANT');
     } finally {
       apiClient.defaults.adapter = originalAdapter;
     }

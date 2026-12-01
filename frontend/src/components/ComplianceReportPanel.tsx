@@ -220,7 +220,7 @@ export function ComplianceReportPanel({
         <div className="p-4 rounded-md bg-bndes-bg border border-bndes-border">
           <p className="text-xs text-bndes-ink-secondary font-medium">Tipologia Identificada</p>
           <p className="text-sm font-semibold text-bndes-ink mt-2">
-            {presentDocumentType(report.document_type)}
+            {presentDocumentType(report.document_type ?? extraction?.document_type)}
           </p>
         </div>
       </div>

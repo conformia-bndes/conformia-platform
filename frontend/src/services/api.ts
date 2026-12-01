@@ -213,6 +213,11 @@ export const apiService = {
     return res.data;
   },
 
+  async getComplianceResults(documentId: string): Promise<ComplianceReport> {
+    const res = await apiClient.get<ComplianceReport>(`/api/v1/compliance/results/${documentId}`);
+    return res.data;
+  },
+
   async getRules(): Promise<{ total_rules: number; rules: ComplianceRule[] }> {
     const res = await apiClient.get('/api/v1/compliance/rules');
     return res.data;
