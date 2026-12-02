@@ -303,6 +303,18 @@ A listagem `GET /api/v1/documents/expiring?active_only=true` separa as certidõe
 
 Configure o relay institucional homologado usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`ssl` ou `starttls`), `SMTP_FROM` e `SMTP_TO`. Para autenticação, forneça `SMTP_USERNAME` e `SMTP_PASSWORD` por gestão de segredos. O transporte valida o certificado TLS. O corpo usa somente o identificador técnico, a validade e o estágio.
 
+Para homologar o canal, o responsável pela operação confirma o relay permitido, o remetente,
+uma caixa institucional de teste e o método de autenticação. Se o relay exigir lista de IPs,
+solicite a liberação da saída do worker para o host e a porta do relay. Se usar CA privada, a
+cadeia de confiança deve estar disponível no contêiner antes do teste.
+
+Em homologação, vincule uma certidão sintética com validade dentro da janela a uma
+operação de teste ativa. Aguarde o Beat reservar e despachar o aviso. Confira o estado
+`SENT` em `GET /api/v1/portfolio/deliveries`, o evento de auditoria
+`EXPIRY_ALERT_SENT` e a chegada de uma única mensagem na caixa aprovada após ciclos
+adicionais. Registre o Message-ID ou o protocolo sanitizado, o horário e a confirmação
+do destinatário. O estado `SENT` registra o aceite do relay.
+
 Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. O Celery Beat agenda o despacho dos lotes a cada minuto. O comando manual permite antecipar um lote.
 
 Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições temporárias inequívocas permitem até cinco tentativas com espera progressiva. Se o servidor puder ter aceitado a mensagem antes da perda da conexão ou de uma queda do worker, o envio fica em `UNCERTAIN` para conciliação. Um ADMIN consulta o relay pelo Message-ID e usa `POST /api/v1/portfolio/deliveries/{delivery_id}/resolve` com `{"action":"confirm_sent"}` ou `{"action":"retry"}`. Confirmar o aceite do relay exige evidência do provedor; entrega à caixa postal depende do canal SMTP.
