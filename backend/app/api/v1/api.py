@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from app.api.v1.endpoints import health, documents, compliance, reviews
+from app.api.v1.endpoints import health, documents, compliance, government, reviews
 from app.core.security import verify_api_key
 from app.schemas.error import HTTPErrorResponse
 
@@ -11,6 +11,14 @@ PROTECTED_RESPONSES = {
     403: {"model": HTTPErrorResponse, "description": "Perfil sem permissao para a operacao."},
     404: {"model": HTTPErrorResponse, "description": "Recurso nao encontrado."},
 }
+
+api_router.include_router(
+    government.router,
+    prefix="/government",
+    tags=["Fontes governamentais"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
 
 api_router.include_router(health.router, prefix="/health", tags=["Saude & Diagnosticos"])
 

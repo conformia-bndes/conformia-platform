@@ -276,3 +276,23 @@ curl -s -X POST http://localhost:8000/api/v1/compliance/reviews/<document_id>/<p
   -H "X-API-Key: <analista-b>:<segredo>" -H "Content-Type: application/json" \
   -d '{"comment": "Conferido de forma independente."}'
 ```
+
+## Fontes governamentais
+
+`GET /api/v1/government` lista a disponibilidade das fontes.
+`POST /api/v1/government/{source}/documents/{document_id}` consulta uma fonte
+usando o CNPJ extraído de um documento, com chave pessoal de ANALISTA ou ADMIN.
+
+Use `GOVERNMENT_CONNECTOR_MODE=disabled` como padrão. O modo `sandbox` exibe
+o retorno identificado de demonstração. O modo `live` exige configuração das
+credenciais da RFB ou da CGU em ambiente homologado. Para RFB, configure
+`RFB_CND_OAUTH_HOST` e `RFB_CND_PATH` segundo os destinos liberados no
+convênio e `RFB_CND_AUTHORIZED_USERS` como um objeto JSON que associa o ID
+pessoal de cada analista ao CPF homologado. Guarde esse mapeamento no
+gerenciador de segredos. A API valida o vínculo e envia o CPF somente no
+cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
+`authorize_issuance=true` a cada envio. O status 7 retoma uma vez a consulta
+com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
+CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
+implementação de seus contratos conveniados. O status de cada consulta e seu
+modo de operação ficam na auditoria, sem CNPJ, token ou resposta bruta.

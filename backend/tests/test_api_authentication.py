@@ -25,6 +25,8 @@ HUMAN_REVIEW_WRITE_ROUTES = {
     ("POST", f"{settings.API_V1_STR}/compliance/reviews/{{document_id}}/{{proposal_id}}/return"),
 }
 
+PERSONAL_LOOKUP = ("POST", f"{settings.API_V1_STR}/government/{{source}}/documents/{{document_id}}")
+
 # Rotas de compatibilidade fora do OpenAPI (include_in_schema=False) que tambem exigem chave.
 HIDDEN_ROUTES = [
     ("GET", f"{settings.API_V1_STR}/documents/{{document_id}}/status"),
@@ -155,7 +157,7 @@ def test_service_key_policy_across_all_routes(client, method, path):
     - Permitida apenas nas rotas de leitura e ingestao/verificacao usadas por automacao/smoke.
     """
     response = _request_route(client, method, path, headers={"X-API-Key": settings.API_KEY})
-    if (method, path) in HUMAN_REVIEW_WRITE_ROUTES:
+    if (method, path) in HUMAN_REVIEW_WRITE_ROUTES or (method, path) == PERSONAL_LOOKUP:
         assert response.status_code == 401, f"API_KEY nao pode acessar decisao humana {path}"
     else:
         assert response.status_code not in {
