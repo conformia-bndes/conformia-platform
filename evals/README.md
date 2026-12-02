@@ -20,15 +20,59 @@ No diretório do manifesto, coloque os PDFs anonimizados. O JSON contém a
 `document_type`, `expected_status`, `expected_fields`, `pages` com a transcrição
 por página e `authorization_ref`. Os campos do gabarito aceitos são
 `document_type`, `cnpj` com identificador fictício e `data_validade` em ISO.
-O modo real exige cinco PDFs distintos de CND e cinco de CRF e verifica
-duplicatas binárias. A revisão humana deve confirmar também a distinção de origem.
+O modo real exige pelo menos cinco CNDs federais e cinco CRFs do FGTS, de
+documentos de origem distintos, com duplicatas binárias rejeitadas. Variações do
+mesmo documento, como escaneamento ou mudança de resolução, ajudam a testar o OCR
+e devem ficar identificadas na planilha de origem. Elas não contam como documentos
+independentes para o aceite da [#58](https://github.com/conformia-bndes/conformia-platform/issues/58).
+
+### Preparar a entrega do acervo real
+
+O responsável pelo acervo deve fornecer, em pasta de acesso restrito, os PDFs
+anonimizados e o gabarito revisado. Ele deve indicar quem autorizou o uso, a
+referência dessa autorização, a origem e a janela de coleta de cada documento.
+No manifesto, use nomes de arquivos e referências opacas. Preserve o formato
+original de cada documento e registre quais trechos precisaram ser suprimidos.
+
+Exemplo de **uma entrada** de `cases`, com conteúdo fictício para ilustrar o
+formato. A data de referência da avaliação fica no campo `reference_date` na
+raiz do manifesto e usa o formato `AAAA-MM-DD`.
+
+```json
+{
+  "file": "amostra-001.pdf",
+  "document_type": "CRF_FGTS",
+  "expected_status": "MANUAL_REVIEW_REQUIRED",
+  "expected_fields": {
+    "document_type": "CRF_FGTS"
+  },
+  "pages": ["Certificado de Regularidade do FGTS. Campo de validade ilegível."],
+  "authorization_ref": "exemplo-001"
+}
+```
+
+No gabarito efetivo, preencha `pages` na ordem original com a transcrição humana
+do PDF **já anonimizado**. Se um campo não puder ser confirmado, omita-o de
+`expected_fields` em vez de preencher um valor presumido. O revisor valida o
+status de acordo com a data de referência e decide casos ambíguos antes da execução.
+
+### Interpretar os resultados
 
 Acurácia usa os documentos corretamente classificados. Recall usa os campos
 esperados reproduzidos com exatidão. CER usa a distância de edição do texto
 normalizado em NFC e espaços simples dividida pelos caracteres da transcrição.
-Um documento ilegível conta para o denominador. Reporte o tamanho de cada
-amostra e o nível de cobertura antes de generalizar o resultado. A rotina
-produz apenas contagens, hashes, versão, data e origem.
+Um documento ilegível conta para a acurácia. CER sem transcrição de referência
+fica sem medida. A rotina produz apenas contagens, hashes, versão, data e origem.
+
+Os dez documentos do aceite da #58 formam um piloto para observar erros. Para o
+aceite da [#149](https://github.com/conformia-bndes/conformia-platform/issues/149),
+o responsável de produto ou de dados precisa definir a população e o período que
+o painel deve representar. Registre o método de seleção, as tipologias, os
+formatos nativo e digitalizado quando aplicáveis, as exclusões e o tamanho de
+cada grupo. Reporte o numerador e o denominador de cada métrica, as fontes de viés
+e a incerteza da amostra antes de generalizar. Defina o tamanho pelo uso pretendido
+e pela precisão acordada para as estimativas, sem inferir uma meta de desempenho
+do mínimo de dez documentos.
 
 
 Este diretório contém os componentes de Evals (Avaliação Contínua) para o pipeline de Processamento Inteligente de Documentos (IDP) e o motor de conformidade regulatória do BNDES (Consulta Pública nº 01/2025).
@@ -81,3 +125,9 @@ Para exibir a execução no dashboard, envie o relatório agregado com
 `PUT /api/v1/analytics/eval-runs`, usando uma chave pessoal de ADMIN. Uma nova
 importação com o mesmo identificador e conteúdo é idempotente. Um identificador
 reutilizado com conteúdo diferente retorna 409.
+
+Após o HTTP 204, abra **Indicadores**, selecione o período UTC da execução, filtre
+a origem e confira as tipologias, os denominadores, os falsos positivos e as
+métricas contra o JSON. O acesso de analista permite a conferência no painel.
+Mantenha PDFs, transcrições e gabaritos na pasta restrita. Envie ao painel
+somente o relatório agregado gerado pela rotina.

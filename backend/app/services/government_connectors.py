@@ -16,6 +16,7 @@ from app.core.config import settings
 
 Source = Literal["rfb", "fgts", "tst", "juntas", "cgu"]
 Mode = Literal["disabled", "sandbox", "live"]
+ProviderEnvironment = Literal["homologation", "production"]
 Observation = Literal[
     "not_available",
     "records_reported",
@@ -63,6 +64,7 @@ logging.getLogger("httpx").addFilter(_PrivateLookupFilter())
 class LookupResult(BaseModel):
     source: Source
     mode: Mode
+    provider_environment: ProviderEnvironment | None = None
     observation: Observation
     manual_review_required: Literal[True] = True
 
@@ -179,7 +181,9 @@ class RfbConnector:
                     raise SourceUnavailable("Chave de continuacao invalida.")
                 sleep(0.5)
                 payload = self._query(url, token, {**data, "Chave": continuation})
-            code = payload.get("Status") if isinstance(payload, dict) else None
+            if not isinstance(payload, dict):
+                raise SourceUnavailable("Resposta CND fora do contrato.")
+            code = payload.get("Status")
             if type(code) is not int:
                 raise SourceUnavailable("Resposta CND fora do contrato.")
             if code in (1, 2):
@@ -277,14 +281,19 @@ def source_mode(source: Source) -> Mode:
     return "disabled"
 
 
+def provider_environment(source: Source, mode: Mode) -> ProviderEnvironment | None:
+    if source == "rfb" and mode == "live":
+        return settings.RFB_CND_ENVIRONMENT
+    return None
+
+
 def lookup(source: Source, cnpj: str, cpf: str | None = None) -> LookupResult:
     mode = source_mode(source)
+    environment = provider_environment(source, mode)
     observation: Observation = "not_available"
     if mode == "sandbox":
         observation = SandboxConnector().lookup(cnpj)
-    elif mode == "live":
-        if source == "rfb" and cpf is None:
-            return LookupResult(source=source, mode=mode, observation=observation)
+    elif mode == "live" and (source != "rfb" or cpf is not None):
         timeout = 8 if source == "rfb" else 3
         with httpx.Client(timeout=httpx.Timeout(timeout, connect=2), trust_env=False) as client:
             gateway: Connector = (
@@ -296,4 +305,6 @@ def lookup(source: Source, cnpj: str, cpf: str | None = None) -> LookupResult:
                 observation = _circuits[source].execute(lambda: gateway.lookup(cnpj))
             except SourceUnavailable:
                 observation = "not_available"
-    return LookupResult(source=source, mode=mode, observation=observation)
+    return LookupResult(
+        source=source, mode=mode, provider_environment=environment, observation=observation
+    )

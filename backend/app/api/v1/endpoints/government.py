@@ -30,6 +30,7 @@ def providers() -> dict[government_connectors.Source, government_connectors.Mode
 @router.post(
     "/{source}/documents/{document_id}",
     response_model=government_connectors.LookupResult,
+    response_model_exclude_none=True,
     responses={
         400: {"model": HTTPErrorResponse, "description": "CNPJ ausente na extracao."},
         409: {"model": HTTPErrorResponse, "description": "Documento ou solicitacao indisponivel."},
@@ -62,7 +63,10 @@ def query_document(
                 )
         if doc.status != "COMPLETED":
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Aguarde a extracao do documento.")
-        parsed = extract_fields_and_evidence(doc.extracted_text or "")
+        extracted_text = doc.extracted_text
+        parsed = extract_fields_and_evidence(
+            extracted_text if isinstance(extracted_text, str) else ""
+        )
         field = parsed.fields.get("cnpj")
         try:
             if field is None:
@@ -76,13 +80,17 @@ def query_document(
         cnpj = ""
 
     request_id = str(uuid4())
+    details = {"source": source, "mode": mode, "request_id": request_id}
+    environment = government_connectors.provider_environment(source, mode)
+    if environment is not None:
+        details["provider_environment"] = environment
     db.add(
         AuditLog(
             entity_type="DOCUMENT",
             entity_id=doc.id,
             performed_by=actor.user_id,
             action="GOVERNMENT_LOOKUP_REQUESTED",
-            details={"source": source, "mode": mode, "request_id": request_id},
+            details=details,
         )
     )
     db.commit()
@@ -93,7 +101,7 @@ def query_document(
             entity_id=doc.id,
             performed_by=actor.user_id,
             action="GOVERNMENT_LOOKUP_RESULT",
-            details={**result.model_dump(), "request_id": request_id},
+            details={**result.model_dump(exclude_none=True), "request_id": request_id},
         )
     )
     db.commit()
