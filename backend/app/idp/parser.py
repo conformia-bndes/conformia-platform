@@ -15,7 +15,8 @@ from app.schemas.processing import ProcessingStatusResponse
 
 # Fonte unica para localizar datas rotuladas como validade/vigencia no texto.
 # Datas de emissao ("Emitida em", "Emissao", "Expedicao") nao entram neste padrao.
-VALIDITY_DATE_PATTERN = re.compile(
+_DATE_TEXT = r"\d{2}[/\-.]\d{2}[/\-.]\d{4}"
+_VALIDITY_LABEL = (
     r"(?:"
     r"v[aá]lid[ao]\s+at[eé]"
     r"|data\s+de\s+validade"
@@ -24,7 +25,19 @@ VALIDITY_DATE_PATTERN = re.compile(
     r"|vig[eê]ncia(?:\s+at[eé])?"
     r"|\bat[eé](?:\s+o\s+dia)?"
     r")"
-    r"[\s:\-]+(\d{2})[/\-.](\d{2})[/\-.](\d{4})",
+    r"[\s:\-]+"
+)
+VALIDITY_DATE_PATTERN = re.compile(_VALIDITY_LABEL + rf"(?P<single>{_DATE_TEXT})", re.IGNORECASE)
+_CRF_RANGE_LABEL = r"\b(?:(?:per[ií]odo|prazo|data)\s+de\s+)?(?:validade|vig[eê]ncia)[\s:\-]+"
+# Match the whole labelled interval before the legacy single-date form. Even an
+# unreadable endpoint must consume the interval so its start cannot become an expiry.
+_CRF_VALIDITY_PATTERN = re.compile(
+    rf"{_CRF_RANGE_LABEL}(?:de\s+)?(?P<start>{_DATE_TEXT}|(?!{_DATE_TEXT})\S+?)"
+    rf"(?:\s+(?:at[eé]|[aà])(?=\s|$)|\s*[-–—])"
+    rf"(?:\s*(?P<end>{_DATE_TEXT})(?!\w|[/.-]\d)|[ \t]+\S+)?"
+    rf"(?P<extra>\s+(?:at[eé]|[aà])\s+{_DATE_TEXT})?"
+    rf"|{_CRF_RANGE_LABEL}(?:de\s+\S+|{_DATE_TEXT}[ \t]+{_DATE_TEXT})"
+    rf"|{VALIDITY_DATE_PATTERN.pattern}(?!\w|[/.\-–—]\d)",
     re.IGNORECASE,
 )
 
@@ -36,6 +49,7 @@ class ValidityDateMatch:
     raw_match: str
     raw_date: str
     parsed_date: Optional[date]
+    valid_from: Optional[date] = None
 
 
 @dataclass(frozen=True)
@@ -46,8 +60,23 @@ class ValidityScanResult:
     valid_dates: Tuple[date, ...]
     invalid_raw_dates: Tuple[str, ...]
 
+    @property
+    def unambiguous(self) -> bool:
+        starts = {m.valid_from for m in self.matches if m.valid_from is not None}
+        return len(self.valid_dates) == 1 and not self.invalid_raw_dates and len(starts) <= 1
 
-def scan_validity_dates(text: str) -> ValidityScanResult:
+
+def _parse_printed_date(value: str) -> Optional[date]:
+    if not re.fullmatch(_DATE_TEXT, value):
+        return None
+    day, month, year = re.split(r"[/.-]", value)
+    try:
+        return date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+
+
+def scan_validity_dates(text: str, *, document_type: Optional[str] = None) -> ValidityScanResult:
     """
     Extrai todas as datas rotuladas como validade/vigencia no texto (fonte unica
     compartilhada entre parser IDP e motor de regras).
@@ -66,26 +95,29 @@ def scan_validity_dates(text: str) -> ValidityScanResult:
     seen_valid: set[date] = set()
     invalid_raw_dates: List[str] = []
 
-    for match in VALIDITY_DATE_PATTERN.finditer(normalized):
-        day_str, month_str, year_str = match.groups()
-        raw_date = f"{day_str}/{month_str}/{year_str}"
-        parsed: Optional[date] = None
-        try:
-            parsed = date(int(year_str), int(month_str), int(day_str))
-        except ValueError:
-            if raw_date not in invalid_raw_dates:
-                invalid_raw_dates.append(raw_date)
+    pattern = _CRF_VALIDITY_PATTERN if document_type == "CRF_FGTS" else VALIDITY_DATE_PATTERN
+    for match in pattern.finditer(normalized):
+        raw_match = match.group().strip()
+        single = match["single"]
+        valid_from = None
+        if single:
+            raw_date = re.sub(r"[.-]", "/", single)
+            parsed = _parse_printed_date(single)
         else:
-            if parsed not in seen_valid:
-                seen_valid.add(parsed)
-                valid_dates.append(parsed)
-        matches.append(
-            ValidityDateMatch(
-                raw_match=match.group(0).strip(),
-                raw_date=raw_date,
-                parsed_date=parsed,
-            )
-        )
+            valid_from = _parse_printed_date(match["start"] or "")
+            raw_date = match["end"] or ""
+            parsed = _parse_printed_date(raw_date)
+            if valid_from is None or parsed is None or valid_from > parsed or match["extra"]:
+                parsed = None
+
+        if parsed is None:
+            invalid_value = raw_date if single else raw_match
+            if invalid_value not in invalid_raw_dates:
+                invalid_raw_dates.append(invalid_value)
+        elif parsed not in seen_valid:
+            seen_valid.add(parsed)
+            valid_dates.append(parsed)
+        matches.append(ValidityDateMatch(raw_match, raw_date, parsed, valid_from))
 
     return ValidityScanResult(
         matches=tuple(matches),
@@ -322,11 +354,14 @@ def extract_fields_and_evidence(
     # 3. Extracao de Data de Validade (fonte unica compartilhada com o motor de regras)
     # So preenche o campo quando ha uma unica data valida inequivoca e nenhuma data
     # impossivel conflitante; multiplas datas distintas ficam sem escolha arbitraria.
-    validity_scan = scan_validity_dates(text)
-    if len(validity_scan.valid_dates) == 1 and not validity_scan.invalid_raw_dates:
+    validity_scan = scan_validity_dates(text, document_type=detected_type)
+    if validity_scan.unambiguous:
         validity_date = validity_scan.valid_dates[0]
-        first_valid_match = next(m for m in validity_scan.matches if m.parsed_date == validity_date)
-        raw_date = validity_date.strftime("%d/%m/%Y")
+        # Prefer the complete printed window if a separate expiry repeats its end date.
+        first_valid_match = next(
+            (m for m in validity_scan.matches if m.valid_from), validity_scan.matches[0]
+        )
+        raw_date = first_valid_match.raw_date
         iso_date = validity_date.isoformat()
         page_num, snippet = _find_page_and_snippet(
             re.escape(first_valid_match.raw_match), pages, text

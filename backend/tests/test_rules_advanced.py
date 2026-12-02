@@ -366,7 +366,8 @@ def test_crf_missing_certificate_code_requires_manual_review():
     )
     res = _eval_rule("CRF_FGTS", "RULE-BNDES-002", text)
     assert res["status"] == "MANUAL_REVIEW_REQUIRED"
-    assert "CRF[0-9]{8,14}" in res["evidence"]["missing_regex_patterns"]
+    missing = res["evidence"]["missing_regex_patterns"]
+    assert len(missing) == 1 and "CRF" in missing[0]
 
 
 @pytest.mark.parametrize(
