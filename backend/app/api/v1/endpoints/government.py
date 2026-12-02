@@ -12,6 +12,7 @@ from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
 from app.db.session import get_db
 from app.idp.parser import extract_fields_and_evidence
+from app.schemas.error import HTTPErrorResponse
 from app.services import government_connectors
 
 router = APIRouter()
@@ -26,7 +27,14 @@ def providers() -> dict[government_connectors.Source, government_connectors.Mode
     }
 
 
-@router.post("/{source}/documents/{document_id}", response_model=government_connectors.LookupResult)
+@router.post(
+    "/{source}/documents/{document_id}",
+    response_model=government_connectors.LookupResult,
+    responses={
+        400: {"model": HTTPErrorResponse, "description": "CNPJ ausente na extracao."},
+        409: {"model": HTTPErrorResponse, "description": "Documento ou solicitacao indisponivel."},
+    },
+)
 def query_document(
     source: government_connectors.Source,
     document_id: UUID,
@@ -62,7 +70,7 @@ def query_document(
             cnpj = cnpj_format.validate_python(field.value.translate(str.maketrans("", "", "./-")))
         except (ValueError, AttributeError) as exc:
             raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, detail="CNPJ ausente na extracao."
+                status.HTTP_400_BAD_REQUEST, detail="CNPJ ausente na extracao."
             ) from exc
     else:
         cnpj = ""
