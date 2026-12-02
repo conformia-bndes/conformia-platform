@@ -1,6 +1,6 @@
-"""Carteira de operacoes e caixa de saida de avisos."""
+"""Carteira de operacoes, revalidacoes independentes e caixa de saida de avisos."""
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, JSON, String
 from app.db.session import Base
 
 
@@ -16,6 +16,16 @@ class PortfolioDocument(Base):
 
     operation_ref = Column(String(64), ForeignKey("credit_operations.reference"), primary_key=True)
     document_id = Column(String(36), ForeignKey("documents.id"), primary_key=True, index=True)
+
+
+class Revalidation(Base):
+    __tablename__ = "portfolio_revalidations"
+
+    document_id = Column(String(36), ForeignKey("documents.id"), primary_key=True)
+    reference_date = Column(Date, primary_key=True)
+    recorded_at = Column(DateTime, nullable=False)
+    review_state = Column(String(32), nullable=False)
+    report = Column(JSON, nullable=False)
 
 
 class ExpiryDelivery(Base):
