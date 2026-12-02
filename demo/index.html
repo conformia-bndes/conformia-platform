@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#00386e">
+  <meta name="description" content="Demonstração do Conform.IA com certidões sintéticas, conferência de validade e revisão em dupla no navegador.">
+  <title>Demonstração de conformidade | Conform.IA</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./estilos.css">
+  <script src="./demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+  <header class="masthead">
+    <div class="wrap bar"><img src="./assets/marca.svg" alt="BNDES | Conform.IA" width="175" height="50">
+      <a href="https://conformia-bndes.github.io/conformia-platform/">Documentação do projeto <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="conteudo" tabindex="-1">
+    <div class="intro"><div class="wrap intro-inner">
+      <div><p class="overline">Demonstração interativa</p><h1>Conferência documental</h1>
+        <p class="lead">Acompanhe uma certidão da leitura da evidência até a revisão por dois analistas.</p></div>
+      <aside class="disclosure"><strong>Ambiente de demonstração</strong>
+        <p>As três certidões são sintéticas. A simulação acontece no navegador, sem envio de dados nem consulta a serviços oficiais.</p></aside>
+    </div></div>
+    <noscript><p class="wrap card">Ative o JavaScript para interagir com as amostras ou consulte a documentação do projeto pelo link acima.</p></noscript>
+    <div class="wrap workspace" id="workspace" hidden>
+      <nav class="views" aria-label="Etapas da demonstração">
+        <a href="#evidencias" data-view="evidencias">Evidências</a>
+        <a href="#validade" data-view="validade">Validade</a>
+        <a href="#revisao" data-view="revisao">Revisão em dupla</a>
+      </nav>
+      <div class="columns">
+        <aside class="collection card">
+          <h2>Acervo de amostras</h2><p class="muted">Selecione uma certidão federal.</p>
+          <fieldset class="samples"><legend class="sr-only">Certidão demonstrativa</legend>
+            <label><input type="radio" name="amostra" value="vigente" checked><span><strong>Certidão vigente</strong><small>Validade legível</small></span></label>
+            <label><input type="radio" name="amostra" value="vencida"><span><strong>Certidão vencida</strong><small>Prazo expirado</small></span></label>
+            <label><input type="radio" name="amostra" value="ilegivel"><span><strong>Certidão sem validade legível</strong><small>Conferência humana</small></span></label>
+          </fieldset>
+        </aside>
+        <div>
+          <section class="card detail" id="panel-evidencias" aria-labelledby="evidence-title">
+            <p class="overline">Regra fiscal · RULE-BNDES-001</p><h2 id="evidence-title" tabindex="-1">Evidência da certidão</h2>
+            <p class="muted">Compare o trecho literal com o original da amostra.</p>
+            <div class="excerpt"><span class="overline">Trecho do PDF · página 1</span><blockquote id="quote"></blockquote></div>
+            <dl class="facts"><div><dt>Documento</dt><dd id="source-name"></dd></div><div><dt>Data de emissão</dt><dd id="issue-date"></dd></div></dl>
+            <div class="actions"><a class="button" href="#validade">Conferir validade</a><a id="pdf-link" class="text-link" href="./amostras/cnd-vigente.pdf" download>Baixar amostra (PDF)</a></div>
+          </section>
+          <section class="card detail" id="panel-validade" aria-labelledby="validity-title" hidden>
+            <p class="overline">Simulação de regra</p><h2 id="validity-title" tabindex="-1">Conferência de validade</h2>
+            <p class="muted">A certidão permanece vigente até o fim da data de validade. Sem data legível, a regra solicita revisão.</p>
+            <label class="field">Data da consulta<input id="reference" type="date" min="2026-11-17" max="2099-12-31" value="2026-12-01" required aria-describedby="date-help"></label>
+            <p class="hint" id="date-help">Escolha uma data entre 17/11/2026 e 31/12/2099.</p>
+            <div class="outcome" id="outcome" role="status"><strong id="verdict"></strong><p id="reason"></p></div>
+            <div class="actions"><a class="button" href="#revisao">Abrir revisão em dupla</a><a class="text-link" href="#evidencias">Voltar à evidência</a></div>
+          </section>
+          <section class="card detail" id="panel-revisao" aria-labelledby="review-title" hidden>
+            <p class="overline">Simulação Maker-Checker</p><h2 id="review-title" tabindex="-1">Revisão em dupla</h2>
+            <p class="muted">Assuma os dois papéis fictícios em sequência. O segundo analista confere a proposta de encaminhamento do primeiro.</p>
+            <div class="summary"><strong id="review-document"></strong><p id="review-verdict"></p></div>
+            <div id="proposer">
+              <label class="field">Proposta do analista A<select id="proposal"><option value="conferencia">Registrar conferência da evidência</option><option value="nova">Solicitar nova certidão</option></select></label>
+              <button class="button" type="button" id="submit-proposal">Registrar proposta como A</button>
+            </div>
+            <div id="checker" hidden><p class="hint">Analista B · confira a proposta registrada antes de decidir.</p><div class="actions">
+              <button class="button" id="confirm" type="button">Confirmar como B</button>
+              <button class="secondary" id="return" type="button">Devolver como B</button>
+            </div></div>
+            <h3>Histórico para a data selecionada</h3><ol id="history" tabindex="-1" class="history"></ol><p class="hint" id="empty-history">Nenhuma ação registrada.</p>
+            <p class="hint">O histórico fica separado por amostra e data, e é apagado ao recarregar a página.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+    <p class="sr-only" role="status" id="notice"></p>
+  </main>
+  <footer class="wrap footer"><span>Conform.IA · Demonstração com dados sintéticos</span><a href="https://conformia-bndes.github.io/conformia-platform/planning/demo-script/">Roteiro de demonstração</a></footer>
+</body>
+</html>
