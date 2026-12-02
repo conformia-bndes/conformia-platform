@@ -2,9 +2,9 @@
 
 @theme {
   /* Tipografias recomendadas para web e sistema (Manual de Marca BNDES Fev/2026 - Seção 1.10) */
-  --font-sans: "Fira Sans", Arial, sans-serif;
+  --font-sans: system-ui, "Segoe UI", Arial, sans-serif;
   --font-serif: "Lora", "Cormorant Garamond", "Times New Roman", serif;
-  --font-mono: "Fira Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Cores Primárias BNDES (Seção 1.8) */
   --color-bndes-blue: #004A8F;

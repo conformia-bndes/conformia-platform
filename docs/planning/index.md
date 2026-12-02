@@ -78,3 +78,35 @@ Para aprofundar, siga para os capítulos:
 O edital oficial da Consulta Pública nº 01/2025 não disponibiliza amostras de documentos sigilosos de clientes do BNDES, contratos de APIs internas ou regras de negócio confidenciais.
 
 Por essa razão, o MVP opera com **documentos sintéticos fidedignos e bases simuladas**, mantendo interfaces e adaptadores rigorosamente tipados para que a conexão com sistemas legados do BNDES ocorra de forma transparente na fase de implantação institucional.
+
+
+## Entrega pós-MVP e aceite institucional
+
+A integração em `dev` exige aprovação dos checks aplicáveis de cada pull request.
+A promoção a `main` é o marco para publicação da documentação no GitHub Pages e
+para a abertura do PR de versão. A tag criada pela release-please referencia o
+SHA validado pelo gate do CD antes da publicação das imagens no GHCR.
+
+| Requisito | Pull request técnico | Evidência necessária para o aceite |
+| --- | --- | --- |
+| Acervo de PDFs e OCR | [#231](https://github.com/conformia-bndes/conformia-platform/pull/231) | Cinco CND e cinco CRF distintas, com autorização de uso, anonimização revisada, gabarito e relatório de execução. |
+| Laudo PDF | [#234](https://github.com/conformia-bndes/conformia-platform/pull/234) | Layout, metadados obrigatórios e decisão sobre assinatura aprovados pelo responsável do produto. |
+| Indicadores | [#233](https://github.com/conformia-bndes/conformia-platform/pull/233) | Definição de representatividade do acervo real pelo responsável, importação dos agregados e conferência dos indicadores com a origem. |
+| Fontes governamentais | [#235](https://github.com/conformia-bndes/conformia-platform/pull/235) | Convênio e validação por fonte, incluindo Caixa, TST e a abrangência das Juntas por UF. |
+| Alertas da carteira | [#224](https://github.com/conformia-bndes/conformia-platform/pull/224) | Mensagem disparada pelo agendamento em ambiente homologado e recebida no destinatário institucional aprovado. |
+| Revalidação periódica | [#232](https://github.com/conformia-bndes/conformia-platform/pull/232) | Revalidação da carteira ativa, corrida concorrente, reentrega, preservação das decisões anteriores e orçamento documentado. |
+
+Para solicitar um documento público preexistente do BNDES, consulte o
+[Serviço de Informação ao Cidadão](https://www.bndes.gov.br/wps/portal/site/home/acesso-a-informacao/acesso-a-informacao-servico-informacao-cidadao-sic/).
+A instituição deve autorizar o uso ou fornecer diretamente as amostras anonimizadas.
+Para a CND, o responsável do órgão acompanha a
+[adesão ao Conecta gov.br](https://www.gov.br/conecta/catalogo/apis/consultar-certidao-negativa-de-debito).
+Registre protocolos e resultados sanitizados nas issues correspondentes. Guarde
+originais restritos e o material de autenticação fora do repositório.
+
+### Conferência da versão publicada
+
+- Confirme o SHA de `main`, o `CI OK`, a tag e a publicação das duas imagens.
+- Configure o ambiente a partir do guia de [DevOps](../development/devops.md) e aplique o Compose base, o override de produção e o override do GHCR para a tag aprovada.
+- Execute o smoke, verifique a fila de processamento, os snapshots da carteira e o endpoint de saúde pela origem do frontend. Registre os digests das duas imagens e a URL do Pages.
+- Trate o benchmark sintético e o sandbox como evidências de desenvolvimento. As evidências institucionais ficam registradas por requisito.

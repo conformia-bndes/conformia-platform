@@ -121,6 +121,29 @@ export function ComplianceReportPanel({
   const [pdfTargetPage, setPdfTargetPage] = useState<number>(1);
   const [pdfHighlightText, setPdfHighlightText] = useState<string | null>(null);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const downloadReport = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const blob = await apiService.getReportPdf(report.document_id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `laudo-${report.document_id}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(describeApiError(error, 'Não foi possível baixar o laudo em PDF.'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleOpenPdfPage = useCallback((page: number, highlightText?: string) => {
     setPdfTargetPage(Math.max(1, page));
     setPdfHighlightText(highlightText ?? null);
@@ -238,6 +261,11 @@ export function ComplianceReportPanel({
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={downloadReport} disabled={exporting}
+              className="rounded border border-bndes-blue px-3 py-1.5 text-xs font-semibold text-bndes-blue focus-visible:ring-2 disabled:opacity-50">
+              {exporting ? 'Preparando laudo...' : 'Exportar laudo (PDF)'}
+            </button>
+            {exportError && <p role="alert" className="text-sm text-bndes-orange-ink">{exportError}</p>}
             <button
               type="button"
               onClick={() => setPdfOpen((prev) => !prev)}
