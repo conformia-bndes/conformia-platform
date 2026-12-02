@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.security import require_read_access, require_role
 from app.db.session import get_db
 from app.schemas.analytics import AnalyticsResponse, CorpusOrigin, DocumentKind, EvalRunReport
+from app.schemas.error import HTTPErrorResponse
 from app.services.analytics_service import (
     ConflictingEvalRun,
     eval_history,
@@ -18,7 +19,12 @@ from app.services.analytics_service import (
 router = APIRouter()
 
 
-@router.get("", response_model=AnalyticsResponse, dependencies=[Depends(require_read_access)])
+@router.get(
+    "",
+    response_model=AnalyticsResponse,
+    dependencies=[Depends(require_read_access)],
+    responses={400: {"model": HTTPErrorResponse, "description": "Periodo invalido."}},
+)
 def read_analytics(
     db: Session = Depends(get_db),
     start: date | None = None,
@@ -30,7 +36,7 @@ def read_analytics(
     end = end or today
     start = start or max(date.min, end - timedelta(days=min(end.toordinal() - 1, 89)))
     if start > end or end > today or (end - start).days >= 366:
-        raise HTTPException(422, detail="Informe um periodo valido de ate 366 dias em UTC.")
+        raise HTTPException(400, detail="Informe um periodo valido de ate 366 dias em UTC.")
     history, truncated = eval_history(db, start, end, origin, document_type)
     return AnalyticsResponse(
         start=start,

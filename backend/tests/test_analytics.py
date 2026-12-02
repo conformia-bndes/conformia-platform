@@ -86,3 +86,15 @@ def test_report_validation_and_restricted_import(client):
     report["metrics"][0]["fields_correct"] = 200
     with pytest.raises(ValidationError, match="Campos corretos"):
         EvalRunReport.model_validate(report)
+
+
+def test_invalid_period_distinguishes_business_rules_from_data_format(client):
+    url = "/api/v1/analytics"
+    response = client.get(url, params={"start": "2026-01-02", "end": "2026-01-01"})
+    assert response.status_code == 400
+    assert isinstance(response.json()["detail"], str)
+    response = client.get(url, params={"start": "invalid"})
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+    responses = client.get("/api/v1/openapi.json").json()["paths"][url]["get"]["responses"]
+    assert set(responses) >= {"400", "422"}
