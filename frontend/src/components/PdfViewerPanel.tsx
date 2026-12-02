@@ -56,7 +56,7 @@ export function PdfViewerPanel({
   const [renderingPage, setRenderingPage] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [highlights, setHighlights] = useState<HighlightRect[]>([]);
-  const [hasTextLayer, setHasTextLayer] = useState<boolean>(true);
+  const [readablePage, setReadablePage] = useState<{ page: number; text: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const firstHighlightRef = useRef<HTMLDivElement | null>(null);
@@ -97,6 +97,7 @@ export function PdfViewerPanel({
   }, [documentId]);
 
   const safePage = numPages > 0 ? Math.min(Math.max(1, page), numPages) : Math.max(1, page);
+  const pageText = readablePage?.page === safePage ? readablePage.text : null;
 
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
@@ -136,8 +137,10 @@ export function PdfViewerPanel({
         if (cancelled) return;
 
         const textBoxes: PdfTextBox[] = [];
+        const textParts: string[] = [];
         for (const rawItem of textContent.items) {
           if ('str' in rawItem && Array.isArray(rawItem.transform)) {
+            textParts.push(rawItem.str, rawItem.hasEOL ? '\n' : ' ');
             textBoxes.push({
               str: rawItem.str,
               transform: rawItem.transform as number[],
@@ -147,7 +150,7 @@ export function PdfViewerPanel({
           }
         }
 
-        setHasTextLayer(textBoxes.some((item) => item.str.trim().length > 0));
+        setReadablePage({ page: safePage, text: textParts.join('').trim() });
 
         if (highlightText) {
           const matched = findMatchingPdfTextItems(textBoxes, highlightText);
@@ -297,7 +300,7 @@ export function PdfViewerPanel({
       </div>
 
       {/* Faixa de status da citação destacada */}
-      {highlightText && !loadingDoc && !error && (
+      {highlightText && pageText !== null && !renderingPage && !error && (
         <div
           className={`px-3.5 py-2 border-b text-[11px] flex items-center space-x-2 ${
             highlights.length > 0
@@ -309,7 +312,7 @@ export function PdfViewerPanel({
           <span className="truncate">
             {highlights.length > 0
               ? `Trecho grifado na página ${safePage}: "${highlightText}"`
-              : hasTextLayer
+              : pageText
                 ? `Página ${safePage} aberta (correspondência exata não localizada no texto)`
                 : `Página ${safePage} aberta (PDF escaneado sem camada de texto para grifar)`}
           </span>
@@ -317,9 +320,14 @@ export function PdfViewerPanel({
       )}
 
       {/* Área de renderização da página */}
-      <div className="flex-1 bg-bndes-surface-muted overflow-auto p-4 relative flex justify-center items-start">
+      <div
+        role="region"
+        aria-label={`Página ${safePage} do PDF original`}
+        tabIndex={0}
+        className="flex-1 bg-bndes-surface-muted overflow-auto p-4 relative flex justify-center items-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-bndes-blue"
+      >
         {(loadingDoc || renderingPage) && (
-          <div className="sticky top-2 z-20 inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-white/95 border border-bndes-border shadow-xs text-xs text-bndes-blue font-medium">
+          <div role="status" className="sticky top-2 z-20 inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-white/95 border border-bndes-border shadow-xs text-xs text-bndes-blue font-medium">
             <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             <span>{loadingDoc ? 'Carregando PDF...' : 'Renderizando página...'}</span>
           </div>
@@ -333,7 +341,7 @@ export function PdfViewerPanel({
         )}
 
         {!loadingDoc && !error && (
-          <div className="relative inline-block shadow-md bg-white border border-bndes-border">
+          <div aria-hidden="true" className="relative inline-block shadow-md bg-white border border-bndes-border">
             <canvas ref={canvasRef} className="block" />
             <div className="pointer-events-none absolute inset-0">
               {highlights.map((rect, idx) => (
@@ -351,6 +359,11 @@ export function PdfViewerPanel({
               ))}
             </div>
           </div>
+        )}
+        {!error && pageText !== null && (
+          <p className="sr-only">
+            {pageText || 'Esta página não contém texto selecionável. O laudo pode apresentar evidências textuais extraídas por OCR.'}
+          </p>
         )}
       </div>
     </div>
