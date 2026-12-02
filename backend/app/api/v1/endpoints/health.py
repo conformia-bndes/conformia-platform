@@ -57,6 +57,7 @@ def get_health(db: Session = Depends(get_db)):
         "app_name": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
+        "allow_anonymous_access": settings.ALLOW_ANONYMOUS_ACCESS,
         "timestamp": datetime.utcnow().isoformat(),
         "services": {"database": db_status, "redis": redis_status, "minio": minio_status},
     }

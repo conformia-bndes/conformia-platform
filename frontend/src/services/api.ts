@@ -47,6 +47,7 @@ export interface HealthResponse {
   app_name: string;
   version: string;
   environment: string;
+  allow_anonymous_access?: boolean;
   timestamp: string;
   services: {
     database: string;

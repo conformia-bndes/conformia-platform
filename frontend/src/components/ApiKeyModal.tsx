@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { KeyRound, Eye, EyeOff, X, Trash2 } from 'lucide-react';
 
 interface ApiKeyModalProps {
@@ -12,29 +12,14 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
   const [draftKey, setDraftKey] = useState<string>(currentKey ?? '');
   const [showKey, setShowKey] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  // O pai pode recriar onClose a cada render (ex.: durante o polling). Guardar a funcao
-  // em ref evita reexecutar o efeito e devolver o foco com o modal ainda aberto.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCloseRef.current();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      previousFocusRef.current?.focus();
-    };
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    dialog.showModal();
+    inputRef.current?.focus();
+    return () => dialog.close();
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -52,6 +37,7 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
     const sepIdx = trimmed.indexOf(':');
     if (sepIdx <= 0 || sepIdx === trimmed.length - 1) {
       setValidationError('Formato inválido. Use user_id:segredo (ex.: analista1:sua-chave).');
+      inputRef.current?.focus();
       return;
     }
 
@@ -67,11 +53,14 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-bndes-ink/60 backdrop-blur-xs p-4"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-md bg-white p-0 text-bndes-ink shadow-(--shadow-bndes-elevated) backdrop:bg-bndes-ink/60 backdrop:backdrop-blur-xs"
       aria-labelledby="api-key-modal-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -96,7 +85,7 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <p className="text-xs text-bndes-ink-secondary leading-relaxed">
+          <p id="analyst-key-hint" className="text-xs text-bndes-ink-secondary leading-relaxed">
             Informe sua chave pessoal no formato{' '}
             <code className="px-1.5 py-0.5 rounded bg-bndes-surface-muted border border-bndes-border font-mono text-bndes-ink">
               user_id:segredo
@@ -112,6 +101,9 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
             <div className="relative">
               <input
                 id="analyst-api-key"
+                ref={inputRef}
+                aria-invalid={Boolean(validationError)}
+                aria-describedby={validationError ? 'analyst-key-hint analyst-key-error' : 'analyst-key-hint'}
                 type={showKey ? 'text' : 'password'}
                 value={draftKey}
                 onChange={(e) => {
@@ -122,7 +114,6 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                autoFocus
                 className="w-full pr-10 pl-3 py-2 text-sm border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 font-mono text-bndes-ink"
               />
               <button
@@ -136,7 +127,7 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
               </button>
             </div>
             {validationError && (
-              <p role="alert" className="mt-1.5 text-xs font-medium text-bndes-orange-ink">
+              <p id="analyst-key-error" role="alert" className="mt-1.5 text-xs font-medium text-bndes-orange-ink">
                 {validationError}
               </p>
             )}
@@ -174,6 +165,6 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { isAxiosError } from 'axios';
 import {
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   apiService,
+  getApiKey,
   setApiKey,
   getApiKeyLabel,
   HealthResponse,
@@ -26,27 +27,19 @@ import {
   DocumentSortOrder,
 } from './services/presentation';
 import { createDocumentPoller, PollingSnapshot } from './services/polling';
-import { Header, ActiveTab } from './components/Header';
+import { MODULES, tabFromHash, type ActiveTab } from './services/navigation';
+import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { DocumentUploadTab } from './components/DocumentUploadTab';
-import { ComplianceReportPanel } from './components/ComplianceReportPanel';
-import { ChecklistTab } from './components/ChecklistTab';
-import { AuditTrailTab } from './components/AuditTrailTab';
-import { GovernmentTab } from './components/GovernmentTab';
-import { AnalyticsTab } from './components/AnalyticsTab';
-import { PortfolioAlertsPanel } from './components/PortfolioAlertsPanel';
-
-function tabFromHash(hash: string): ActiveTab {
-  switch (hash) {
-    case '#government': return 'government';
-    case '#analytics': return 'analytics';
-    case '#alerts': return 'alerts';
-    case '#audit': return 'audit';
-    case '#checklist': return 'checklist';
-    default: return 'upload';
-  }
-}
 import { ApiKeyModal } from './components/ApiKeyModal';
+import { ModulePanel } from './components/ModulePanel';
+
+const ComplianceReportPanel = lazy(() => import('./components/ComplianceReportPanel').then(m => ({ default: m.ComplianceReportPanel })));
+const ChecklistTab = lazy(() => import('./components/ChecklistTab').then(m => ({ default: m.ChecklistTab })));
+const AuditTrailTab = lazy(() => import('./components/AuditTrailTab').then(m => ({ default: m.AuditTrailTab })));
+const GovernmentTab = lazy(() => import('./components/GovernmentTab').then(m => ({ default: m.GovernmentTab })));
+const AnalyticsTab = lazy(() => import('./components/AnalyticsTab').then(m => ({ default: m.AnalyticsTab })));
+const PortfolioAlertsPanel = lazy(() => import('./components/PortfolioAlertsPanel').then(m => ({ default: m.PortfolioAlertsPanel })));
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
@@ -71,6 +64,20 @@ export default function App() {
   const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
 
   const [activeReport, setActiveReport] = useState<ComplianceReport | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousReport = useRef<string | undefined>(undefined);
+  const activeModule = MODULES.find(({ id }) => id === activeTab) ?? MODULES[0];
+  const moduleTitle = activeReport ? 'Resultado da Avaliação' : activeModule.label;
+  useEffect(() => {
+    document.title = `${moduleTitle} | Conform.IA BNDES`;
+  }, [moduleTitle]);
+  useEffect(() => {
+    const reportId = activeReport?.document_id;
+    if (previousReport.current !== reportId && activeTab === 'upload') {
+      mainRef.current?.focus();
+    }
+    previousReport.current = reportId;
+  }, [activeReport, activeTab]);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   // Estado da lista preservado ao navegar para a página de Resultado da Avaliação
@@ -83,6 +90,11 @@ export default function App() {
   // Chave pessoal do analista mantida apenas em memória na sessão.
   const [sessionKey, setSessionKey] = useState<string | null>(null);
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
+  const canReadModules = Boolean(sessionKey) || Boolean(
+    health && health.environment !== 'production' && (
+      health.allow_anonymous_access ?? ['development', 'test'].includes(health.environment)
+    ),
+  );
 
   // Falhas e avisos sao exibidos em toast flutuante; a interface nunca substitui a resposta da API por dados simulados.
   type ToastTone = 'success' | 'info' | 'error';
@@ -163,14 +175,14 @@ export default function App() {
   }, [readPage]);
 
   useEffect(() => {
-    if (activeTab !== 'upload') return;
+    if (!canReadModules || activeTab !== 'upload') return;
     // Agrupa digitação rápida e cancela atualizações de consultas substituídas.
     const timer = window.setTimeout(() => { void loadDocuments(); }, 120);
     return () => { window.clearTimeout(timer); listSequence.current += 1; };
-  }, [activeTab, loadDocuments]);
+  }, [activeTab, canReadModules, credentialRevision, loadDocuments]);
 
   useEffect(() => {
-    if (!hasProcessingDocs || activeTab !== 'upload') return;
+    if (!canReadModules || !hasProcessingDocs || activeTab !== 'upload') return;
     const poller = createDocumentPoller({
       poll: readPage,
       onSuccess: () => { setLoadingDocs(false); },
@@ -188,19 +200,21 @@ export default function App() {
       poller.stop();
       setPollingState(null);
     };
-  }, [activeTab, hasProcessingDocs, pollingResetCount, readPage]);
+  }, [activeTab, canReadModules, hasProcessingDocs, pollingResetCount, readPage]);
 
   const handleSaveApiKey = (newKey: string | null) => {
     latestVerifySeqRef.current += 1;
+    listSequence.current += 1;
+    setDocumentPage(null);
+    setListError(null);
+    setRules([]);
+    setAuditLogs([]);
     setVerifyingId(null);
     setActiveReport(null);
     setApiKey(newKey);
     setSessionKey(newKey);
     setCredentialRevision((value) => value + 1);
     dismissToast();
-    if (activeTab === 'upload') loadDocuments();
-    if (activeTab === 'checklist') loadRules();
-    if (activeTab === 'audit') loadAuditLogs();
   };
 
   // Checagem de Saúde do Backend
@@ -250,33 +264,39 @@ export default function App() {
     };
   }, [showToast]);
 
-  const loadRules = async () => {
+  const loadRules = useCallback(async () => {
+    const requestedKey = getApiKey();
     try {
       setLoadingRules(true);
       const res = await apiService.getRules();
+      if (requestedKey !== getApiKey()) return;
       setRules(res.rules || []);
       dismissToast();
     } catch (error) {
+      if (requestedKey !== getApiKey()) return;
       setRules([]);
       showToast('error', describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
     } finally {
-      setLoadingRules(false);
+      if (requestedKey === getApiKey()) setLoadingRules(false);
     }
-  };
+  }, [dismissToast, showToast]);
 
-  const loadAuditLogs = async () => {
+  const loadAuditLogs = useCallback(async () => {
+    const requestedKey = getApiKey();
     try {
       setLoadingAudit(true);
       const res = await apiService.getAuditTrail();
+      if (requestedKey !== getApiKey()) return;
       setAuditLogs(res.items || []);
       dismissToast();
     } catch (error) {
+      if (requestedKey !== getApiKey()) return;
       setAuditLogs([]);
       showToast('error', describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
     } finally {
-      setLoadingAudit(false);
+      if (requestedKey === getApiKey()) setLoadingAudit(false);
     }
-  };
+  }, [dismissToast, showToast]);
 
   const openReportView = useCallback((report: ComplianceReport) => {
     setActiveReport(report);
@@ -284,7 +304,6 @@ export default function App() {
     if (window.location.hash !== targetHash) {
       window.history.pushState({ reportDocId: report.document_id }, '', targetHash);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const closeReportView = useCallback(() => {
@@ -303,7 +322,7 @@ export default function App() {
       const match = window.location.hash.match(/^#\/documento\/([^/]+)$/);
       setActiveReport(null);
       setActiveTab(tabFromHash(window.location.hash));
-      if (!match) return;
+      if (!match || !canReadModules) return;
       setActiveTab('upload');
       try {
         const report = await apiService.getComplianceResults(decodeURIComponent(match[1]));
@@ -319,25 +338,31 @@ export default function App() {
       syncReportFromHash();
     }
 
-    window.addEventListener('popstate', syncReportFromHash);
+    const navigateHistory = () => {
+      void syncReportFromHash();
+      mainRef.current?.focus();
+    };
+    window.addEventListener('popstate', navigateHistory);
     return () => {
       mounted = false;
-      window.removeEventListener('popstate', syncReportFromHash);
+      window.removeEventListener('popstate', navigateHistory);
     };
-  }, [showToast, sessionKey]);
+  }, [canReadModules, showToast, sessionKey]);
 
   useEffect(() => {
-    if (activeTab === 'checklist') void loadRules();
-    if (activeTab === 'audit') void loadAuditLogs();
-    // These loaders refresh when a tab is activated. Credentials trigger a separate reload.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
+    if (!canReadModules) return;
+    const load = activeTab === 'checklist' ? loadRules : activeTab === 'audit' ? loadAuditLogs : null;
+    if (!load) return;
+    // A navegação pelas setas pode atravessar várias abas antes de parar em um módulo.
+    const timer = window.setTimeout(() => { void load(); }, 120);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, canReadModules, credentialRevision, loadRules, loadAuditLogs]);
 
   const handleTabChange = (tab: ActiveTab) => {
+    latestVerifySeqRef.current += 1;
+    setVerifyingId(null);
     setActiveTab(tab);
-    if (activeReport) {
-      closeReportView();
-    }
+    setActiveReport(null);
     const targetHash = tab === 'upload' ? '#upload' : `#${tab}`;
     if (window.location.hash !== targetHash) window.history.pushState(null, '', targetHash);
   };
@@ -420,6 +445,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-bndes-bg text-bndes-ink">
+      <a
+        href="#conteudo-principal"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-bndes-blue focus:underline focus:outline-2"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        Ir para o conteúdo principal
+      </a>
       <Header
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -441,10 +476,28 @@ export default function App() {
       )}
 
       {/* Conteúdo Principal */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {activeTab === 'upload' && (
-          <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload">
-            {activeReport ? (
+      <main
+        id="conteudo-principal"
+        ref={mainRef}
+        tabIndex={-1}
+        aria-label={moduleTitle}
+        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"
+      >
+        <ModulePanel key={activeReport ? 'report' : activeTab} tab={activeTab} title={moduleTitle}>
+          {!canReadModules && (
+            healthLoading ? <p role="status">Conectando à plataforma…</p> : (
+              <div className="space-y-3 rounded-md border border-bndes-border bg-white p-6">
+                <h1 className="text-xl font-bold text-bndes-blue">{moduleTitle}</h1>
+                <p>Informe sua chave pessoal para acessar este módulo.</p>
+                <button type="button" aria-haspopup="dialog" onClick={() => setApiKeyModalOpen(true)}
+                  className="rounded bg-bndes-blue px-4 py-2 font-semibold text-white">
+                  Informar chave pessoal
+                </button>
+              </div>
+            )
+          )}
+          {canReadModules && activeTab === 'upload' && (
+            activeReport ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-md border border-bndes-border shadow-(--shadow-bndes-card)">
                   <button
@@ -568,47 +621,37 @@ export default function App() {
                 onVerifyCompliance={handleVerifyCompliance}
                 onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
               />
-            )}
-          </div>
-        )}
+            )
+          )}
 
-        {activeTab === 'checklist' && (
-          <div id="panel-checklist" role="tabpanel" aria-labelledby="tab-checklist">
+          {canReadModules && activeTab === 'checklist' && (
             <ChecklistTab
               rules={rules}
               loadingRules={loadingRules}
               onRefreshRules={loadRules}
             />
-          </div>
-        )}
+          )}
 
-        {activeTab === 'alerts' && (
-          <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
+          {canReadModules && activeTab === 'alerts' && (
             <PortfolioAlertsPanel key={credentialRevision} />
-          </div>
-        )}
+          )}
 
-        {activeTab === 'government' && (
-          <div id="panel-government" role="tabpanel" aria-labelledby="tab-government">
+          {canReadModules && activeTab === 'government' && (
             <GovernmentTab key={credentialRevision} credentialRevision={credentialRevision} />
-          </div>
-        )}
+          )}
 
-        {activeTab === 'analytics' && (
-          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics">
+          {canReadModules && activeTab === 'analytics' && (
             <AnalyticsTab credentialRevision={credentialRevision} />
-          </div>
-        )}
+          )}
 
-        {activeTab === 'audit' && (
-          <div id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
+          {canReadModules && activeTab === 'audit' && (
             <AuditTrailTab
               auditLogs={auditLogs}
               loadingAudit={loadingAudit}
               onRefreshAudit={loadAuditLogs}
             />
-          </div>
-        )}
+          )}
+        </ModulePanel>
       </main>
 
       <Footer />
