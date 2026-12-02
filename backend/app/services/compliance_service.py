@@ -4,6 +4,7 @@ Ponto unico usado pelo worker Celery e pela API, para que ambos apliquem as mesm
 regras, o mesmo filtro de tipologia e o mesmo formato de laudo.
 """
 
+from time import perf_counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -71,6 +72,7 @@ def evaluate_and_persist(
     performed_by: str,
     engine: Optional[RulesEngine] = None,
     actor_role: Optional[str] = None,
+    processing_started: float | None = None,
 ) -> Tuple[Dict[str, Any], List[ComplianceCheck]]:
     """
     Avalia o documento, substitui o laudo vigente e registra a avaliacao na trilha de
@@ -128,6 +130,10 @@ def evaluate_and_persist(
         audit_details["actor_role"] = resolved_role
     if trigger:
         audit_details["trigger"] = trigger
+    if processing_started is not None:
+        audit_details["processing_duration_ms"] = round(
+            (perf_counter() - processing_started) * 1000
+        )
 
     should_record_audit = True
     if trigger == "CELERY_WORKER":
@@ -142,8 +148,13 @@ def evaluate_and_persist(
             .order_by(AuditLog.created_at.desc())
             .first()
         )
-        if last_worker_eval and last_worker_eval.details == audit_details:
-            should_record_audit = False
+        if last_worker_eval and isinstance(last_worker_eval.details, dict):
+            prior = {**last_worker_eval.details}
+            prior_duration = prior.pop("processing_duration_ms", None)
+            current = {**audit_details}
+            current_duration = current.pop("processing_duration_ms", None)
+            if prior == current and (prior_duration is not None or current_duration is None):
+                should_record_audit = False
 
     if should_record_audit:
         db.add(
