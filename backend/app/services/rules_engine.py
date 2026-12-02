@@ -134,24 +134,26 @@ class RulesEngine:
                 "required_keywords": ["CERTIFICADO DE REGULARIDADE", "FGTS", "REGULAR"],
                 "anti_keywords": ["IRREGULAR"],
                 "regex_patterns": [
-                    r"CRF\d{8,14}",
+                    r"\b(?:CRF[0-9]{8,14}|Certificação\s+Número\s*:\s*[0-9]{22})\b(?![.,/-][0-9])",
                 ],
                 "requires_validity": True,
                 "failure_message": "Comprovante de regularidade do FGTS ausente ou invalido.",
             },
         ]
 
-    def _extract_validity_date(self, text: str) -> Optional[date]:
+    def _extract_validity_date(
+        self, text: str, document_type: Optional[str] = None
+    ) -> Optional[date]:
         """
         Retorna a data de validade quando inequivoca (ou a data vencida mais antiga),
         delegando a leitura a `scan_validity_dates` (fonte unica com o parser IDP).
         """
-        scan = scan_validity_dates(text)
+        scan = scan_validity_dates(text, document_type=document_type)
         today = self._today()
         expired = [d for d in scan.valid_dates if d < today]
         if expired:
             return min(expired)
-        if len(scan.valid_dates) == 1 and not scan.invalid_raw_dates:
+        if scan.unambiguous:
             return scan.valid_dates[0]
         return None
 
@@ -471,7 +473,7 @@ class RulesEngine:
         # Qualquer data vencida reprova; multiplas datas vigentes distintas, datas impossiveis
         # ou ausencia de validade (quando exigida) encaminham para revisao manual.
         requires_validity = rule_requires_validity(rule)
-        validity_scan = scan_validity_dates(full_text)
+        validity_scan = scan_validity_dates(full_text, document_type=rule.get("code"))
         today = self._today()
         expired_dates = [d for d in validity_scan.valid_dates if d < today]
         valid_date: Optional[date] = None
@@ -528,7 +530,7 @@ class RulesEngine:
                     "checker_type": "DETERMINISTIC",
                     "evidence": evidence_missing,
                 }
-            if len(validity_scan.valid_dates) > 1 or validity_scan.invalid_raw_dates:
+            if not validity_scan.unambiguous:
                 validity_terms = [m.raw_match for m in validity_scan.matches]
                 evidence_ambiguous: Dict[str, Any] = {
                     "matched_keywords": matched_required,
@@ -555,7 +557,29 @@ class RulesEngine:
                     "evidence": evidence_ambiguous,
                 }
             valid_date = validity_scan.valid_dates[0]
-        elif len(validity_scan.valid_dates) == 1 and not validity_scan.invalid_raw_dates:
+            future_window = next(
+                (m for m in validity_scan.matches if m.valid_from and m.valid_from > today), None
+            )
+            if future_window and future_window.valid_from:
+                start = future_window.valid_from.strftime("%d/%m/%Y")
+                return {
+                    "rule_id": rule["id"],
+                    "rule_title": rule["title"],
+                    "category": rule["category"],
+                    "status": "NON_COMPLIANT",
+                    "findings": f"Vigencia do certificado comeca em {start}.",
+                    "confidence_score": 1.0,
+                    "checker_type": "DETERMINISTIC",
+                    "evidence": {
+                        "matched_keywords": matched_required,
+                        "valid_from": start,
+                        "validity_date": valid_date.strftime("%d/%m/%Y"),
+                        "citations": self._build_rule_citations(
+                            sources, terms=[future_window.raw_match] + matched_required
+                        ),
+                    },
+                }
+        elif validity_scan.unambiguous:
             valid_date = validity_scan.valid_dates[0]
 
         # 4. Validacao obrigatoria de regex_patterns (ex.: CNPJ, numero CRF).

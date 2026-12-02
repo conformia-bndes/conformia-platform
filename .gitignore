@@ -94,6 +94,7 @@ mlartifacts/
 evals/reports/
 # PDFs do dataset sintetico (gerados por evals/sintetico/gerar_dataset.py)
 evals/sintetico/pdfs/
+evals/sintetico/pdfs_variacoes/
 evals/sintetico/resultados/
 
 # Chaves pessoais geradas por backend/scripts/create_api_user.py

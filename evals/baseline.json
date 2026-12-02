@@ -67,6 +67,6 @@
   "datasets_sha256": "ab58fea9c1b1e839f07bc45a805b13b3e6564dc140098fb11edf62c24104805a",
   "false_negatives": 0,
   "false_positives": 0,
-  "rules_sha256": "f69bace5bbacb3565e5887e194592bdde1cf1b4309edcc101eb8edd19092aa26",
+  "rules_sha256": "a9496281347a988557f27afa056f105189dbb3106d1b8ecb1141f6d8c687f411",
   "total_checks": 62
 }

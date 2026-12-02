@@ -1,0 +1,392 @@
+[
+  {
+    "id": "CND-VAR-VALIDA-NAT",
+    "arquivo": "CND-VAR-VALIDA-NAT.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "nativo",
+    "situacao": "valido",
+    "status_esperado": "COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO NEGATIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "23.456.789/0001-00",
+        "pagina": 1,
+        "evidencia": "CNPJ: 23.456.789/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Válida até 31/12/2099"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "não constam pendências"
+      }
+    },
+    "observacao": "Layout oficial reconstruido."
+  },
+  {
+    "id": "CND-VAR-VENCIDA-NAT",
+    "arquivo": "CND-VAR-VENCIDA-NAT.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "nativo",
+    "situacao": "vencido",
+    "status_esperado": "NON_COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO NEGATIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "34.567.890/0001-00",
+        "pagina": 1,
+        "evidencia": "CNPJ: 34.567.890/0001-00"
+      },
+      "validade": {
+        "valor": "01/01/2001",
+        "pagina": 1,
+        "evidencia": "Válida até 01/01/2001"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "não constam pendências"
+      }
+    },
+    "observacao": ""
+  },
+  {
+    "id": "CND-VAR-PENDENTE-NAT",
+    "arquivo": "CND-VAR-PENDENTE-NAT.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "nativo",
+    "situacao": "pendente",
+    "status_esperado": "NON_COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO POSITIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "45.678.901/0001-00",
+        "pagina": 1,
+        "evidencia": "CNPJ: 45.678.901/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Válida até 31/12/2099"
+      },
+      "pendencia": {
+        "valor": true,
+        "pagina": 1,
+        "evidencia": "CONSTAM PENDÊNCIAS"
+      }
+    },
+    "observacao": ""
+  },
+  {
+    "id": "CND-VAR-SEM-VALIDADE-NAT",
+    "arquivo": "CND-VAR-SEM-VALIDADE-NAT.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "nativo",
+    "situacao": "sem_validade",
+    "status_esperado": "MANUAL_REVIEW_REQUIRED",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO NEGATIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "56.789.012/0001-01",
+        "pagina": 1,
+        "evidencia": "CNPJ: 56.789.012/0001-01"
+      },
+      "validade": {
+        "valor": null,
+        "pagina": 1,
+        "evidencia": null,
+        "motivo": "ausente"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "não constam pendências"
+      }
+    },
+    "observacao": "Tem data de emissao, mas nao tem validade: a emissao nao pode virar validade."
+  },
+  {
+    "id": "CRF-VAR-VALIDA-NAT",
+    "arquivo": "CRF-VAR-VALIDA-NAT.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "nativo",
+    "situacao": "valido",
+    "status_esperado": "COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "67.890.123/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 67.890.123/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Validade: 01/01/2005 a 31/12/2099"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "situação regular"
+      }
+    },
+    "observacao": "Validade como faixa, como nas CRF oficiais."
+  },
+  {
+    "id": "CRF-VAR-VENCIDA-NAT",
+    "arquivo": "CRF-VAR-VENCIDA-NAT.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "nativo",
+    "situacao": "vencido",
+    "status_esperado": "NON_COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "78.901.234/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 78.901.234/0001-00"
+      },
+      "validade": {
+        "valor": "30/12/2000",
+        "pagina": 1,
+        "evidencia": "Validade: 02/12/2000 a 30/12/2000"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "situação regular"
+      }
+    },
+    "observacao": ""
+  },
+  {
+    "id": "CRF-VAR-PENDENTE-NAT",
+    "arquivo": "CRF-VAR-PENDENTE-NAT.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "nativo",
+    "situacao": "pendente",
+    "status_esperado": "NON_COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "89.012.345/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 89.012.345/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Validade: 01/01/2005 a 31/12/2099"
+      },
+      "pendencia": {
+        "valor": true,
+        "pagina": 1,
+        "evidencia": "situação irregular"
+      }
+    },
+    "observacao": ""
+  },
+  {
+    "id": "CRF-VAR-SEM-VALIDADE-NAT",
+    "arquivo": "CRF-VAR-SEM-VALIDADE-NAT.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "nativo",
+    "situacao": "sem_validade",
+    "status_esperado": "MANUAL_REVIEW_REQUIRED",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "90.123.456/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 90.123.456/0001-00"
+      },
+      "validade": {
+        "valor": null,
+        "pagina": 1,
+        "evidencia": null,
+        "motivo": "ausente"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "situação regular"
+      }
+    },
+    "observacao": "Tem data de obtencao da informacao, mas nao tem validade."
+  },
+  {
+    "id": "CND-VAR-VALIDA-DIG-RUIDO",
+    "arquivo": "CND-VAR-VALIDA-DIG-RUIDO.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "digitalizado",
+    "situacao": "valido",
+    "status_esperado": "COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO NEGATIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "23.456.789/0001-00",
+        "pagina": 1,
+        "evidencia": "CNPJ: 23.456.789/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Válida até 31/12/2099"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "não constam pendências"
+      }
+    },
+    "observacao": "150 DPI, 1,5 grau, ruido e tinta desbotada.",
+    "origem": "CND-VAR-VALIDA-NAT"
+  },
+  {
+    "id": "CND-VAR-VENCIDA-DIG-BAIXA-RES",
+    "arquivo": "CND-VAR-VENCIDA-DIG-BAIXA-RES.pdf",
+    "tipo": "CND",
+    "regra": "RULE-BNDES-001",
+    "formato": "digitalizado",
+    "situacao": "vencido",
+    "status_esperado": "NON_COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CND_FEDERAL",
+        "pagina": 1,
+        "evidencia": "CERTIDÃO NEGATIVA DE DÉBITOS RELATIVOS AOS TRIBUTOS FEDERAIS"
+      },
+      "cnpj": {
+        "valor": "34.567.890/0001-00",
+        "pagina": 1,
+        "evidencia": "CNPJ: 34.567.890/0001-00"
+      },
+      "validade": {
+        "valor": "01/01/2001",
+        "pagina": 1,
+        "evidencia": "Válida até 01/01/2001"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "não constam pendências"
+      }
+    },
+    "observacao": "120 DPI, 1,5 grau, ruido e tinta desbotada.",
+    "origem": "CND-VAR-VENCIDA-NAT"
+  },
+  {
+    "id": "CRF-VAR-VALIDA-DIG-RUIDO",
+    "arquivo": "CRF-VAR-VALIDA-DIG-RUIDO.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "digitalizado",
+    "situacao": "valido",
+    "status_esperado": "COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "67.890.123/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 67.890.123/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Validade: 01/01/2005 a 31/12/2099"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "situação regular"
+      }
+    },
+    "observacao": "150 DPI, 1,5 grau, ruido e tinta desbotada.",
+    "origem": "CRF-VAR-VALIDA-NAT"
+  },
+  {
+    "id": "CRF-VAR-VALIDA-DIG-BAIXA-RES",
+    "arquivo": "CRF-VAR-VALIDA-DIG-BAIXA-RES.pdf",
+    "tipo": "CRF",
+    "regra": "RULE-BNDES-002",
+    "formato": "digitalizado",
+    "situacao": "valido",
+    "status_esperado": "COMPLIANT",
+    "campos": {
+      "tipo_documento": {
+        "valor": "CRF_FGTS",
+        "pagina": 1,
+        "evidencia": "CERTIFICADO DE REGULARIDADE DO FGTS"
+      },
+      "cnpj": {
+        "valor": "67.890.123/0001-00",
+        "pagina": 1,
+        "evidencia": "Inscrição: 67.890.123/0001-00"
+      },
+      "validade": {
+        "valor": "31/12/2099",
+        "pagina": 1,
+        "evidencia": "Validade: 01/01/2005 a 31/12/2099"
+      },
+      "pendencia": {
+        "valor": false,
+        "pagina": 1,
+        "evidencia": "situação regular"
+      }
+    },
+    "observacao": "120 DPI, 1,5 grau, ruido e tinta desbotada.",
+    "origem": "CRF-VAR-VALIDA-NAT"
+  }
+]
