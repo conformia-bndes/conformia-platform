@@ -37,22 +37,22 @@ Retorna o diagnóstico operacional de todos os serviços da infraestrutura.
 
 ### `POST /api/v1/documents/upload`
 
-Recebe um arquivo PDF para ingestão, executa validação de magic bytes (`%PDF-`), grava no MinIO S3 e dispara extração textual vetorial/OCR.
+Valida a extensão e a assinatura binária do PDF, guarda o original no MinIO e envia a extração ao worker Celery.
 
-- **Content-Type**: `multipart/form-data`
-- **Parâmetros**:
-  - `file`: Arquivo binário PDF (máximo 50 MB).
-  - `async_process` (query param, boolean, default: `false`): Executar via Celery background worker.
+- Envie o campo `file` como `multipart/form-data`. O limite é de 50 MiB e, por padrão, 50 páginas (`MAX_PDF_PAGES`).
+- O parâmetro de consulta `async_process` assume `true`. Use `false` apenas para depuração fora de produção. Em produção, essa opção retorna HTTP `400`.
+- Consulte `GET /api/v1/documents/tasks/{task_id}` para acompanhar a fila e `GET /api/v1/documents/{id}` para obter o documento processado.
 
-**Resposta (`201 Created`):**
+Campos principais da resposta assíncrona (`201 Created`)
 
 ```json
 {
-  "id": "doc-550e8400-e29b-41d4-a716-446655440000",
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "task_id": "510e8400-e29b-41d4-a716-446655440001",
   "filename": "cnd_receita_federal.pdf",
-  "status": "COMPLETED",
+  "status": "PROCESSING",
   "file_size": 245760,
-  "total_pages": 1,
+  "total_pages": 0,
   "created_at": "2026-09-27T03:50:00Z"
 }
 ```

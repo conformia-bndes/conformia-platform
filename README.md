@@ -170,7 +170,7 @@ git clone https://github.com/conformia-bndes/conformia-platform.git
 cd conformia-platform
 
 make up      # gera o .env (se não existir), constrói as imagens e espera tudo ficar saudável
-make smoke   # teste de fumaça: upload -> fila -> worker -> estado da tarefa
+make smoke   # upload, processamento pela fila, laudo e revisão Maker-Checker
 ```
 
 `make up` executa `make env` antes: ele copia `.env.example` para `.env` trocando cada `CHANGE_ME`
@@ -189,7 +189,7 @@ por um valor aleatório. **Nenhuma credencial é versionada**; o `.env` está no
 | :--------------------------------------------------- | :----------------------------------------------------------------------- |
 | `ERRO: .env desatualizado. Variaveis ausentes...`    | `.env` antigo sem chaves novas. Rode `bash scripts/setup-env.sh --sync`. |
 | `Segredos nao configurados: ... CHANGE_ME`           | `.env` copiado à mão. Rode `bash scripts/setup-env.sh --force`.          |
-| `password authentication failed` no Postgres / MinIO | Volumes antigos com outras senhas. Rode `make clean` e depois `make up`. |
+| `password authentication failed` no Postgres / MinIO | Confira as credenciais usadas ao inicializar os volumes. Para um ensaio novo, use uma stack isolada com volumes e portas próprios. |
 | `port is already allocated`                          | Ajuste `*_PORT` no `.env` (ex.: `POSTGRES_PORT=5433`).                   |
 | Upload retorna `503`                                 | Redis ou MinIO indisponível; confira `make ps` e `/api/v1/health`.       |
 
@@ -226,7 +226,7 @@ make format
 
 ---
 
-O fluxo de carteira ativa, revalidação diária por Celery Beat e avisos de vencimento, incluindo o despacho SMTP e a conciliação, está documentado na [referência da API](docs/development/api-reference.md#carteira-e-alertas-de-vencimento-rf14).
+A carteira ativa acompanha o vencimento das certidões, e o Celery Beat revalida seus documentos diariamente. A referência da API descreve a rotina, o despacho SMTP e a conciliação. [Carteira e alertas de vencimento](docs/development/api-reference.md#carteira-e-alertas-de-vencimento-rf14) · [Revalidação periódica](docs/development/api-reference.md#revalidacao-periodica-da-carteira-rf15)
 
 ## 8. Governança e Regras de Contribuição
 

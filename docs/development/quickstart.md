@@ -35,7 +35,7 @@ bash scripts/setup-env.sh --sync
 
 ### Passo 2: Subir a Infraestrutura Conteinerizada
 
-Inicialize a stack completa (PostgreSQL, Redis, MinIO, Backend API, Worker e Frontend SPA) e aguarde
+Inicialize PostgreSQL, Redis, MinIO, API, Celery Worker, Celery Beat e frontend. Aguarde
 todos os serviços ficarem saudáveis:
 
 ```bash
@@ -44,16 +44,15 @@ make up
 
 ### Passo 3: Teste de Fumaça
 
-Valida o caminho completo upload -> fila Redis -> worker Celery -> estado da tarefa:
+O teste usa um PDF sintético e grava um documento, um laudo e uma revisão Maker-Checker. Execute-o somente em uma stack de teste.
 
 ```bash
-make smoke   # deve terminar com "OK - ambiente sobe e processa pela fila."
+make smoke
 ```
 
-Sem Make, os comandos equivalentes são:
+Sem Make, gere o ambiente com `bash scripts/setup-env.sh`. Em seguida, chame `python3 backend/scripts/smoke_test.py --setup-env` com o caminho do arquivo de ambiente como último argumento. Isso prepara os dois analistas do teste antes de iniciar o Compose.
 
 ```bash
-bash scripts/setup-env.sh
 docker compose --env-file .env -f infra/docker-compose.yml up --build -d --wait
 docker compose --env-file .env -f infra/docker-compose.yml exec -T backend python scripts/smoke_test.py
 ```
@@ -91,21 +90,25 @@ biblioteca padrão do Python, sem fixtures: o PDF é gerado pelo próprio script
 2. `POST /api/v1/documents/upload` retorna `201` com um `task_id` (tarefa despachada à fila);
 3. `GET /api/v1/documents/tasks/{task_id}` evolui para `SUCCESS` (só ocorre se o **worker**
    consumiu a fila);
-4. `GET /api/v1/documents/{id}` retorna `status: COMPLETED`.
+4. `GET /api/v1/documents/{id}` retorna `status: COMPLETED`;
+5. `GET /api/v1/compliance/results/{id}` retorna um laudo `COMPLIANT` para o PDF sintético;
+6. A API bloqueia com HTTP `403` a confirmação pelo autor. Um segundo analista confirma a proposta e a revisão chega a `FINAL`.
 
 Saída esperada (resumida):
 
 ```text
-[smoke] 1/4 health OK: {'database': 'healthy', 'redis': 'healthy', 'minio': 'healthy'}
-[smoke] 2/4 upload OK: document_id=... task_id=...
+[smoke] 1/6 health OK: {'database': 'healthy', 'redis': 'healthy', 'minio': 'healthy'}
+[smoke] 2/6 upload OK: document_id=... task_id=...
 [smoke]      estado da tarefa: STARTED
 [smoke]      estado da tarefa: SUCCESS
-[smoke] 4/4 documento COMPLETED (paginas: 1)
-[smoke] OK - ambiente sobe e processa pela fila.
+[smoke] 4/6 documento COMPLETED (paginas: 1)
+[smoke] 5/6 laudo de conformidade OK: overall_status=COMPLIANT (...)
+[smoke] 6/6 revisao humana OK: state=FINAL decision=APPROVE (...)
+[smoke] OK - ambiente sobe, processa pela fila, gera laudo e conclui revisao Maker-Checker.
 ```
 
 O código de saída é `0` em caso de sucesso e `1` em qualquer falha (inclusive worker parado
-ou Redis fora do ar). Para repetir manualmente com `curl`:
+ou Redis fora do ar). Para conferir o upload e o processamento no ambiente local padrão com `curl`:
 
 ```bash
 curl -s -F "file=@documento.pdf" http://localhost:8000/api/v1/documents/upload   # -> id e task_id
@@ -196,7 +199,7 @@ direcionado por variáveis de ambiente no `.env`:
 | :--------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
 | `ERRO: .env desatualizado. Variaveis ausentes...`    | Novas variáveis entraram no `.env.example`. Rode `bash scripts/setup-env.sh --sync` para acrescentar só as chaves novas sem apagar os segredos atuais. |
 | `Segredos nao configurados: ... CHANGE_ME`           | `.env` copiado à mão. Rode `bash scripts/setup-env.sh --force`.                                                                       |
-| `password authentication failed` no Postgres / MinIO | Volumes antigos com outras senhas. Rode `make clean` e depois `make up` (apaga os dados locais).                                      |
+| `password authentication failed` no Postgres / MinIO | Confira as credenciais usadas ao inicializar os volumes. Para um ensaio novo, use volumes, rede e portas próprios. |
 | `make up` expira esperando `backend` saudável        | Veja `docker compose --env-file .env -f infra/docker-compose.yml logs backend`; `/api/v1/health` mostra qual serviço está `degraded`. |
 | `port is already allocated`                          | Ajuste `*_PORT` no `.env` (ex.: `POSTGRES_PORT=5433`).                                                                                |
 | Upload retorna `503`                                 | Redis ou MinIO indisponível; confira `make ps` e `/api/v1/health`.                                                                    |
