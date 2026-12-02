@@ -5,11 +5,13 @@ import hashlib
 import logging
 import os
 import time
-from typing import Any, Dict
+from typing import Annotated, Any, Dict
+from urllib.parse import quote
 import uuid
 
 from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery, process_document_task
@@ -30,10 +32,12 @@ from app.idp.parser import (
     build_processing_status_response,
     extract_fields_and_evidence,
 )
+from app.services.document_listing import list_document_page
 from app.services.document_recovery import expire_stale_processing_documents
 from app.schemas.document import (
     DocumentDetailResponse,
-    DocumentListItem,
+    DocumentFilter,
+    DocumentOrder,
     DocumentListResponse,
     DocumentUploadResponse,
 )
@@ -445,28 +449,16 @@ def get_task_status(task_id: str):
     dependencies=[Depends(require_read_access)],
 )
 def list_documents(
-    skip: SkipParam = 0, limit: LimitParam = 50, db: Session = Depends(get_db)
+    skip: SkipParam = 0,
+    limit: LimitParam = 50,
+    filter_by: DocumentFilter = "ALL",
+    search: Annotated[str, Query(max_length=255)] = "",
+    order: DocumentOrder = "newest",
+    active_document_id: Annotated[str | None, Query(max_length=36)] = None,
+    db: Session = Depends(get_db),
 ) -> DocumentListResponse:
-    """Retorna lista paginada de documentos processados."""
-    docs = db.query(Document).order_by(Document.created_at.desc()).offset(skip).limit(limit).all()
-    expire_stale_processing_documents(db, docs)
-    total = db.query(Document).count()
-    return DocumentListResponse(
-        total=total,
-        items=[
-            DocumentListItem(
-                id=d.id,
-                original_filename=d.original_filename,
-                status=ProcessingStatus(d.status),
-                file_size=d.file_size,
-                created_at=d.created_at,
-                total_pages=(
-                    (d.extracted_metadata.get("total_pages") or 0) if d.extracted_metadata else 0
-                ),
-            )
-            for d in docs
-        ],
-    )
+    """Filtra o acervo antes da paginação e inclui o estado atual da revisão humana."""
+    return list_document_page(db, skip, limit, filter_by, search, order, active_document_id)
 
 
 @router.get(
@@ -550,3 +542,81 @@ def get_document_processing_status(
         )
     expire_stale_processing_documents(db, [doc])
     return build_processing_status_response(doc)
+
+
+def _extract_object_name(storage_path: str) -> str:
+    if storage_path.startswith("s3://"):
+        _, _, object_name = storage_path.removeprefix("s3://").partition("/")
+        return object_name
+    return storage_path
+
+
+@router.get(
+    "/{document_id}/file",
+    status_code=status.HTTP_200_OK,
+    summary="Visualizar Arquivo PDF Original",
+    dependencies=[Depends(require_read_access)],
+    description=(
+        "Retorna o arquivo PDF original armazenado no MinIO para visualizacao "
+        "inline lado a lado com o laudo de conformidade."
+    ),
+    responses={
+        200: {
+            "description": "Arquivo PDF retornado com sucesso.",
+            "content": {"application/pdf": {}},
+        },
+        404: {
+            "description": "Documento ou arquivo nao encontrado.",
+            "model": HTTPErrorResponse,
+        },
+        503: {
+            "description": "Armazenamento de objetos indisponivel.",
+            "model": HTTPErrorResponse,
+        },
+    },
+)
+def get_document_file(document_id: str, db: Session = Depends(get_db)) -> Response:
+    """Retorna os bytes do PDF original armazenado no MinIO para exibicao inline."""
+    doc = db.query(Document).filter(Document.id == document_id).first()
+    if not doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Documento nao encontrado.",
+        )
+
+    object_name = _extract_object_name(doc.storage_path)
+    if not object_name:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Arquivo PDF nao encontrado no armazenamento.",
+        )
+
+    try:
+        pdf_bytes = storage_service.get_file_bytes(object_name)
+    except Exception as exc:
+        logger.warning(
+            "Falha ao recuperar PDF do MinIO (doc_id=%s): failure_type=%s",
+            document_id,
+            type(exc).__name__,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Nao foi possivel recuperar o arquivo PDF no momento.",
+        ) from exc
+
+    filename = (doc.original_filename or "documento.pdf").replace("\\", "/").rsplit("/", 1)[-1]
+    encoded_name = quote(filename, safe="")
+    disposition = (
+        f'inline; filename="{filename}"'
+        if encoded_name == filename
+        else f"inline; filename*=UTF-8''{encoded_name}"
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": disposition,
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
