@@ -152,6 +152,22 @@ IMAGE_TAG=v0.3.0 docker compose --env-file .env \
   -f infra/docker-compose.ghcr.yml up -d --wait
 ```
 
+### Demonstração pública no Firebase Spark
+
+A pasta `demo/` contém a demonstração estática. Ela permite avaliar certificados sintéticos,
+conferir evidências e praticar a revisão Maker-Checker no navegador. A operação completa usa o
+perfil Docker desta página, com API, OCR, fila e banco. Use apenas documentos sintéticos na demo.
+
+O projeto `conformia-demo-publica` usa Firebase Hosting no plano Spark com faturamento desativado.
+Antes de publicar, confirme `billingEnabled=False` em `gcloud billing projects describe conformia-demo-publica`.
+Com acesso ao projeto, publique a partir da raiz do repositório:
+
+```bash
+npx firebase-tools@15.37.0 deploy --only hosting --project conformia-demo-publica
+```
+
+[Demonstração pública](https://conformia-demo-publica.web.app/) · [Cotas do Firebase Hosting](https://firebase.google.com/docs/hosting/usage-quotas-pricing)
+
 ### Relatórios de qualidade
 
 Cada área publica artefatos `relatorio-*` (retenção de 30 dias): resultados de testes (JUnit),
