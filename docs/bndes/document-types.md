@@ -32,8 +32,8 @@ Este documento estabelece as especificações técnicas das tipologias documenta
   - Atestado de situação regular: _"encontra-se em situação regular perante o Fundo de Garantia do Tempo de Serviço"_.
 
 Em um CRF que apresenta o par de datas no campo de validade, o sistema usa a data final
-como vencimento, inclusive. Uma faixa invertida, ilegível ou com início no futuro exige
-revisão humana. [Dúvidas frequentes da Caixa](https://consulta-crf.caixa.gov.br/consultacrf/pages/duvidasfrequentes.jsf)
+como vencimento, inclusive. O documento fica não conforme se o intervalo comprovado ainda
+não começou. Uma faixa invertida ou ilegível exige revisão humana. [Dúvidas frequentes da Caixa](https://consulta-crf.caixa.gov.br/consultacrf/pages/duvidasfrequentes.jsf)
 
 Para CRFs extraídos antes da correção, confira o período no PDF original antes de usar
 o laudo ou os alertas existentes. Quando a extração registrar o início como vencimento,
