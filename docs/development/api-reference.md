@@ -285,6 +285,14 @@ A listagem `GET /api/v1/documents/expiring?active_only=true` separa as certidõe
 
 Configure o relay institucional homologado usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`ssl` ou `starttls`), `SMTP_FROM` e `SMTP_TO`. Para autenticação, forneça `SMTP_USERNAME` e `SMTP_PASSWORD` por gestão de segredos. O transporte valida o certificado TLS. O corpo usa somente o identificador técnico, a validade e o estágio.
 
-Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. Nesta etapa o envio depende desse despacho manual. A automação periódica acompanha a RF15.
+Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. O Celery Beat agenda o despacho dos lotes a cada minuto. O comando manual permite antecipar um lote.
 
 Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições temporárias inequívocas permitem até cinco tentativas com espera progressiva. Se o servidor puder ter aceitado a mensagem antes da perda da conexão ou de uma queda do worker, o envio fica em `UNCERTAIN` para conciliação. Um ADMIN consulta o relay pelo Message-ID e usa `POST /api/v1/portfolio/deliveries/{delivery_id}/resolve` com `{"action":"confirm_sent"}` ou `{"action":"retry"}`. Confirmar o aceite do relay exige evidência do provedor; entrega à caixa postal depende do canal SMTP.
+
+## Revalidação periódica da carteira (RF15)
+
+`make up` inicia o serviço `celery-beat`. Em desenvolvimento, produção e GHCR, ele agenda três tarefas nos workers existentes. A cada minuto, os workers reavaliam até `PORTFOLIO_BATCH_SIZE` documentos concluídos de operações ativas e despacham até esse mesmo número de avisos SMTP. A cada quinze minutos, reservam avisos para certidões vencidas ou dentro da janela configurada.
+
+O dia de referência usa `America/Sao_Paulo`. Um bloqueio por documento no PostgreSQL distribui o lote entre workers concorrentes. A chave única documento/dia torna repetíveis os disparos e a recuperação após reinício. O resultado é um snapshot append-only por documento/dia com hash das regras, estado da revisão humana e decisão automática. A revalidação preserva o laudo corrente e as decisões dos analistas.
+
+A cota periódica de chamadas de LLM é zero. A identificação de validade usa o texto e a evidência já extraídos; casos que exigem uma avaliação semântica seguem para revisão manual. Documentos legados com texto extraído e sem campos estruturados passam pelo parser existente. A equipe pode consultar o histórico com `GET /api/v1/portfolio/revalidations?skip=0&limit=50` ou na seção Revalidações da carteira. O comando `make ps` mostra o estado de saúde do processo Beat.

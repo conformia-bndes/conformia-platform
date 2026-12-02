@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiClient } from '../services/api';
 
-type View = 'alerts' | 'operations' | 'deliveries';
+type View = 'alerts' | 'operations' | 'revalidations' | 'deliveries';
 interface Alert { id: string; original_filename: string; data_validade: string; days_remaining: number }
 interface Operation { reference: string; active: boolean; document_count: number }
+interface Revision { document_id: string; reference_date: string; overall_status: string }
 interface Delivery { id: string; document_id: string; stage: string; state: string; attempts: number }
 type Page = { kind: 'alerts'; rows: Alert[]; unknown: number }
   | { kind: 'operations'; rows: Operation[] }
+  | { kind: 'revalidations'; rows: Revision[] }
   | { kind: 'deliveries'; rows: Delivery[] };
 const base = '/api/v1/portfolio';
 const step = 20;
 const input = 'rounded border border-slate-400 px-3 py-2 text-slate-900';
 const button = 'rounded border border-slate-400 px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const tabs: [View, string][] = [['alerts','Vencimentos'], ['operations','Operações'],
-  ['deliveries','Envios']];
+  ['revalidations','Revalidações'], ['deliveries','Envios']];
 const states: Record<string, string> = { PENDING: 'Aguardando envio', SENDING: 'Enviando',
   SENT: 'Aceito pelo servidor', UNCERTAIN: 'Confirmar recebimento', FAILED: 'Falha',
   CANCELLED: 'Cancelado', LOGGED: 'Registrado localmente', COMPLIANT: 'Conforme',
@@ -30,6 +32,9 @@ async function loadPage(view: View, skip: number, signal: AbortSignal): Promise<
   if (view === 'operations') {
     const {data} = await apiClient.get<{items: Operation[]}>(base + '/operations', config);
     return {kind: view, rows: data.items};
+  }
+  if (view === 'revalidations') {
+    return {kind: view, rows: (await apiClient.get<Revision[]>(base + '/revalidations', config)).data};
   }
   return {kind: view, rows: (await apiClient.get<Delivery[]>(base + '/deliveries', config)).data};
 }
@@ -118,6 +123,7 @@ export function PortfolioAlertsPanel() {
       </fieldset>}
       <ul>{page.rows.map(r=><li className="break-words border-b py-2" key={r.reference}>{r.reference} · {r.active?'Ativa':'Inativa'} · {r.document_count} documento(s)</li>)}</ul>
     </>}
+    {page?.kind === 'revalidations' && <ul>{page.rows.map(r=><li key={r.document_id+r.reference_date} className="break-words border-b py-2">{r.reference_date} · {r.document_id} · {states[r.overall_status] ?? r.overall_status}</li>)}</ul>}
     {page?.kind === 'deliveries' && <ul>{page.rows.map(r=><li key={r.id} className="flex flex-wrap items-center gap-2 break-all border-b py-2">
       <span>{r.document_id} · {states[r.state] ?? r.state} · Tentativas: {r.attempts}</span>
       {caps.administer && ['FAILED','UNCERTAIN'].includes(r.state) && (['confirm_sent','retry'] as const)

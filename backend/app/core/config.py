@@ -190,6 +190,7 @@ class Settings(BaseSettings):
     PROCESSING_TIMEOUT_SECONDS: int = Field(default=900, ge=30)
     # RF14 (#151): antecedencia, em dias, para listar e avisar certidoes proximas do vencimento.
     EXPIRY_ALERT_DAYS: int = Field(default=30, ge=1, le=365)
+    PORTFOLIO_BATCH_SIZE: int = Field(default=50, ge=1, le=200)
     EXPIRY_CHANNEL: Literal["log", "smtp"] = "log"
     SMTP_HOST: str = ""
     SMTP_PORT: int = Field(default=465, ge=1, le=65535)

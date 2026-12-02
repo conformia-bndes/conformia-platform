@@ -41,6 +41,9 @@ services:
   worker:
     <<: *ghcr-backend
 
+  celery-beat:
+    <<: *ghcr-backend
+
   frontend:
     image: ${FRONTEND_IMAGE:-ghcr.io/conformia-bndes/conformia-platform/frontend}:${IMAGE_TAG:-latest}
     pull_policy: always

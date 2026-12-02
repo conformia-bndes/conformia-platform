@@ -29,11 +29,12 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "004_portfolio_monitoring"
+HEAD = "005_portfolio_revalidation"
 ALL_TABLES = BASELINE_TABLES | {
     "review_events",
     "credit_operations",
     "portfolio_documents",
+    "portfolio_revalidations",
     "expiry_deliveries",
 }
 DB_MUTATION_ERRORS = (IntegrityError, OperationalError, ProgrammingError)
@@ -132,6 +133,36 @@ class TestMigrations:
         migrate(engine)
         with engine.connect() as connection:
             assert connection.execute(text("SELECT count(*) FROM documents")).scalar() == 1
+
+    def test_portfolio_snapshots_are_append_only(self, engine):
+        migrate(engine)
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO documents (id, filename, original_filename, content_type,"
+                    "file_size, storage_path, status, created_at, updated_at) VALUES "
+                    "('doc-rf15', 'a.pdf', 'a.pdf', 'application/pdf', 10, 'p/a.pdf', "
+                    "'COMPLETED', '2026-01-01', '2026-01-01')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO portfolio_revalidations "
+                    "(document_id, reference_date, recorded_at, review_state, report) "
+                    "VALUES ('doc-rf15','2026-01-01','2026-01-01','FINAL','{}')"
+                )
+            )
+        for stmt in (
+            "UPDATE portfolio_revalidations SET review_state='NO_REVIEW'",
+            "DELETE FROM portfolio_revalidations",
+        ):
+            with pytest.raises(DB_MUTATION_ERRORS), engine.begin() as conn:
+                conn.execute(text(stmt))
+        with engine.connect() as conn:
+            assert (
+                conn.execute(text("SELECT review_state FROM portfolio_revalidations")).scalar()
+                == "FINAL"
+            )
 
     def test_partial_legacy_schema_is_rejected(self, engine):
         Base.metadata.create_all(bind=engine, tables=[Base.metadata.tables["documents"]])

@@ -59,6 +59,11 @@ services:
     volumes: !override
       - ../rules:/rules:ro
 
+  celery-beat:
+    image: ${BACKEND_IMAGE:-conformia/backend:local}
+    volumes: !override
+      - ../rules:/rules:ro
+
   frontend:
     image: ${FRONTEND_IMAGE:-conformia/frontend:local}
     build:
