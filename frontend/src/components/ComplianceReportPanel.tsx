@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -120,6 +120,30 @@ export function ComplianceReportPanel({
   const [pdfExpanded, setPdfExpanded] = useState<boolean>(false);
   const [pdfTargetPage, setPdfTargetPage] = useState<number>(1);
   const [pdfHighlightText, setPdfHighlightText] = useState<string | null>(null);
+  const [widePdfLayout, setWidePdfLayout] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches,
+  );
+  const pdfOverlayRef = useRef<HTMLDivElement>(null);
+  const pdfToggleRef = useRef<HTMLButtonElement>(null);
+  const pdfIsModal = pdfOpen && (pdfExpanded || !widePdfLayout);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1280px)');
+    const updateLayout = () => setWidePdfLayout(media.matches);
+    media.addEventListener('change', updateLayout);
+    return () => media.removeEventListener('change', updateLayout);
+  }, []);
+  useEffect(() => {
+    if (!pdfIsModal) return;
+    const overlay = pdfOverlayRef.current;
+    if (!overlay) return;
+    const previousFocus = document.activeElement;
+    const fallbackFocus = pdfToggleRef.current;
+    overlay.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+      else fallbackFocus?.focus();
+    };
+  }, [pdfIsModal]);
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -268,6 +292,7 @@ export function ComplianceReportPanel({
             {exportError && <p role="alert" className="text-sm text-bndes-orange-ink">{exportError}</p>}
             <button
               type="button"
+              ref={pdfToggleRef}
               onClick={() => setPdfOpen((prev) => !prev)}
               aria-pressed={pdfOpen}
               className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
@@ -425,6 +450,31 @@ export function ComplianceReportPanel({
 
       {pdfOpen && (
         <div
+          ref={pdfOverlayRef}
+          role={pdfIsModal ? 'dialog' : undefined}
+          aria-modal={pdfIsModal || undefined}
+          aria-label={pdfIsModal ? 'Visualizador do PDF original' : undefined}
+          tabIndex={pdfIsModal ? -1 : undefined}
+          onKeyDown={(event) => {
+            if (!pdfIsModal) return;
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              if (!widePdfLayout) setPdfOpen(false);
+              setPdfExpanded(false);
+              return;
+            }
+            if (event.key !== 'Tab') return;
+            const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]',
+            )).filter((element) => element.getClientRects().length > 0);
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const active = document.activeElement;
+            if (!first || !last || active === event.currentTarget || (event.shiftKey ? active === first : active === last)) {
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            }
+          }}
           className={
             pdfExpanded
               ? 'fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center'
