@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import unicodedata
-from typing import Callable, Dict, Any, List, Optional, Tuple
+from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
 from app.ai.llm_client import MakerCheckerValidator
 from app.idp.parser import scan_validity_dates
@@ -46,6 +46,12 @@ def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
     return overall_status, round(score, 2)
 
 
+class RuleChecker(Protocol):
+    def evaluate_rule(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+        """Avalia a etapa semantica ou determina a necessidade de revisao manual."""
+        ...
+
+
 class RulesEngine:
     """
     Motor de regras deterministicas e hibridas:
@@ -57,7 +63,7 @@ class RulesEngine:
     def __init__(
         self,
         rules_file: Optional[str] = None,
-        maker_checker: Optional[MakerCheckerValidator] = None,
+        maker_checker: Optional[RuleChecker] = None,
         today: Callable[[], date] = date.today,
     ):
         self.rules_file = self._resolve_rules_file(rules_file)

@@ -1,6 +1,6 @@
-"""Carteira operacional, envios e conciliacao de entregas SMTP."""
+"""Carteira operacional, revalidacoes, envios e conciliacao de entregas SMTP."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from pydantic import BaseModel, ConfigDict
@@ -11,7 +11,7 @@ from app.api.v1.pagination import LimitParam, SkipParam
 from app.core.security import Principal, require_read_access, require_role
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
-from app.db.models.portfolio import CreditOperation, ExpiryDelivery, PortfolioDocument
+from app.db.models.portfolio import CreditOperation, ExpiryDelivery, PortfolioDocument, Revalidation
 from app.db.session import get_db
 from app.services.delivery import resolve_delivery
 from app.services.portfolio import insert_once
@@ -56,6 +56,13 @@ class DeliveryOut(BaseModel):
     stage: str
     state: str
     attempts: int
+
+
+class RevalidationOut(BaseModel):
+    document_id: str
+    reference_date: date
+    review_state: str
+    overall_status: str
 
 
 class Resolution(BaseModel):
@@ -175,6 +182,27 @@ def unlink_document(
         )
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/revalidations", dependencies=[Depends(require_read_access)])
+def revalidations(
+    skip: SkipParam = 0, limit: LimitParam = 50, db: Session = Depends(get_db)
+) -> list[RevalidationOut]:
+    rows = (
+        db.query(Revalidation)
+        .order_by(Revalidation.reference_date.desc(), Revalidation.document_id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return [
+        RevalidationOut(
+            document_id=r.document_id,
+            reference_date=r.reference_date,
+            review_state=r.review_state,
+            overall_status=r.report["overall_status"],
+        )
+        for r in rows
+    ]
 
 
 @router.get("/deliveries", dependencies=[Depends(require_read_access)])

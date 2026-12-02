@@ -226,7 +226,7 @@ make format
 
 ---
 
-O fluxo de carteira ativa e avisos de vencimento, incluindo o despacho SMTP e a conciliação, está documentado na [referência da API](docs/development/api-reference.md#carteira-e-alertas-de-vencimento-rf14).
+O fluxo de carteira ativa, revalidação diária por Celery Beat e avisos de vencimento, incluindo o despacho SMTP e a conciliação, está documentado na [referência da API](docs/development/api-reference.md#carteira-e-alertas-de-vencimento-rf14).
 
 ## 8. Governança e Regras de Contribuição
 

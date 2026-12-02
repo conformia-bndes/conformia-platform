@@ -14,7 +14,10 @@ from app.core.config import settings
 from app.core.security import Principal
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
-from app.db.models.portfolio import CreditOperation, ExpiryDelivery, PortfolioDocument
+from app.db.models.portfolio import CreditOperation, ExpiryDelivery, PortfolioDocument, Revalidation
+from app.db.models.review import ReviewEvent
+from app.services.revalidation import revalidate_batch, ScheduledChecker
+from app.core.celery_app import celery
 from app.db.session import Base
 from app.main import app
 from app.services import delivery, expiry_service
@@ -48,6 +51,64 @@ def seed(db, id_, active=True, legacy=False):
     db.flush()
     db.add(PortfolioDocument(operation_ref=id_, document_id=id_))
     db.commit()
+
+
+def test_daily_snapshot_is_independent_from_human_review(client, db_session):
+    seed(db_session, "active", legacy=True)
+    seed(db_session, "closed", active=False)
+    proposal = ReviewEvent(
+        document_id="active",
+        event_type="PROPOSED",
+        decision="APPROVE",
+        justification="Conferido pelo analista.",
+        actor_id="maker",
+        actor_role="ANALISTA",
+        report_status="COMPLIANT",
+    )
+    db_session.add(proposal)
+    db_session.flush()
+    db_session.add(
+        ReviewEvent(
+            document_id="active",
+            event_type="CONFIRMED",
+            decision=None,
+            justification="Conferido por segundo analista.",
+            actor_id="checker",
+            actor_role="ADMIN",
+            resolves_id=proposal.id,
+        )
+    )
+    db_session.commit()
+    assert revalidate_batch(db_session, TODAY, 1) == 1
+    db_session.commit()
+    assert revalidate_batch(db_session, TODAY, 1) == 0
+    assert revalidate_batch(db_session, date(2026, 12, 16), 1) == 1
+    db_session.commit()
+    versions = db_session.query(Revalidation).order_by(Revalidation.reference_date).all()
+    assert [v.document_id for v in versions] == ["active", "active"]
+    assert versions[-1].report["overall_status"] == "NON_COMPLIANT"
+    assert len(versions[-1].report["rules_sha256"]) == 64
+    assert versions[-1].review_state == "FINAL"
+    doc = db_session.get(Document, "active")
+    assert "extraction" in doc.extracted_metadata and not doc.compliance_checks
+    assert db_session.query(ReviewEvent).count() == 2
+    assert all(e.details["llm_calls"] == 0 for e in db_session.query(AuditLog))
+    response = client.get(ROOT + "/revalidations?limit=1")
+    assert response.status_code == 200
+    assert response.json()[0]["overall_status"] == "NON_COMPLIANT"
+    assert response.json()[0]["review_state"] == "FINAL"
+
+
+def test_beat_registers_all_tasks_and_semantics_have_zero_llm_quota():
+    from app.services import portfolio_tasks
+
+    scheduled = {s["task"] for s in celery.conf.beat_schedule.values()}
+    assert scheduled == {
+        portfolio_tasks.deliver.name,
+        portfolio_tasks.expiry.name,
+        portfolio_tasks.revalidate.name,
+    }
+    assert ScheduledChecker().evaluate_rule({}, "texto")["status"] == "MANUAL_REVIEW_REQUIRED"
 
 
 def test_portfolio_admin_and_audit(client, db_session):

@@ -104,6 +104,7 @@ celery = Celery(
     "conformia_worker",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
+    include=["app.services.portfolio_tasks"],
 )
 
 celery.conf.update(
@@ -112,6 +113,11 @@ celery.conf.update(
     result_serializer="json",
     timezone="America/Sao_Paulo",
     enable_utc=True,
+    beat_schedule={
+        "portfolio-revalidations": {"task": "portfolio.revalidate", "schedule": 60.0},
+        "portfolio-expiry": {"task": "portfolio.expiry", "schedule": 900.0},
+        "portfolio-deliveries": {"task": "portfolio.deliver", "schedule": 60.0},
+    },
     task_track_started=True,
     task_acks_late=True,
     task_reject_on_worker_lost=True,
