@@ -209,6 +209,13 @@ export const apiService = {
     return res.data;
   },
 
+  async getReportPdf(id: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/api/v1/compliance/results/${encodeURIComponent(id)}/pdf`, {
+      responseType: 'blob',
+    });
+    return res.data;
+  },
+
   async getDocumentFileBlob(id: string): Promise<Blob> {
     const res = await apiClient.get<Blob>(`/api/v1/documents/${id}/file`, {
       responseType: 'blob',

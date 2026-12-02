@@ -13,6 +13,7 @@ authors = [
 ]
 dependencies = [
     "fastapi>=0.165.0",
+    "fpdf2>=2.9.0",
     "uvicorn[standard]>=0.54.0,<0.55.0",
     "pydantic>=2.14.3,<3.0.0",
     "pydantic-settings>=2.2.1,<3.0.0",
@@ -49,6 +50,9 @@ fuzz = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["assets/*.ttf", "assets/LICENSE_LIBERATION"]
 
 [tool.black]
 line-length = 100
