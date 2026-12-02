@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import logging
 import os
+from time import perf_counter
 from pathlib import Path
 from typing import Optional, Tuple
 from celery import Celery
@@ -222,6 +223,7 @@ def process_document_task(
         doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
 
+        processing_started = perf_counter()
         # Baixar do MinIO se nao existir localmente (usando apenas object_name e caminho derivados)
         if not os.path.exists(safe_file_path) and safe_object_name:
             os.makedirs(os.path.dirname(safe_file_path), exist_ok=True)
@@ -243,7 +245,9 @@ def process_document_task(
         doc.extracted_metadata = doc_metadata
 
         # Laudo, auditoria e status COMPLETED sao gravados no mesmo commit.
-        compliance_results, _ = evaluate_and_persist(db, doc, performed_by="CELERY_WORKER")
+        compliance_results, _ = evaluate_and_persist(
+            db, doc, performed_by="CELERY_WORKER", processing_started=processing_started
+        )
 
         doc.status = "COMPLETED"
         db.commit()

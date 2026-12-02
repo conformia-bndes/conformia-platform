@@ -20,6 +20,7 @@ METHODS_WITH_BODY = {"POST", "PUT", "PATCH"}
 
 # Rotas de decisao humana: exigem chave pessoal (nunca chave de servico nem anonimo).
 ADMIN_ONLY_ROUTES = {
+    ("PUT", f"{settings.API_V1_STR}/analytics/eval-runs"),
     ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}"),
     ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}/documents/{{document_id}}"),
     (

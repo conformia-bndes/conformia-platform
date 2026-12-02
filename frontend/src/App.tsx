@@ -32,10 +32,12 @@ import { DocumentUploadTab } from './components/DocumentUploadTab';
 import { ComplianceReportPanel } from './components/ComplianceReportPanel';
 import { ChecklistTab } from './components/ChecklistTab';
 import { AuditTrailTab } from './components/AuditTrailTab';
+import { AnalyticsTab } from './components/AnalyticsTab';
 import { PortfolioAlertsPanel } from './components/PortfolioAlertsPanel';
 
 function tabFromHash(hash: string): ActiveTab {
   switch (hash) {
+    case '#analytics': return 'analytics';
     case '#alerts': return 'alerts';
     case '#audit': return 'audit';
     case '#checklist': return 'checklist';
@@ -581,6 +583,12 @@ export default function App() {
         {activeTab === 'alerts' && (
           <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
             <PortfolioAlertsPanel key={credentialRevision} />
+          </div>
+        )}
+
+        {activeTab === 'analytics' && (
+          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics">
+            <AnalyticsTab credentialRevision={credentialRevision} />
           </div>
         )}
 

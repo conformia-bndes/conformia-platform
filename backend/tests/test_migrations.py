@@ -29,12 +29,13 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "004_portfolio_monitoring"
+HEAD = "010_eval_runs"
 ALL_TABLES = BASELINE_TABLES | {
     "review_events",
     "credit_operations",
     "portfolio_documents",
     "expiry_deliveries",
+    "eval_runs",
 }
 DB_MUTATION_ERRORS = (IntegrityError, OperationalError, ProgrammingError)
 

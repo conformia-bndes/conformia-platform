@@ -4,6 +4,7 @@ import {
   ListFilter,
   History,
   BellRing,
+  ChartNoAxesColumn,
   KeyRound,
 } from 'lucide-react';
 import { HealthResponse } from '../services/api';
@@ -13,6 +14,7 @@ const MODULES = [
   { id: 'upload', label: 'Ingestão Documental', Icon: UploadCloud },
   { id: 'checklist', label: 'Checklist de Regras', Icon: ListFilter },
   { id: 'alerts', label: 'Alertas e carteira', Icon: BellRing },
+  { id: 'analytics', label: 'Indicadores', Icon: ChartNoAxesColumn },
   { id: 'audit', label: 'Trilha de Auditoria', Icon: History },
 ] as const;
 

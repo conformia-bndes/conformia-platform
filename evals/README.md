@@ -76,3 +76,8 @@ make eval
 ```
 
 O script reportara a matriz de confusao, acurácia por regra do checklist BNDES e tempo médio de inferência por página.
+
+Para exibir a execução no dashboard, envie o relatório agregado com
+`PUT /api/v1/analytics/eval-runs`, usando uma chave pessoal de ADMIN. Uma nova
+importação com o mesmo identificador e conteúdo é idempotente. Um identificador
+reutilizado com conteúdo diferente retorna 409.

@@ -52,3 +52,32 @@ class EvalRunReport(BaseModel):
         if len({item.document_type for item in self.metrics}) != len(self.metrics):
             raise ValueError("Cada tipologia deve ser informada uma unica vez por execucao.")
         return self
+
+
+class OperationalMetrics(BaseModel):
+    documents: int
+    manual_review_documents: int
+    manual_review_rate: float | None
+    duration_samples: int
+    mean_processing_ms: float | None
+
+
+class EvalHistoryItem(BaseModel):
+    run_id: UUID
+    executed_at: AwareDatetime
+    reference_date: date
+    origin: CorpusOrigin
+    app_commit: Commit
+    corpus_sha256: Sha
+    counts: EvalCounts
+    accuracy: float
+    recall: float | None
+    character_error_rate: float | None
+
+
+class AnalyticsResponse(BaseModel):
+    start: date
+    end: date
+    operational: OperationalMetrics
+    evaluations: list[EvalHistoryItem]
+    history_truncated: bool
