@@ -5,7 +5,7 @@ resolution-markers = [
     "python_full_version >= '3.15'",
     "python_full_version == '3.14.*'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'linux'",
-    "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'linux')",
+    "(python_full_version < '3.14' and sys_platform != 'linux') or (python_full_version < '3.12' and sys_platform == 'linux')",
 ]
 
 [manifest]
@@ -613,7 +613,7 @@ wheels = [
 
 [[package]]
 name = "conformia-backend"
-version = "0.4.1"
+version = "1.0.0"
 source = { editable = "backend" }
 dependencies = [
     { name = "alembic" },
@@ -679,7 +679,7 @@ provides-extras = ["dev", "fuzz"]
 
 [[package]]
 name = "conformia-platform"
-version = "0.4.1"
+version = "1.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "mkdocs-git-revision-date-localized-plugin" },

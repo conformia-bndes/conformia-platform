@@ -6,6 +6,7 @@ Verifica que:
 - toda evidencia citada existe literalmente no texto do PDF nativo de origem.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -13,8 +14,10 @@ from pathlib import Path
 import pdfplumber
 
 PASTA = Path(__file__).parent
-PASTA_PDFS = PASTA / "pdfs"
-ARQUIVO_GABARITO = PASTA / "gabarito.json"
+CONJUNTOS = {
+    "basico": ("pdfs", "gabarito.json", "gerar_dataset.py"),
+    "variacoes": ("pdfs_variacoes", "gabarito_variacoes.json", "gerar_variacoes.py"),
+}
 
 STATUS_VALIDOS = {"COMPLIANT", "NON_COMPLIANT", "MANUAL_REVIEW_REQUIRED"}
 CAMPOS_OBRIGATORIOS = {"tipo_documento", "cnpj", "validade", "pendencia"}
@@ -28,8 +31,10 @@ def texto_do_pdf(caminho):
     return " ".join(texto.split())
 
 
-def main():
-    gabarito = json.loads(ARQUIVO_GABARITO.read_text(encoding="utf-8"))
+def main(conjunto="basico"):
+    nome_pasta, nome_gabarito, gerador = CONJUNTOS[conjunto]
+    pasta_pdfs = PASTA / nome_pasta
+    gabarito = json.loads((PASTA / nome_gabarito).read_text(encoding="utf-8"))
     problemas = []
 
     ids = [caso["id"] for caso in gabarito]
@@ -38,11 +43,11 @@ def main():
         problemas.append(f"IDs repetidos: {sorted(repetidos)}")
 
     arquivos_gabarito = {caso["arquivo"] for caso in gabarito}
-    arquivos_gerados = {pdf.name for pdf in PASTA_PDFS.glob("*.pdf")}
+    arquivos_gerados = {pdf.name for pdf in pasta_pdfs.glob("*.pdf")}
     for nome in sorted(arquivos_gerados - arquivos_gabarito):
         problemas.append(f"{nome}: PDF gerado sem entrada no gabarito")
     for nome in sorted(arquivos_gabarito - arquivos_gerados):
-        problemas.append(f"{nome}: esta no gabarito mas o PDF nao existe (rode gerar_dataset.py)")
+        problemas.append(f"{nome}: esta no gabarito mas o PDF nao existe (rode {gerador})")
 
     for caso in gabarito:
         if caso["status_esperado"] not in STATUS_VALIDOS:
@@ -58,7 +63,7 @@ def main():
 
         # Digitalizados sao conferidos no texto do nativo de origem (a imagem nao tem texto)
         origem = caso.get("origem", caso["id"])
-        caminho_origem = PASTA_PDFS / f"{origem}.pdf"
+        caminho_origem = pasta_pdfs / f"{origem}.pdf"
         if not caminho_origem.exists():
             continue
         texto = texto_do_pdf(caminho_origem)
@@ -91,4 +96,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Confere o gabarito do dataset sintetico.")
+    parser.add_argument("--conjunto", choices=sorted(CONJUNTOS), default="basico")
+    main(parser.parse_args().conjunto)
