@@ -256,6 +256,25 @@ O layout é técnico e aguarda homologação institucional. A exportação não 
 digital ou certificação por órgão externo. Caracteres fora da cobertura da fonte aparecem pelo
 código Unicode entre colchetes.
 
+#### Homologação do laudo pericial (RF11)
+
+O responsável pelo produto no BNDES pode aprovar o modelo técnico existente ou fornecer um
+modelo versionado, em PDF ou formato editável. Registre no aceite da
+[#148](https://github.com/conformia-bndes/conformia-platform/issues/148):
+
+| Decisão | O que registrar |
+| :-- | :-- |
+| Layout institucional | Versão do modelo aprovado, cabeçalho e rodapé, identificação do emissor e elementos visuais obrigatórios. |
+| Metadados e recorte | Campos obrigatórios para auditoria externa e quais dados podem ser entregues a TCU/CGU. O modelo técnico inclui identificação do documento, tipologia, datas, hash de origem quando registrado, resultados, citações paginadas e histórico Maker-Checker. |
+| Assinatura e carimbo | Dispensa formal ou indicação do padrão exigido, quem assina, em qual etapa e como validar a assinatura ou o carimbo. |
+
+Para conferir o modelo, execute `make smoke` em uma instalação isolada e abra o resultado da
+certidão sintética gerada pelo ensaio. Na aplicação, identifique-se como analista de teste e
+selecione **Exportar laudo (PDF)**. Confira o formato aprovado, a correspondência entre PDF, JSON
+e trilha de revisão e a localização das citações no original. Se houver assinatura ou carimbo
+obrigatórios, valide-os com o procedimento aprovado no ambiente de homologação. Registre a
+versão ou o SHA testado e o parecer do responsável na issue.
+
 ## 4. Revisão Humana Maker-Checker (`/compliance/reviews`)
 
 Decisão humana sobre o laudo automatizado (RF09). Um analista propõe (Maker) e **outro**
