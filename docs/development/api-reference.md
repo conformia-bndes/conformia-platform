@@ -314,3 +314,23 @@ Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições t
 O dia de referência usa `America/Sao_Paulo`. Um bloqueio por documento no PostgreSQL distribui o lote entre workers concorrentes. A chave única documento/dia torna repetíveis os disparos e a recuperação após reinício. O resultado é um snapshot append-only por documento/dia com hash das regras, estado da revisão humana e decisão automática. A revalidação preserva o laudo corrente e as decisões dos analistas.
 
 A cota periódica de chamadas de LLM é zero. A identificação de validade usa o texto e a evidência já extraídos; casos que exigem uma avaliação semântica seguem para revisão manual. Documentos legados com texto extraído e sem campos estruturados passam pelo parser existente. A equipe pode consultar o histórico com `GET /api/v1/portfolio/revalidations?skip=0&limit=50` ou na seção Revalidações da carteira. O comando `make ps` mostra o estado de saúde do processo Beat.
+
+## Fontes governamentais
+
+`GET /api/v1/government` lista a disponibilidade das fontes.
+`POST /api/v1/government/{source}/documents/{document_id}` consulta uma fonte
+usando o CNPJ extraído de um documento, com chave pessoal de ANALISTA ou ADMIN.
+
+Use `GOVERNMENT_CONNECTOR_MODE=disabled` como padrão. O modo `sandbox` exibe
+o retorno identificado de demonstração. O modo `live` exige configuração das
+credenciais da RFB ou da CGU em ambiente homologado. Para RFB, configure
+`RFB_CND_OAUTH_HOST` e `RFB_CND_PATH` segundo os destinos liberados no
+convênio e `RFB_CND_AUTHORIZED_USERS` como um objeto JSON que associa o ID
+pessoal de cada analista ao CPF homologado. Guarde esse mapeamento no
+gerenciador de segredos. A API valida o vínculo e envia o CPF somente no
+cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
+`authorize_issuance=true` a cada envio. O status 7 retoma uma vez a consulta
+com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
+CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
+implementação de seus contratos conveniados. O status de cada consulta e seu
+modo de operação ficam na auditoria, sem CNPJ, token ou resposta bruta.

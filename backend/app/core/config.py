@@ -213,6 +213,15 @@ class Settings(BaseSettings):
         return self
 
     # IA e Avaliações Semânticas (LLM)
+    GOVERNMENT_CONNECTOR_MODE: Literal["disabled", "sandbox", "live"] = "disabled"
+    CGU_API_KEY: SecretStr = SecretStr("")
+    RFB_CND_ENVIRONMENT: Literal["homologation", "production"] = "homologation"
+    RFB_CND_OAUTH_HOST: Literal["production", "homologation"] | None = None
+    RFB_CND_PATH: Literal["certidao", "ConsultaCnd/certidao"] | None = None
+    RFB_CND_AUTHORIZED_USERS: SecretStr = SecretStr("")
+    RFB_CND_CLIENT_ID: SecretStr = SecretStr("")
+    RFB_CND_CLIENT_SECRET: SecretStr = SecretStr("")
+
     OPENAI_API_KEY: Union[str, None] = None
     ANTHROPIC_API_KEY: Union[str, None] = None
     LLM_MODEL: str = "gpt-4o-mini"
