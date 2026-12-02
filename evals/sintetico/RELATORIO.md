@@ -463,3 +463,19 @@ que nao afetam o campo.
 - **As falhas sao seguras.** Todo erro e de custo operacional, nenhum e critico.
 - **O 8 de 12 nao e uma taxa de acerto.** O conjunto tem um caso por situacao, de proposito,
   e concentra 5 documentos validos, onde estao todos os erros.
+
+### 10.8 Reexecução após a correção do CRF
+
+Com o parser de vigência em faixa e a leitura do número de certificação rotulado, o
+conjunto de variações passou de 8 para 9 resultados esperados em 12 casos, sem aprovar
+documentos vencidos, pendentes ou sem validade. O CRF válido nativo passou a ser
+aprovado com a data final da faixa.
+
+Os três PDFs válidos restantes foram encaminhados para revisão humana. Dois scans com
+ruído perderam informação suficiente para impedir a leitura confiável. No CRF de baixa
+resolução, o OCR preservou a data final, mas o identificador ficou ilegível. O conjunto
+básico continuou com 18 resultados esperados em 22. Os dois CRFs válidos desse conjunto
+não incluem número de certificação e, após a correção da data, também exigem revisão.
+
+As duas rodadas usam amostras sintéticas e o Tesseract 5.5.0. A issue #58 continua
+dependente de CNDs e CRFs reais anonimizados com gabarito.
