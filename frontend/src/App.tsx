@@ -15,19 +15,15 @@ import {
   setApiKey,
   getApiKeyLabel,
   HealthResponse,
-  DocumentItem,
+  DocumentPage,
   ComplianceRule,
   ComplianceReport,
   AuditLogItem,
-  ReviewState,
 } from './services/api';
 import {
   describeApiError,
   DocumentFilter,
   DocumentSortOrder,
-  filterDocuments,
-  getReviewQueueNavigation,
-  sortDocuments,
 } from './services/presentation';
 import { createDocumentPoller, PollingSnapshot } from './services/polling';
 import { Header, ActiveTab } from './components/Header';
@@ -38,24 +34,6 @@ import { ChecklistTab } from './components/ChecklistTab';
 import { AuditTrailTab } from './components/AuditTrailTab';
 import { ApiKeyModal } from './components/ApiKeyModal';
 
-async function fetchReviewStatesMap(items: DocumentItem[]): Promise<Record<string, ReviewState>> {
-  const completedIds = items
-    .filter((doc) => doc.status === 'COMPLETED')
-    .map((doc) => doc.id);
-  if (completedIds.length === 0) return {};
-
-  const results = await Promise.allSettled(
-    completedIds.map((id) => apiService.getReviewState(id)),
-  );
-  const byId: Record<string, ReviewState> = {};
-  results.forEach((res, idx) => {
-    if (res.status === 'fulfilled') {
-      byId[completedIds[idx]] = res.value.state;
-    }
-  });
-  return byId;
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('upload');
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -63,7 +41,9 @@ export default function App() {
   const [healthError, setHealthError] = useState<boolean>(false);
 
   // Estados dos Módulos
-  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [documentPage, setDocumentPage] = useState<DocumentPage | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const listSequence = useRef(0);
   const [loadingDocs, setLoadingDocs] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
 
@@ -133,25 +113,50 @@ export default function App() {
     };
   }, [clearToastTimer]);
 
-  const hasProcessingDocs = documents.some(
-    (doc) => doc.status === 'PENDING' || doc.status === 'PROCESSING',
-  );
+  const reportId = activeReport?.document_id;
+  const hasProcessingDocs = Boolean(documentPage?.counts.PROCESSING);
+  const readPage = useCallback(async () => {
+    const sequence = ++listSequence.current;
+    const page = await apiService.listDocuments({
+      skip: (currentPage - 1) * pageSize, limit: pageSize, filter_by: activeFilter,
+      search: searchQuery, order: sortOrder, active_document_id: reportId,
+    });
+    if (sequence !== listSequence.current) return;
+    setDocumentPage(page);
+    setListError(null);
+    if (currentPage > Math.max(1, Math.ceil(page.total / pageSize))) {
+      setCurrentPage(Math.max(1, Math.ceil(page.total / pageSize)));
+    }
+  }, [currentPage, pageSize, activeFilter, searchQuery, sortOrder, reportId]);
+
+  const loadDocuments = useCallback(async () => {
+    setLoadingDocs(true);
+    const request = readPage();
+    const sequence = listSequence.current;
+    try {
+      await request;
+    } catch (error) {
+      if (sequence === listSequence.current) {
+        setListError(describeApiError(error, 'Não foi possível carregar os documentos.'));
+        setDocumentPage(null);
+      }
+    } finally {
+      if (sequence === listSequence.current) setLoadingDocs(false);
+    }
+  }, [readPage]);
 
   useEffect(() => {
-    if (!hasProcessingDocs) return;
+    if (activeTab !== 'upload') return;
+    // Agrupa digitação rápida e cancela atualizações de consultas substituídas.
+    const timer = window.setTimeout(() => { void loadDocuments(); }, 120);
+    return () => { window.clearTimeout(timer); listSequence.current += 1; };
+  }, [activeTab, loadDocuments]);
 
+  useEffect(() => {
+    if (!hasProcessingDocs || activeTab !== 'upload') return;
     const poller = createDocumentPoller({
-      poll: () => apiService.listDocuments(),
-      onSuccess: (res) => {
-        const items = res.items || [];
-        setDocuments(items);
-        void fetchReviewStatesMap(items).then((byId) => {
-          if (Object.keys(byId).length === 0) return;
-          setDocuments((prev) =>
-            prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
-          );
-        });
-      },
+      poll: readPage,
+      onSuccess: () => { setLoadingDocs(false); },
       onStateChange: (snapshot) => {
         setPollingState(snapshot);
       },
@@ -166,9 +171,12 @@ export default function App() {
       poller.stop();
       setPollingState(null);
     };
-  }, [hasProcessingDocs, pollingResetCount]);
+  }, [activeTab, hasProcessingDocs, pollingResetCount, readPage]);
 
   const handleSaveApiKey = (newKey: string | null) => {
+    latestVerifySeqRef.current += 1;
+    setVerifyingId(null);
+    setActiveReport(null);
     setApiKey(newKey);
     setSessionKey(newKey);
     dismissToast();
@@ -192,53 +200,11 @@ export default function App() {
     }
   };
 
-  const applyReviewStates = useCallback((items: DocumentItem[]) => {
-    void fetchReviewStatesMap(items).then((byId) => {
-      if (Object.keys(byId).length === 0) return;
-      setDocuments((prev) =>
-        prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
-      );
-    });
-  }, []);
-
-  const loadDocuments = async () => {
-    try {
-      setLoadingDocs(true);
-      const res = await apiService.listDocuments();
-      const items = res.items || [];
-      setDocuments(items);
-      dismissToast();
-      applyReviewStates(items);
-    } catch (error) {
-      showToast('error', describeApiError(error, 'Não foi possível carregar os documentos.'));
-    } finally {
-      setLoadingDocs(false);
-    }
-  };
-
   const handleManualRefreshDocuments = async () => {
     setPollingState(null);
     setPollingResetCount((prev) => prev + 1);
     await loadDocuments();
   };
-
-  const refreshDocumentsSilent = useCallback(() => {
-    apiService
-      .listDocuments()
-      .then((res) => {
-        const items = res.items || [];
-        setDocuments(items);
-        void fetchReviewStatesMap(items).then((byId) => {
-          if (Object.keys(byId).length === 0) return;
-          setDocuments((prev) =>
-            prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
-          );
-        });
-      })
-      .catch(() => {
-        // Atualizacao silenciosa apos mudanca de revisao.
-      });
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -259,29 +225,6 @@ export default function App() {
       })
       .finally(() => {
         if (isMounted) setHealthLoading(false);
-      });
-
-    apiService
-      .listDocuments()
-      .then((res) => {
-        if (isMounted) {
-          const items = res.items || [];
-          setDocuments(items);
-          void fetchReviewStatesMap(items).then((byId) => {
-            if (!isMounted || Object.keys(byId).length === 0) return;
-            setDocuments((prev) =>
-              prev.map((doc) => (byId[doc.id] ? { ...doc, review_state: byId[doc.id] } : doc)),
-            );
-          });
-        }
-      })
-      .catch((error) => {
-        if (isMounted) {
-          showToast('error', describeApiError(error, 'Não foi possível carregar os documentos.'));
-        }
-      })
-      .finally(() => {
-        if (isMounted) setLoadingDocs(false);
       });
 
     return () => {
@@ -327,6 +270,8 @@ export default function App() {
   }, []);
 
   const closeReportView = useCallback(() => {
+    latestVerifySeqRef.current += 1;
+    setVerifyingId(null);
     setActiveReport(null);
     if (window.location.hash.startsWith('#/documento/')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -334,22 +279,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const syncReportFromHash = () => {
+    let mounted = true;
+    const syncReportFromHash = async () => {
+      const seq = ++latestVerifySeqRef.current;
       const match = window.location.hash.match(/^#\/documento\/([^/]+)$/);
-      if (!match) {
-        setActiveReport(null);
-        return;
-      }
-      const docId = decodeURIComponent(match[1]);
+      setActiveReport(null);
+      if (!match) return;
       setActiveTab('upload');
-      apiService
-        .getComplianceResults(docId)
-        .then((savedReport) => {
-          setActiveReport(savedReport);
-        })
-        .catch(() => {
-          setActiveReport(null);
-        });
+      try {
+        const report = await apiService.getComplianceResults(decodeURIComponent(match[1]));
+        if (mounted && seq === latestVerifySeqRef.current) setActiveReport(report);
+      } catch (error) {
+        if (mounted && seq === latestVerifySeqRef.current) {
+          showToast('error', describeApiError(error, 'Não foi possível abrir o laudo.'));
+        }
+      }
     };
 
     if (window.location.hash.startsWith('#/documento/')) {
@@ -358,16 +302,16 @@ export default function App() {
 
     window.addEventListener('popstate', syncReportFromHash);
     return () => {
+      mounted = false;
       window.removeEventListener('popstate', syncReportFromHash);
     };
-  }, []);
+  }, [showToast, sessionKey]);
 
   const handleTabChange = (tab: ActiveTab) => {
     setActiveTab(tab);
     if (activeReport) {
       closeReportView();
     }
-    if (tab === 'upload') loadDocuments();
     if (tab === 'checklist') loadRules();
     if (tab === 'audit') loadAuditLogs();
   };
@@ -423,40 +367,16 @@ export default function App() {
     try {
       setVerifyingId(docId);
       dismissToast();
-      const report = await apiService.verifyCompliance(docId);
-      if (seq !== latestVerifySeqRef.current) return;
-      openReportView(report);
+      let report: ComplianceReport;
+      try {
+        report = await apiService.getComplianceResults(docId);
+      } catch (error) {
+        if (!isAxiosError(error) || error.response?.status !== 404) throw error;
+        report = await apiService.verifyCompliance(docId);
+      }
+      if (seq === latestVerifySeqRef.current) openReportView(report);
     } catch (error) {
       if (seq !== latestVerifySeqRef.current) return;
-      if (isAxiosError(error) && error.response?.status === 409) {
-        try {
-          const savedReport = await apiService.getComplianceResults(docId);
-          if (seq !== latestVerifySeqRef.current) return;
-          openReportView({
-            ...savedReport,
-            document_filename: savedReport.document_filename || filename,
-            document_type: savedReport.document_type ?? null,
-          });
-          showToast(
-            'info',
-            'Este documento já possui revisão humana registrada; exibindo o laudo oficial vigente (reavaliação bloqueada).',
-            5000,
-          );
-          return;
-        } catch (fallbackError) {
-          if (seq !== latestVerifySeqRef.current) return;
-          closeReportView();
-          showToast(
-            'error',
-            describeApiError(
-              fallbackError,
-              `Não foi possível carregar o laudo salvo de ${filename}.`,
-            ),
-          );
-          return;
-        }
-      }
-
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
       closeReportView();
       showToast(
@@ -470,13 +390,7 @@ export default function App() {
     }
   };
 
-  const queueDocuments = sortDocuments(
-    filterDocuments(documents, activeFilter, searchQuery),
-    sortOrder,
-  );
-  const queueNav = activeReport
-    ? getReviewQueueNavigation(queueDocuments, activeReport.document_id)
-    : null;
+  const queueNav = documentPage?.queue;
 
   return (
     <div className="min-h-screen flex flex-col bg-bndes-bg text-bndes-ink">
@@ -522,17 +436,17 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (queueNav.previousDoc) {
+                            if (queueNav.previous_doc) {
                               handleVerifyCompliance(
-                                queueNav.previousDoc.id,
-                                queueNav.previousDoc.original_filename,
+                                queueNav.previous_doc.id,
+                                queueNav.previous_doc.original_filename,
                               );
                             }
                           }}
-                          disabled={!queueNav.previousDoc || verifyingId !== null}
+                          disabled={!queueNav.previous_doc || verifyingId !== null}
                           title={
-                            queueNav.previousDoc
-                              ? `Abrir anterior: ${queueNav.previousDoc.original_filename}`
+                            queueNav.previous_doc
+                              ? `Abrir anterior: ${queueNav.previous_doc.original_filename}`
                               : 'Primeiro documento da fila'
                           }
                           className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
@@ -547,9 +461,9 @@ export default function App() {
                               <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                               <span>Carregando...</span>
                             </span>
-                          ) : queueNav.currentIndex >= 0 ? (
+                          ) : queueNav.current_index >= 0 ? (
                             <span>
-                              Fila: <strong>{queueNav.currentIndex + 1}</strong> de{' '}
+                              Fila: <strong>{queueNav.current_index + 1}</strong> de{' '}
                               <strong>{queueNav.total}</strong>
                             </span>
                           ) : (
@@ -560,17 +474,17 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (queueNav.nextDoc) {
+                            if (queueNav.next_doc) {
                               handleVerifyCompliance(
-                                queueNav.nextDoc.id,
-                                queueNav.nextDoc.original_filename,
+                                queueNav.next_doc.id,
+                                queueNav.next_doc.original_filename,
                               );
                             }
                           }}
-                          disabled={!queueNav.nextDoc || verifyingId !== null}
+                          disabled={!queueNav.next_doc || verifyingId !== null}
                           title={
-                            queueNav.nextDoc
-                              ? `Abrir próximo: ${queueNav.nextDoc.original_filename}`
+                            queueNav.next_doc
+                              ? `Abrir próximo: ${queueNav.next_doc.original_filename}`
                               : 'Último documento da fila'
                           }
                           className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
@@ -600,12 +514,13 @@ export default function App() {
                   report={activeReport}
                   apiKeyLabel={getApiKeyLabel(sessionKey)}
                   onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
-                  onReviewStateChanged={refreshDocumentsSilent}
+                  onReviewStateChanged={loadDocuments}
                 />
               </div>
             ) : (
               <DocumentUploadTab
-                documents={documents}
+                page={documentPage}
+                error={listError}
                 loadingDocs={loadingDocs}
                 uploading={uploading}
                 verifyingId={verifyingId}

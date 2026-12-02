@@ -12,23 +12,20 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { DocumentItem } from '../services/api';
+import { DocumentPage } from '../services/api';
 import { PollingSnapshot } from '../services/polling';
 import {
-  countDocumentsByFilter,
   DocumentFilter,
   DocumentSortOrder,
-  filterDocuments,
-  paginateDocuments,
   presentDocumentStatus,
   presentReviewState,
   presentStatus,
-  sortDocuments,
   TONE_CLASSES,
 } from '../services/presentation';
 
 interface DocumentUploadTabProps {
-  documents: DocumentItem[];
+  page: DocumentPage | null;
+  error: string | null;
   loadingDocs: boolean;
   uploading: boolean;
   verifyingId: string | null;
@@ -63,7 +60,8 @@ const FILTER_OPTIONS: Array<{ id: DocumentFilter; label: string; highlight?: boo
 ];
 
 export function DocumentUploadTab({
-  documents,
+  page,
+  error,
   loadingDocs,
   uploading,
   verifyingId,
@@ -88,10 +86,10 @@ export function DocumentUploadTab({
 }: DocumentUploadTabProps) {
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  const filterCounts = countDocumentsByFilter(documents);
-  const filteredDocuments = filterDocuments(documents, activeFilter, searchQuery);
-  const sortedDocuments = sortDocuments(filteredDocuments, sortOrder);
-  const pagination = paginateDocuments(sortedDocuments, currentPage, pageSize);
+  const totalItems = page?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const startIndex = totalItems ? (currentPage - 1) * pageSize + 1 : 0;
+  const endIndex = Math.min(currentPage * pageSize, totalItems);
 
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -253,7 +251,7 @@ export function DocumentUploadTab({
         <div className="px-5 py-3.5 border-b border-bndes-border bg-white space-y-3">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar documentos">
             {FILTER_OPTIONS.map((opt) => {
-              const count = filterCounts[opt.id];
+              const count = page?.counts[opt.id] ?? 0;
               const isActive = activeFilter === opt.id;
               const isHighlighted = Boolean(opt.highlight && count > 0);
               return (
@@ -361,11 +359,15 @@ export function DocumentUploadTab({
           </div>
         </div>
 
-        {documents.length === 0 ? (
+        {error ? (
+          <p role="alert" className="p-6 text-bndes-orange-ink">{error}</p>
+        ) : loadingDocs || !page ? (
+          <p role="status" className="p-6">Carregando documentos...</p>
+        ) : page.counts.ALL === 0 && !searchQuery ? (
           <div className="p-8 text-center text-bndes-ink-muted text-sm">
             Nenhum documento ingerido até o momento.
           </div>
-        ) : pagination.totalItems === 0 ? (
+        ) : totalItems === 0 ? (
           <div className="p-8 text-center text-bndes-ink-muted text-sm space-y-2">
             <p>Nenhum documento encontrado para este filtro.</p>
             <button
@@ -383,7 +385,7 @@ export function DocumentUploadTab({
         ) : (
           <>
             <div className="divide-y divide-bndes-border">
-              {pagination.items.map((doc) => {
+              {page.items.map((doc) => {
                 const statusInfo = presentDocumentStatus(doc.status);
                 const reviewInfo = doc.review_state ? presentReviewState(doc.review_state) : null;
                 const overallInfo = doc.overall_status ? presentStatus(doc.overall_status) : null;
@@ -473,15 +475,15 @@ export function DocumentUploadTab({
             {/* Rodapé de Paginação */}
             <div className="px-5 py-3.5 border-t border-bndes-border bg-bndes-surface-muted/50 flex flex-wrap items-center justify-between gap-3 text-xs text-bndes-ink-secondary">
               <span>
-                Mostrando <strong>{pagination.startIndex}</strong>–<strong>{pagination.endIndex}</strong> de{' '}
-                <strong>{pagination.totalItems}</strong> documento(s)
+                Mostrando <strong>{startIndex}</strong>–<strong>{endIndex}</strong> de{' '}
+                <strong>{totalItems}</strong> documento(s)
               </span>
 
               <div className="flex items-center space-x-2">
                 <button
                   type="button"
-                  onClick={() => onPageChange(Math.max(1, pagination.currentPage - 1))}
-                  disabled={pagination.currentPage <= 1}
+                  onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+                  disabled={currentPage <= 1}
                   aria-label="Página anterior"
                   className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
@@ -490,15 +492,15 @@ export function DocumentUploadTab({
                 </button>
 
                 <span className="px-2 font-medium text-bndes-ink">
-                  Página {pagination.currentPage} de {pagination.totalPages}
+                  Página {currentPage} de {totalPages}
                 </span>
 
                 <button
                   type="button"
                   onClick={() =>
-                    onPageChange(Math.min(pagination.totalPages, pagination.currentPage + 1))
+                    onPageChange(Math.min(totalPages, currentPage + 1))
                   }
-                  disabled={pagination.currentPage >= pagination.totalPages}
+                  disabled={currentPage >= totalPages}
                   aria-label="Próxima página"
                   className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >

@@ -154,7 +154,8 @@ sem segregação, com a restrição declarada no roteiro e aceita formalmente pe
 
 - **Code Freeze (26/11/2026):** de `2026-11-26` (M5) a `2026-12-09` (última apresentação, D4) o
   `pr-title.yml` bloqueia PRs do tipo `feat:`; seguem aceitos correções (`fix`, `sec`, `revert`),
-  documentação, testes, `chore` e `refactor` sem funcionalidade nova.
+  documentação, testes, `chore` e `refactor` sem funcionalidade nova. Uma antecipação específica
+  exige o [registro de aprovação e a liberação por PR e branch](../development/governance.md#excecoes-ao-congelamento-de-funcionalidades).
 - **Release Candidate RC1 (`v1.0.0-rc.1`):** gerada pelo fluxo automatizado do `release-please`
   (`release-please-config.json` com `prerelease: true`, `prerelease-type: "rc"` e
   `release-as: "1.0.0-rc.1"`), acionando o `cd.yml` para construir e validar as imagens do backend
