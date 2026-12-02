@@ -407,10 +407,9 @@ Alem do tamanho, o intervalo e otimista por tres motivos:
 
 ### 10.5 Resultados
 
-### 10.5 Resultados
-
-Execucao de `avaliar.py --conjunto variacoes` em <DATA>, tesseract 5.3.4, sobre o commit
-3870059 (main) com as alteracoes da #58 aplicadas.
+O ensaio com `avaliar.py --conjunto variacoes`, executado no Docker da v1.1.1 com
+Tesseract 5.5.0, reproduziu o resultado registrado na primeira rodada sobre a base
+`3870059`.
 
 Classificacao: 8 de 12 casos com o status esperado (nativo 7 de 8; digitalizado 1 de 4).
 Os 4 erros sao de custo operacional (documento valido que nao foi aprovado). Nao houve erro

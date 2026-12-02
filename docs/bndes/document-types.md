@@ -31,6 +31,15 @@ Este documento estabelece as especificações técnicas das tipologias documenta
   - Período de validade (de DD/MM/AAAA a DD/MM/AAAA).
   - Atestado de situação regular: _"encontra-se em situação regular perante o Fundo de Garantia do Tempo de Serviço"_.
 
+Em um CRF que apresenta o par de datas no campo de validade, o sistema usa a data final
+como vencimento, inclusive. Uma faixa invertida, ilegível ou com início no futuro exige
+revisão humana. [Dúvidas frequentes da Caixa](https://consulta-crf.caixa.gov.br/consultacrf/pages/duvidasfrequentes.jsf)
+
+Para CRFs extraídos antes da correção, confira o período no PDF original antes de usar
+o laudo ou os alertas existentes. Quando a extração registrar o início como vencimento,
+processe o original como novo documento, mantenha o registro anterior na trilha e faça
+nova revisão antes de substituir a referência na carteira.
+
 ---
 
 ## 3. Certidão Negativa de Débitos Trabalhistas (CNDT)
