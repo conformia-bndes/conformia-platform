@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Clock,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import {
   apiService,
@@ -30,6 +31,7 @@ interface HumanReviewPanelProps {
   apiKeyLabel: string | null;
   onOpenApiKeyModal: () => void;
   onReviewUpdated: () => Promise<void> | void;
+  onRefreshReview?: () => Promise<void> | void;
 }
 
 export function HumanReviewPanel({
@@ -41,6 +43,7 @@ export function HumanReviewPanel({
   apiKeyLabel,
   onOpenApiKeyModal,
   onReviewUpdated,
+  onRefreshReview,
 }: HumanReviewPanelProps) {
   const isNonCompliant = overallStatus === 'NON_COMPLIANT';
   const [decision, setDecision] = useState<ReviewDecision>(isNonCompliant ? 'REJECT' : 'APPROVE');
@@ -64,6 +67,10 @@ export function HumanReviewPanel({
   const canPropose =
     reviewState && (reviewState.state === 'NO_REVIEW' || reviewState.state === 'RETURNED');
   const canResolve = reviewState && reviewState.state === 'PENDING_CHECK';
+  const lastReturnedEvent =
+    reviewState?.state === 'RETURNED'
+      ? [...reviewState.events].reverse().find((ev) => ev.event_type === 'RETURNED') ?? null
+      : null;
 
   const handlePropose = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,13 +135,30 @@ export function HumanReviewPanel({
           </h4>
         </div>
 
-        {stateBadge && (
-          <span
-            className={`px-2.5 py-0.5 rounded text-xs font-semibold ${TONE_CLASSES[stateBadge.tone]}`}
-          >
-            {stateBadge.label}
-          </span>
-        )}
+        <div className="flex items-center space-x-2">
+          {stateBadge && (
+            <span
+              className={`px-2.5 py-0.5 rounded text-xs font-semibold ${TONE_CLASSES[stateBadge.tone]}`}
+            >
+              {stateBadge.label}
+            </span>
+          )}
+          {onRefreshReview && (
+            <button
+              type="button"
+              onClick={() => void onRefreshReview()}
+              disabled={loading}
+              title="Atualizar estado da revisão"
+              aria-label="Atualizar estado da revisão"
+              className="p-1.5 rounded border border-bndes-border bg-white text-bndes-ink-secondary hover:text-bndes-blue hover:bg-bndes-blue-tint transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+        </div>
       </div>
 
       {loading && (
@@ -172,6 +196,19 @@ export function HumanReviewPanel({
           {actionError && (
             <div className="p-3 rounded-md bg-bndes-orange-tint border border-bndes-orange-border border-l-4 border-l-bndes-orange text-xs text-bndes-orange-ink font-medium">
               {actionError}
+            </div>
+          )}
+
+          {lastReturnedEvent && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-3.5 rounded-md bg-bndes-orange-tint border border-bndes-orange-border border-l-4 border-l-bndes-orange space-y-1 text-xs text-bndes-orange-ink"
+            >
+              <p className="font-bold">
+                Proposta devolvida por {lastReturnedEvent.actor_id} — Ajuste e envie uma nova proposta:
+              </p>
+              <p className="text-bndes-ink">{lastReturnedEvent.justification}</p>
             </div>
           )}
 

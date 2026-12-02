@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { AxiosHeaders } from 'axios';
-import { apiClient, setApiKey, getApiKey, getApiKeyLabel } from '../services/api';
+import { apiClient, apiService, setApiKey, getApiKey, getApiKeyLabel } from '../services/api';
 
 describe('API Service Client Configuration', () => {
   afterEach(() => {
@@ -59,6 +59,57 @@ describe('API Service Client Configuration', () => {
       setApiKey(null);
       await apiClient.get('/api/v1/health');
       expect(adapterCalls[1].apiKey).toBeUndefined();
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+    }
+  });
+
+  it('passes pagination and filters to the document list', async () => {
+    const original = apiClient.defaults.adapter;
+    const calls: string[] = [];
+    apiClient.defaults.adapter = async (config) => {
+      calls.push(apiClient.getUri(config));
+      return { data: config.responseType === 'blob' ? new Blob(['report']) : {},
+        status: 200, statusText: 'OK', headers: {}, config };
+    };
+    try {
+      await apiService.listDocuments({ skip: 50, limit: 10, search: '001', filter_by: 'RETURNED',
+        order: 'newest', active_document_id: 'doc-001' });
+      const url = new URL(calls[0], 'http://localhost');
+      expect(url.searchParams.get('skip')).toBe('50');
+      expect(url.searchParams.get('filter_by')).toBe('RETURNED');
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
+  it('fetches saved compliance results from /api/v1/compliance/results/{id}', async () => {
+    let requestedUrl = '';
+    const originalAdapter = apiClient.defaults.adapter;
+
+    apiClient.defaults.adapter = async (config) => {
+      requestedUrl = config.url ?? '';
+      return {
+        data: {
+          document_id: 'doc-123',
+          overall_status: 'NON_COMPLIANT',
+          compliance_score: 0,
+          total_rules: 6,
+          evaluated_rules: 1,
+          compliant_rules: 0,
+          checks: [],
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+    };
+
+    try {
+      const report = await apiService.getComplianceResults('doc-123');
+      expect(requestedUrl).toBe('/api/v1/compliance/results/doc-123');
+      expect(report.overall_status).toBe('NON_COMPLIANT');
     } finally {
       apiClient.defaults.adapter = originalAdapter;
     }

@@ -59,9 +59,15 @@ Recebe um arquivo PDF para ingestão, executa validação de magic bytes (`%PDF-
 
 ### `GET /api/v1/documents`
 
-Lista paginada de documentos processados na plataforma.
+A API filtra os documentos por nome (`search`) e situação (`filter_by`) antes de aplicar
+`skip` e `limit` (padrões 0 e 50, máximo de 200 itens por página). A ordenação aceita
+`newest` e `oldest`. Cada item concluído traz o estado de revisão. Os contadores em `counts`
+abrangem todos os nomes encontrados. Com `active_document_id`, a resposta também contém
+a posição e os vizinhos do documento na fila de concluídos sob os mesmos filtros.
 
-- **Query Params**: `skip` (default: 0), `limit` (default: 50).
+### `GET /api/v1/documents/{document_id}/file`
+
+Retorna o PDF original para visualização autenticada. O tipo de resposta é `application/pdf`.
 
 ### `GET /api/v1/documents/{document_id}`
 

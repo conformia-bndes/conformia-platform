@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios';
-import type { ReviewDecision, ReviewState } from './api';
+import type { DocumentItem, ReviewDecision, ReviewState } from './api';
 
 export type CheckStatus = 'COMPLIANT' | 'NON_COMPLIANT' | 'MANUAL_REVIEW_REQUIRED' | 'NOT_APPLICABLE';
 
@@ -318,4 +318,150 @@ export function formatConfidence(confidence: number | null | undefined): string 
   if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
   if (confidence < 0 || confidence >= 1) return null;
   return `Confiança ${Math.round(confidence * 100)}%`;
+}
+
+export type DocumentFilter =
+  | 'ALL'
+  | 'PENDING_CHECK'
+  | 'RETURNED'
+  | 'NO_REVIEW'
+  | 'FINAL'
+  | 'PROCESSING'
+  | 'FAILED';
+
+export function matchesDocumentFilter(doc: DocumentItem, filter: DocumentFilter): boolean {
+  switch (filter) {
+    case 'ALL':
+      return true;
+    case 'PENDING_CHECK':
+      return doc.review_state === 'PENDING_CHECK';
+    case 'RETURNED':
+      return doc.review_state === 'RETURNED';
+    case 'NO_REVIEW':
+      return doc.review_state === 'NO_REVIEW';
+    case 'FINAL':
+      return doc.review_state === 'FINAL';
+    case 'PROCESSING':
+      return doc.status === 'PENDING' || doc.status === 'PROCESSING';
+    case 'FAILED':
+      return doc.status === 'FAILED' || doc.status === 'EXTRACTION_FAILED';
+  }
+}
+
+export function filterDocuments(
+  documents: DocumentItem[],
+  filter: DocumentFilter,
+  searchQuery: string,
+): DocumentItem[] {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  return documents.filter((doc) => {
+    if (!matchesDocumentFilter(doc, filter)) return false;
+    if (normalizedQuery && !doc.original_filename.toLowerCase().includes(normalizedQuery)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function countDocumentsByFilter(
+  documents: DocumentItem[],
+): Record<DocumentFilter, number> {
+  const counts: Record<DocumentFilter, number> = {
+    ALL: documents.length,
+    PENDING_CHECK: 0,
+    RETURNED: 0,
+    NO_REVIEW: 0,
+    FINAL: 0,
+    PROCESSING: 0,
+    FAILED: 0,
+  };
+
+  for (const doc of documents) {
+    if (doc.review_state === 'PENDING_CHECK') counts.PENDING_CHECK += 1;
+    else if (doc.review_state === 'RETURNED') counts.RETURNED += 1;
+    else if (doc.review_state === 'NO_REVIEW') counts.NO_REVIEW += 1;
+    else if (doc.review_state === 'FINAL') counts.FINAL += 1;
+
+    if (doc.status === 'PENDING' || doc.status === 'PROCESSING') counts.PROCESSING += 1;
+    if (doc.status === 'FAILED' || doc.status === 'EXTRACTION_FAILED') counts.FAILED += 1;
+  }
+
+  return counts;
+}
+
+export type DocumentSortOrder = 'newest' | 'oldest';
+
+export function sortDocuments(
+  documents: DocumentItem[],
+  sortOrder: DocumentSortOrder,
+): DocumentItem[] {
+  return [...documents].sort((a, b) => {
+    const timeA = Date.parse(a.created_at) || 0;
+    const timeB = Date.parse(b.created_at) || 0;
+    return sortOrder === 'newest' ? timeB - timeA : timeA - timeB;
+  });
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function paginateDocuments<T>(
+  items: T[],
+  requestedPage: number,
+  pageSize: number,
+): PaginatedResult<T> {
+  const totalItems = items.length;
+  const safeSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const start = (currentPage - 1) * safeSize;
+  const sliced = items.slice(start, start + safeSize);
+
+  return {
+    items: sliced,
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex: totalItems === 0 ? 0 : start + 1,
+    endIndex: start + sliced.length,
+  };
+}
+
+export interface ReviewQueueNavigation {
+  items: DocumentItem[];
+  currentIndex: number;
+  total: number;
+  previousDoc: DocumentItem | null;
+  nextDoc: DocumentItem | null;
+}
+
+export function getReviewQueueNavigation(
+  documents: DocumentItem[],
+  activeDocumentId: string,
+): ReviewQueueNavigation {
+  const items = documents.filter((doc) => doc.status === 'COMPLETED');
+  const currentIndex = items.findIndex((doc) => doc.id === activeDocumentId);
+  const total = items.length;
+
+  const previousDoc = currentIndex > 0 ? items[currentIndex - 1] : null;
+  const nextDoc =
+    currentIndex === -1
+      ? items[0] ?? null
+      : currentIndex < total - 1
+        ? items[currentIndex + 1]
+        : null;
+
+  return {
+    items,
+    currentIndex,
+    total,
+    previousDoc,
+    nextDoc,
+  };
 }
