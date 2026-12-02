@@ -3,6 +3,7 @@
 # ==============================================================================
 
 COMPOSE_FILE := infra/docker-compose.yml
+UPGRADE_STAMP ?= $(shell date -u +%F)
 # --env-file .env: o compose resolve .env relativo a infra/, entao apontamos a raiz explicitamente
 DOCKER_COMPOSE := docker compose --env-file .env -f $(COMPOSE_FILE)
 
@@ -129,8 +130,8 @@ resilience:
 	bash scripts/resilience_test.sh
 
 scan:
-	docker build -q -f infra/Dockerfile.backend --target runtime -t scan/backend:local .
-	docker build -q -f infra/Dockerfile.frontend --target production -t scan/frontend:local .
+	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.backend --target runtime -t scan/backend:local .
+	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.frontend --target production -t scan/frontend:local .
 	for image in scan/backend:local scan/frontend:local; do docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $$image; done
 
 eval-baseline:

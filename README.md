@@ -45,7 +45,7 @@ make docs
 ```mermaid
 flowchart TD
     subgraph Frontend["Camada de Apresentação"]
-        UI["React 18 SPA (Vite / TypeScript / Tailwind)"]
+        UI["React 19 SPA (Vite / TypeScript / Tailwind)"]
         UI_Upload["Ingestão Documental"]
         UI_Checklist["Painel de Checklist"]
         UI_Audit["Trilha de Auditoria"]
@@ -87,7 +87,7 @@ flowchart TD
 
 | Serviço      | Tecnologia                 | Porta Host      | Finalidade                                           |
 | :----------- | :------------------------- | :-------------- | :--------------------------------------------------- |
-| **frontend** | React 18 / Vite / Tailwind | `5173`          | Interface web para analistas de crédito do BNDES     |
+| **frontend** | React 19 / Vite / Tailwind 4 | `5173`          | Interface web para analistas de crédito do BNDES     |
 | **backend**  | FastAPI / Python 3.11      | `8000`          | API RESTful, ingestão e motor de conformidade        |
 | **worker**   | Celery 5 / Python 3.11     | -               | Execução assíncrona de OCR, extração e regras de IA  |
 | **postgres** | PostgreSQL 16 Alpine       | `5432`          | Banco relacional para laudos, documentos e auditoria |
@@ -130,7 +130,7 @@ conformia-platform/
 │   ├── src/
 │   │   ├── services/api.ts       # Cliente Axios fortemente tipado
 │   │   ├── App.tsx               # Dashboard institucional com abas operacionais
-│   │   └── main.tsx              # Ponto de entrada React 18
+│   │   └── main.tsx              # Ponto de entrada React 19
 │   ├── package.json              # Dependências e scripts do frontend
 │   └── vite.config.ts            # Configuração do servidor de desenvolvimento Vite
 ├── infra/                        # Infraestrutura conteinerizada oficial

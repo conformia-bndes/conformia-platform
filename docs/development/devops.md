@@ -89,6 +89,9 @@ execução manual e na execução semanal (segunda, 06:00 UTC) tudo roda.
 
 ### Deploy (CD)
 
+A imagem do frontend encaminha `/api/` ao serviço `backend` pela rede do Compose.
+O navegador usa a mesma origem do frontend no perfil de produção.
+
 O estágio de deploy é o `cd.yml`. Quando você mergeia o PR de release do release-please, o
 `release-please.yml` cria a tag `vX.Y.Z` e chama o CD, que constrói as imagens de produção do
 backend (`target: runtime`) e do frontend (`target: production`, Nginx na porta `8080`) **a partir
