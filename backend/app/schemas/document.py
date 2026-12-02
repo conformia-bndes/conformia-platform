@@ -1,9 +1,27 @@
 """Pydantic schemas for Document entities and ingestion responses."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
+from app.schemas.review import ReviewState
 from app.schemas.types import UTCDateTime
 from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.enums import ProcessingStatus
+
+DocumentFilter = Literal[
+    "ALL", "PROCESSING", "FAILED", "NO_REVIEW", "PENDING_CHECK", "RETURNED", "FINAL"
+]
+DocumentOrder = Literal["oldest", "newest"]
+
+
+class QueueDocument(BaseModel):
+    id: str
+    original_filename: str
+
+
+class ReviewQueue(BaseModel):
+    current_index: int
+    total: int
+    previous_doc: Optional[QueueDocument]
+    next_doc: Optional[QueueDocument]
 
 
 class DocumentBase(BaseModel):
@@ -45,6 +63,7 @@ class DocumentListItem(BaseModel):
     id: str = Field(..., description="Identificador unico (UUID) do documento")
     original_filename: str = Field(..., description="Nome original do arquivo")
     status: ProcessingStatus = Field(..., description="Estado do documento")
+    review_state: Optional[ReviewState] = None
     file_size: int = Field(..., ge=0, description="Tamanho em bytes")
     created_at: Optional[UTCDateTime] = Field(default=None, description="Data/hora de envio")
     total_pages: Optional[int] = Field(default=0, description="Total de paginas")
@@ -55,7 +74,9 @@ class DocumentListResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    total: int = Field(..., ge=0, description="Total de documentos cadastrados")
+    total: int = Field(..., ge=0, description="Total de documentos que atendem aos filtros")
+    counts: Dict[DocumentFilter, int]
+    queue: Optional[ReviewQueue] = None
     items: List[DocumentListItem] = Field(
         default_factory=list, description="Lista paginada de documentos"
     )

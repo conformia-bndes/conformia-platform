@@ -64,6 +64,25 @@ describe('API Service Client Configuration', () => {
     }
   });
 
+  it('passes pagination and filters to the document list', async () => {
+    const original = apiClient.defaults.adapter;
+    const calls: string[] = [];
+    apiClient.defaults.adapter = async (config) => {
+      calls.push(apiClient.getUri(config));
+      return { data: config.responseType === 'blob' ? new Blob(['report']) : {},
+        status: 200, statusText: 'OK', headers: {}, config };
+    };
+    try {
+      await apiService.listDocuments({ skip: 50, limit: 10, search: '001', filter_by: 'RETURNED',
+        order: 'newest', active_document_id: 'doc-001' });
+      const url = new URL(calls[0], 'http://localhost');
+      expect(url.searchParams.get('skip')).toBe('50');
+      expect(url.searchParams.get('filter_by')).toBe('RETURNED');
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
   it('fetches saved compliance results from /api/v1/compliance/results/{id}', async () => {
     let requestedUrl = '';
     const originalAdapter = apiClient.defaults.adapter;

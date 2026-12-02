@@ -1,3 +1,4 @@
+import type { DocumentFilter, DocumentSortOrder } from './presentation';
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -63,6 +64,27 @@ export interface DocumentItem {
   total_pages: number;
   overall_status?: string | null;
   review_state?: ReviewState | null;
+}
+
+export interface DocumentPage {
+  total: number;
+  items: DocumentItem[];
+  counts: Record<DocumentFilter, number>;
+  queue: {
+    current_index: number;
+    total: number;
+    previous_doc: Pick<DocumentItem, 'id' | 'original_filename'> | null;
+    next_doc: Pick<DocumentItem, 'id' | 'original_filename'> | null;
+  } | null;
+}
+
+export interface DocumentQuery {
+  filter_by: DocumentFilter;
+  search: string;
+  order: DocumentSortOrder;
+  skip: number;
+  limit: number;
+  active_document_id?: string;
 }
 
 export interface PageEvidence {
@@ -194,8 +216,8 @@ export const apiService = {
     return res.data;
   },
 
-  async listDocuments(): Promise<{ total: number; items: DocumentItem[] }> {
-    const res = await apiClient.get('/api/v1/documents');
+  async listDocuments(params?: DocumentQuery): Promise<DocumentPage> {
+    const res = await apiClient.get<DocumentPage>('/api/v1/documents', { params });
     return res.data;
   },
 
