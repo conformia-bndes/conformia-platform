@@ -256,6 +256,25 @@ O layout é técnico e aguarda homologação institucional. A exportação não 
 digital ou certificação por órgão externo. Caracteres fora da cobertura da fonte aparecem pelo
 código Unicode entre colchetes.
 
+#### Homologação do laudo pericial (RF11)
+
+O responsável pelo produto no BNDES pode aprovar o modelo técnico existente ou fornecer um
+modelo versionado, em PDF ou formato editável. Registre no aceite da
+[#148](https://github.com/conformia-bndes/conformia-platform/issues/148):
+
+| Decisão | O que registrar |
+| :-- | :-- |
+| Layout institucional | Versão do modelo aprovado, cabeçalho e rodapé, identificação do emissor e elementos visuais obrigatórios. |
+| Metadados e recorte | Campos obrigatórios para auditoria externa e quais dados podem ser entregues a TCU/CGU. O modelo técnico inclui identificação do documento, tipologia, datas, hash de origem quando registrado, resultados, citações paginadas e histórico Maker-Checker. |
+| Assinatura e carimbo | Dispensa formal ou indicação do padrão exigido, quem assina, em qual etapa e como validar a assinatura ou o carimbo. |
+
+Para conferir o modelo, execute `make smoke` em uma instalação isolada e abra o resultado da
+certidão sintética gerada pelo ensaio. Na aplicação, identifique-se como analista de teste e
+selecione **Exportar laudo (PDF)**. Confira o formato aprovado, a correspondência entre PDF, JSON
+e trilha de revisão e a localização das citações no original. Se houver assinatura ou carimbo
+obrigatórios, valide-os com o procedimento aprovado no ambiente de homologação. Registre a
+versão ou o SHA testado e o parecer do responsável na issue.
+
 ## 4. Revisão Humana Maker-Checker (`/compliance/reviews`)
 
 Decisão humana sobre o laudo automatizado (RF09). Um analista propõe (Maker) e **outro**
@@ -303,6 +322,18 @@ A listagem `GET /api/v1/documents/expiring?active_only=true` separa as certidõe
 
 Configure o relay institucional homologado usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`ssl` ou `starttls`), `SMTP_FROM` e `SMTP_TO`. Para autenticação, forneça `SMTP_USERNAME` e `SMTP_PASSWORD` por gestão de segredos. O transporte valida o certificado TLS. O corpo usa somente o identificador técnico, a validade e o estágio.
 
+Para homologar o canal, o responsável pela operação confirma o relay permitido, o remetente,
+uma caixa institucional de teste e o método de autenticação. Se o relay exigir lista de IPs,
+solicite a liberação da saída do worker para o host e a porta do relay. Se usar CA privada, a
+cadeia de confiança deve estar disponível no contêiner antes do teste.
+
+Em homologação, vincule uma certidão sintética com validade dentro da janela a uma
+operação de teste ativa. Aguarde o Beat reservar e despachar o aviso. Confira o estado
+`SENT` em `GET /api/v1/portfolio/deliveries`, o evento de auditoria
+`EXPIRY_ALERT_SENT` e a chegada de uma única mensagem na caixa aprovada após ciclos
+adicionais. Registre o Message-ID ou o protocolo sanitizado, o horário e a confirmação
+do destinatário. O estado `SENT` registra o aceite do relay.
+
 Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. O Celery Beat agenda o despacho dos lotes a cada minuto. O comando manual permite antecipar um lote.
 
 Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições temporárias inequívocas permitem até cinco tentativas com espera progressiva. Se o servidor puder ter aceitado a mensagem antes da perda da conexão ou de uma queda do worker, o envio fica em `UNCERTAIN` para conciliação. Um ADMIN consulta o relay pelo Message-ID e usa `POST /api/v1/portfolio/deliveries/{delivery_id}/resolve` com `{"action":"confirm_sent"}` ou `{"action":"retry"}`. Confirmar o aceite do relay exige evidência do provedor; entrega à caixa postal depende do canal SMTP.
@@ -333,4 +364,37 @@ cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
 com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
 CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
 implementação de seus contratos conveniados. O status de cada consulta e seu
-modo de operação ficam na auditoria, sem CNPJ, token ou resposta bruta.
+modo de operação ficam na auditoria. A consulta RFB em modo `live` devolve
+`provider_environment` (`homologation` ou `production`) e registra o mesmo campo
+nos eventos de solicitação e resultado. Um `request_id` correlaciona os eventos.
+CNPJ, CPF, token e resposta bruta ficam fora da trilha.
+
+### O que habilitar por fonte
+
+| Fonte | Acesso e material de integração |
+| --- | --- |
+| RFB/PGFN · CND | O ponto focal institucional confirma a elegibilidade e o deferimento no Conecta. O gestor indicado assina o Termo de Responsabilidade e gera as chaves com e-CPF ICP-Brasil. A equipe de rede cadastra o IP de saída. O administrador configura no cofre o par de credenciais de cada ambiente e os vínculos dos analistas. Confirme com o provedor os endereços de OAuth e de consulta, a rota liberada e os dados de teste. O produto comercial requer contratação própria, e o adaptador atual usa o contrato Conecta. [Catálogo da CND](https://www.gov.br/conecta/catalogo/apis/consultar-certidao-negativa-de-debito) · [Manual de recepção de dados](https://gerenciador-conecta.readthedocs.io/manual_recebedor_dados.html) · [Serviço comercial](https://www.gov.br/pt-br/servicos/obter-solucao-de-consulta-de-dados-de-certidao-negativa-de-debito-cnd) |
+| CGU · CEIS e CNEP | O titular autorizado solicita o token via gov.br e o recebe no e-mail cadastrado. A implantação lê o segredo `CGU_API_KEY` do cofre. Confirme com a instituição quais casos podem ser consultados para validar os dois registros. [Cadastro da chave](https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email) · [OpenAPI da CGU](https://api.portaldatransparencia.gov.br/) |
+| CAIXA · CRF/FGTS | A CAIXA publica o portal manual e prevê consulta por convênio. Obtenha a concessão institucional e o contrato técnico específico da consulta de regularidade/CRF, com endpoints, autenticação, estados de negócio e casos de homologação. [Manual da CAIXA, seção 2.5](https://www.caixa.gov.br/Downloads/fgts-manuais-e-cartilhas-operacionais/Manual_de_Regularidade_do_Empregador_v19.pdf#page=8) · [Portal do CRF](https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf) |
+| TST · CNDT | O TST publica a emissão e a validação pelo portal. O ponto focal precisa obter do TST a confirmação do canal autorizado de integração, a especificação e as condições de homologação. Se o TST oferecer apenas o portal para o caso de uso, cabe ao responsável do produto aprovar a verificação manual e registrar a mudança de escopo. [Portal da CNDT](https://cndt-certidao.tst.jus.br/) |
+| Juntas Comerciais · Registros mercantis | O responsável do produto define as UFs e os atos ou dados a consultar. Para cada fonte, obtenha a anuência da Junta, o credenciamento e o instrumento aplicável. Solicite as rotas, os campos autorizados, a autenticação e os exemplos de homologação. [Acordos de cooperação técnica do MEMP](https://www.gov.br/memp/pt-br/acesso-a-informacao/instrumento-e-parcerias/acordos-de-cooperacao-tecnica-acts) · [Protocolo do DREI](https://www.gov.br/empresas-e-negocios/pt-br/drei/legislacao/protocolo-de-recursos-oficios-e-consultas-ao-drei) |
+
+O fluxo atual de consultas usa CNPJs numéricos. Para homologar a cobertura de CNPJs
+alfanuméricos, obtenha a especificação atualizada e um caso autorizado de teste de cada
+fonte que usa o identificador. [Comunicado da Receita Federal sobre a primeira emissão](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/julho/receita-federal-gera-o-primeiro-cnpj-em-formato-alfanumerico)
+
+### Evidência de homologação
+
+1. Registre o protocolo de habilitação, os ambientes liberados e o responsável
+   por cada fonte. A autorização e o material de acesso devem permanecer no
+   ambiente institucional.
+2. A equipe de infraestrutura valida o destino e o IP de saída, a política de
+   TLS 1.3 (RNF01) e a hospedagem e o processamento no Brasil (RNF05) no ambiente
+   de homologação do BNDES.
+3. Com os casos autorizados, verifique a observação esperada, a indisponibilidade
+   e a revisão humana. Para RFB, cubra a autorização explícita de emissão e, se
+   o cenário de teste estiver disponível, a continuação de uma consulta pendente.
+   Para a CGU, confira CEIS e CNEP.
+4. Registre a fonte, o ambiente, a versão, a data, o `request_id`, o resultado
+   sanitizado e o aceite do responsável. Preserve credenciais, documentos e
+   respostas integrais fora da issue.

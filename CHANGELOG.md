@@ -5,6 +5,13 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.3](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.2...v1.1.3) (2026-12-02)
+
+
+### Corrigido
+
+* **rf13:** identifique o ambiente da RFB e documente os aceites ([f9b311b](https://github.com/conformia-bndes/conformia-platform/commit/f9b311ba927abef0c32b1c1b54888ccbeb05e72d))
+
 ## [1.1.2](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.1...v1.1.2) (2026-12-02)
 
 

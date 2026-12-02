@@ -93,7 +93,7 @@ SHA validado pelo gate do CD antes da publicação das imagens no GHCR.
 | Laudo PDF | [#234](https://github.com/conformia-bndes/conformia-platform/pull/234) | Layout, metadados obrigatórios e decisão sobre assinatura aprovados pelo responsável do produto. |
 | Indicadores | [#233](https://github.com/conformia-bndes/conformia-platform/pull/233) | Definição de representatividade do acervo real pelo responsável, importação dos agregados e conferência dos indicadores com a origem. |
 | Fontes governamentais | [#235](https://github.com/conformia-bndes/conformia-platform/pull/235) | Convênio e validação por fonte, incluindo Caixa, TST e a abrangência das Juntas por UF. |
-| Alertas da carteira | [#224](https://github.com/conformia-bndes/conformia-platform/pull/224) | Mensagem disparada pelo agendamento em ambiente homologado e recebida no destinatário institucional aprovado. |
+| Alertas da carteira | [#224](https://github.com/conformia-bndes/conformia-platform/pull/224) | Na v1.1.2, o Beat e o worker enviaram uma única mensagem por TLS a um relay local de teste e registraram `SENT` e a auditoria. Falta repetir o [roteiro RF14](../development/api-reference.md#carteira-e-alertas-de-vencimento-rf14) com a caixa institucional aprovada e confirmar o recebimento. |
 | Revalidação periódica | [#232](https://github.com/conformia-bndes/conformia-platform/pull/232) | Revalidação da carteira ativa, corrida concorrente, reentrega, preservação das decisões anteriores e orçamento documentado. |
 
 Para solicitar um documento público preexistente do BNDES, consulte o
