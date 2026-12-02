@@ -218,6 +218,17 @@ services:
       start_period: 30s
 
   # ============================================================================
+  # Agendamento de revalidacoes e alertas. Agenda local descartavel; reservas ficam no banco.
+  celery-beat:
+    <<: *backend
+    command: ["celery", "-A", "app.core.celery_app.celery", "beat", "--loglevel=info",
+              "--schedule=/tmp/portfolio.schedule", "--pidfile=/tmp/portfolio-beat.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tmp/portfolio-beat.pid && kill -0 $$(cat /tmp/portfolio-beat.pid)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   # Frontend SPA - React 18 + Vite + Tailwind CSS
   # ============================================================================
   frontend:

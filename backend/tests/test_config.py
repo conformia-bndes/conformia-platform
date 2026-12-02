@@ -98,6 +98,24 @@ def test_debug_is_allowed_outside_production(clean_security_env):
     assert Settings(_env_file=None, ENVIRONMENT="development", DEBUG=True, **VALID).DEBUG is True
 
 
+def test_expiry_alert_days_defaults_to_30(monkeypatch):
+    """RF14 (#151): antecedencia padrao dos alertas de vencimento."""
+    monkeypatch.delenv("EXPIRY_ALERT_DAYS", raising=False)
+    assert Settings(_env_file=None, **VALID).EXPIRY_ALERT_DAYS == 30
+
+
+@pytest.mark.parametrize("value", [1, 365])
+def test_expiry_alert_days_accepts_the_documented_range(value):
+    assert Settings(_env_file=None, EXPIRY_ALERT_DAYS=value, **VALID).EXPIRY_ALERT_DAYS == value
+
+
+@pytest.mark.parametrize("value", [0, -5, 366])
+def test_expiry_alert_days_out_of_range_is_rejected(value):
+    with pytest.raises(ValidationError) as exc:
+        Settings(_env_file=None, EXPIRY_ALERT_DAYS=value, **VALID)
+    assert "EXPIRY_ALERT_DAYS" in str(exc.value)
+
+
 @pytest.mark.parametrize("value", ["prod", "staging", "Production", ""])
 def test_unknown_environment_is_rejected(clean_security_env, value):
     """Um erro de digitacao nao pode virar um ambiente sem as protecoes de producao."""

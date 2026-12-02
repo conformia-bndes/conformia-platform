@@ -248,6 +248,12 @@ jobs:
       - name: Gate de regressao contra a linha de base
         run: uv run python evals/compare_baseline.py reports/eval_report.json
 
+      - name: Benchmark do pipeline PDF e OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-por
+          uv run python evals/eval_pdfs.py --json-report reports/pdf_eval_report.json
+
       - name: Publicar relatorios
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

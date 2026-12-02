@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import unicodedata
-from typing import Callable, Dict, Any, List, Optional, Tuple
+from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
 from app.ai.llm_client import MakerCheckerValidator
 from app.idp.parser import scan_validity_dates
@@ -15,6 +15,12 @@ logger = logging.getLogger(__name__)
 
 # Categorias cujas certidoes so comprovam regularidade dentro do prazo de validade.
 VALIDITY_REQUIRED_CATEGORIES = ("FISCAL", "TRABALHISTA")
+
+
+def rule_requires_validity(rule: Dict[str, Any]) -> bool:
+    """Criterio unico de 'regra exige data de validade' (motor de regras e alertas RF14)."""
+    return bool(rule.get("requires_validity", rule.get("category") in VALIDITY_REQUIRED_CATEGORIES))
+
 
 # Prefixos imediatos que negam um termo impeditivo positivo (ex.: "NAO CONSTAM DEBITOS").
 _NEGATION_PREFIX_RE = re.compile(
@@ -40,6 +46,12 @@ def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
     return overall_status, round(score, 2)
 
 
+class RuleChecker(Protocol):
+    def evaluate_rule(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+        """Avalia a etapa semantica ou determina a necessidade de revisao manual."""
+        ...
+
+
 class RulesEngine:
     """
     Motor de regras deterministicas e hibridas:
@@ -51,7 +63,7 @@ class RulesEngine:
     def __init__(
         self,
         rules_file: Optional[str] = None,
-        maker_checker: Optional[MakerCheckerValidator] = None,
+        maker_checker: Optional[RuleChecker] = None,
         today: Callable[[], date] = date.today,
     ):
         self.rules_file = self._resolve_rules_file(rules_file)
@@ -458,9 +470,7 @@ class RulesEngine:
         # 3. Verificacao de validade temporal (fonte unica com parser IDP; AGENTS.md diretriz 1).
         # Qualquer data vencida reprova; multiplas datas vigentes distintas, datas impossiveis
         # ou ausencia de validade (quando exigida) encaminham para revisao manual.
-        requires_validity = rule.get(
-            "requires_validity", rule.get("category") in VALIDITY_REQUIRED_CATEGORIES
-        )
+        requires_validity = rule_requires_validity(rule)
         validity_scan = scan_validity_dates(full_text)
         today = self._today()
         expired_dates = [d for d in validity_scan.valid_dates if d < today]

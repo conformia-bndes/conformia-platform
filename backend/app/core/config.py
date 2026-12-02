@@ -1,6 +1,7 @@
 """Application configuration module using pydantic-settings."""
 
 import json
+import re
 from functools import lru_cache
 from typing import Annotated, List, Literal, Union
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
@@ -187,6 +188,29 @@ class Settings(BaseSettings):
     # Prazo maximo para documento em PROCESSING antes de expirar para EXTRACTION_FAILED
     # (deve superar task_time_limit=600s do worker Celery).
     PROCESSING_TIMEOUT_SECONDS: int = Field(default=900, ge=30)
+    # RF14 (#151): antecedencia, em dias, para listar e avisar certidoes proximas do vencimento.
+    EXPIRY_ALERT_DAYS: int = Field(default=30, ge=1, le=365)
+    PORTFOLIO_BATCH_SIZE: int = Field(default=50, ge=1, le=200)
+    EXPIRY_CHANNEL: Literal["log", "smtp"] = "log"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = Field(default=465, ge=1, le=65535)
+    SMTP_TLS: Literal["ssl", "starttls"] = "ssl"
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
+    SMTP_FROM: str = ""
+    SMTP_TO: str = ""
+
+    @model_validator(mode="after")
+    def validate_smtp(self) -> "Settings":
+        if self.EXPIRY_CHANNEL == "smtp":
+            if not self.SMTP_HOST or any(c.isspace() for c in self.SMTP_HOST):
+                raise ValueError("SMTP exige um servidor valido.")
+            mailbox = r"[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+            if not all(re.fullmatch(mailbox, v) for v in (self.SMTP_FROM, self.SMTP_TO)):
+                raise ValueError("SMTP exige remetente e destinatario institucionais validos.")
+            if bool(self.SMTP_USERNAME) != bool(self.SMTP_PASSWORD.get_secret_value()):
+                raise ValueError("Configure usuario e senha SMTP em conjunto.")
+        return self
 
     # IA e Avaliações Semânticas (LLM)
     GOVERNMENT_CONNECTOR_MODE: Literal["disabled", "sandbox", "live"] = "disabled"
