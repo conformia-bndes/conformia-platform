@@ -1,26 +1,7 @@
-import {
-  RefreshCw,
-  UploadCloud,
-  ListFilter,
-  History,
-  BellRing,
-  ChartNoAxesColumn,
-  Landmark,
-  KeyRound,
-} from 'lucide-react';
+import { KeyRound, RefreshCw } from 'lucide-react';
 import { HealthResponse } from '../services/api';
+import { MODULES, type ActiveTab } from '../services/navigation';
 import logoBndesConformia from '../assets/logo-bndes-conformia.svg';
-
-const MODULES = [
-  { id: 'upload', label: 'Ingestão Documental', Icon: UploadCloud },
-  { id: 'checklist', label: 'Checklist de Regras', Icon: ListFilter },
-  { id: 'alerts', label: 'Alertas e carteira', Icon: BellRing },
-  { id: 'government', label: 'Fontes oficiais', Icon: Landmark },
-  { id: 'analytics', label: 'Indicadores', Icon: ChartNoAxesColumn },
-  { id: 'audit', label: 'Trilha de Auditoria', Icon: History },
-] as const;
-
-export type ActiveTab = typeof MODULES[number]['id'];
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -90,6 +71,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenApiKeyModal}
+                aria-haspopup="dialog"
                 title={
                   apiKeyLabel
                     ? `Chave de sessão ativa (${apiKeyLabel}). Clique para alterar ou remover.`
@@ -144,7 +126,7 @@ export function Header({
       </div>
 
       {/* Barra de Navegação Institucional em Azul 1 (#004A8F) */}
-      <div className="bg-bndes-blue text-white">
+      <nav aria-label="Navegação principal" className="bg-bndes-blue text-white">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div
             role="tablist"
@@ -158,7 +140,7 @@ export function Header({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === id}
-                aria-controls={`panel-${id}`}
+                aria-controls="module-panel"
                 tabIndex={activeTab === id ? 0 : -1}
                 onClick={() => onTabChange(id)}
                 onKeyDown={(event) => {
@@ -188,7 +170,7 @@ export function Header({
             ))}
           </div>
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

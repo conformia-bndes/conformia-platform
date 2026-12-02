@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
+import { RefreshCw, ChevronDown } from 'lucide-react';
 import { AuditLogItem } from '../services/api';
 import { presentAuditAction, presentAuditEntity } from '../services/presentation';
 
@@ -87,18 +87,14 @@ export function AuditTrailTab({ auditLogs, loadingAudit, onRefreshAudit }: Audit
                             className="inline-flex items-center space-x-1 px-2.5 py-1 rounded border border-bndes-border bg-bndes-surface-muted hover:bg-bndes-blue-tint text-bndes-blue font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                           >
                             <span>{isExpanded ? 'Ocultar' : 'Ver detalhes'}</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                            )}
+                            <ChevronDown className="audit-chevron w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
                       {isExpanded && (
                         <tr className="bg-bndes-bg/80">
                           <td colSpan={5} className="px-6 py-4">
-                            <pre className="p-3 rounded bg-white border border-bndes-border text-xs font-mono text-bndes-ink overflow-x-auto whitespace-pre-wrap break-all">
+                            <pre className="detail-enter p-3 rounded bg-white border border-bndes-border text-xs font-mono text-bndes-ink overflow-x-auto whitespace-pre-wrap break-all">
                               {JSON.stringify(log.details, null, 2)}
                             </pre>
                           </td>

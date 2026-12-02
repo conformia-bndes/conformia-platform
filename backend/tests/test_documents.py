@@ -516,7 +516,7 @@ def test_get_document_file_returns_404_for_missing_doc(client):
     assert response.status_code == 404
 
 
-def test_get_document_file_returns_503_when_storage_fails(client, db_session, monkeypatch):
+def test_get_document_file_returns_503_when_storage_fails(client, db_session, monkeypatch, caplog):
     """Falha do MinIO ao buscar /file retorna 503 sem vazar detalhes internos."""
     doc_id = "doc-file-minio-fail"
     doc = Document(
@@ -540,3 +540,8 @@ def test_get_document_file_returns_503_when_storage_fails(client, db_session, mo
     response = client.get(f"/api/v1/documents/{doc_id}/file")
     assert response.status_code == 503
     assert "minio_interno_indisponivel" not in response.text
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "app.api.v1.endpoints.documents"
+    ] == ["Falha ao recuperar PDF do MinIO: failure_type=ConnectionError"]
