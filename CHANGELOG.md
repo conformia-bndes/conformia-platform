@@ -5,6 +5,74 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.0](https://github.com/conformia-bndes/conformia-platform/compare/v1.0.0...v1.1.0) (2026-12-02)
+
+
+### Adicionado
+
+* **alertas:** vincular certidoes a carteira e entregar avisos SMTP ([1fd4e8e](https://github.com/conformia-bndes/conformia-platform/commit/1fd4e8e3895448bfdca4c4f35a89698305b9299e))
+* **analytics:** mostre indicadores medidos de qualidade ([0f6399f](https://github.com/conformia-bndes/conformia-platform/commit/0f6399ffd5f201caf65732e6200361b9819a18b1))
+* **analytics:** mostre indicadores medidos de qualidade ([9faeee4](https://github.com/conformia-bndes/conformia-platform/commit/9faeee4c3f8cf41302f027bc4e36c35b27b4aca1))
+* **api:** alertas de vencimento de certidoes (RF14) ([18aac43](https://github.com/conformia-bndes/conformia-platform/commit/18aac43cc920f4bf6b610abffe744b8a22a4ef12))
+* **api:** listar certidoes proximas do vencimento e emitir avisos provisorios (RF14) ([67ac55b](https://github.com/conformia-bndes/conformia-platform/commit/67ac55b38e8555a5366e1eefcd7afe3e3650880b))
+* **backend:** endpoint de leitura inline do PDF original no MinIO ([b03f94d](https://github.com/conformia-bndes/conformia-platform/commit/b03f94d013de78f55697e05976908f883d19bc13))
+* **config:** adicionar EXPIRY_ALERT_DAYS para alertas de vencimento ([3258361](https://github.com/conformia-bndes/conformia-platform/commit/3258361b96c4bb6a50ad870ef5e6621ee21eeb18))
+* **connectors:** integre contratos oficiais de RFB e CGU ([2b7c426](https://github.com/conformia-bndes/conformia-platform/commit/2b7c426dbfce5d712db02f33adffc0e0d8644725))
+* **connectors:** integre contratos oficiais de RFB e CGU ([b7c34e9](https://github.com/conformia-bndes/conformia-platform/commit/b7c34e9d1af681cbcc6e2529bf37df0d956fd385))
+* **frontend:** anime transições e respeite o movimento reduzido ([df48458](https://github.com/conformia-bndes/conformia-platform/commit/df484582ea3a18f2d5ce542fa7ec8b01d21c9dbb))
+* **frontend:** autenticacao no upload, paginacao e ordenacao da lista ([210dcd0](https://github.com/conformia-bndes/conformia-platform/commit/210dcd0279efb7896edc794c1d43ef2bf76d47c0))
+* **frontend:** exportacao do laudo oficial em PDF com layout A4 de auditoria ([183a9d4](https://github.com/conformia-bndes/conformia-platform/commit/183a9d4465a4b17f02b4eeaa668ba5497072886a))
+* **frontend:** melhore navegação e carregue módulos sob demanda ([5423d94](https://github.com/conformia-bndes/conformia-platform/commit/5423d94cf99552b30a84fd5f7899d87255b0cf3d))
+* **frontend:** navegacao sequencial anterior e proximo na fila de revisao ([f1da689](https://github.com/conformia-bndes/conformia-platform/commit/f1da689a50db0037a8a4ab858fec45e894a54c84))
+* **frontend:** pagina dedicada para resultado da avaliacao com retorno a lista ([32d16e6](https://github.com/conformia-bndes/conformia-platform/commit/32d16e66fd3530ad81c9de5345eefad3819aed84))
+* **frontend:** polling de revisao humana e filtros na lista de documentos ([1cc0fcb](https://github.com/conformia-bndes/conformia-platform/commit/1cc0fcb5d8d73b2b0361ed50942f47b345799ba3))
+* **frontend:** visualizador de PDF lado a lado com salto de pagina e status no cabecalho ([7b3da96](https://github.com/conformia-bndes/conformia-platform/commit/7b3da96bdf35026e772d7ca950653ceb8dbe30dd))
+* **frontend:** visualizador PDF.js protegido com destaque de citacoes e modo modal ([610d939](https://github.com/conformia-bndes/conformia-platform/commit/610d9398f81926d07b34536a7bcf34e5113d5c1b))
+* **portfolio:** agende revalidações diárias com Celery Beat ([00244ba](https://github.com/conformia-bndes/conformia-platform/commit/00244ba4b8dacf66a99660f1609cc371e7410bc9))
+* **portfolio:** agende revalidações diárias com Celery Beat ([3d42941](https://github.com/conformia-bndes/conformia-platform/commit/3d429412563b3be74e3fdbf760a4b1759a66336c))
+* **portfolio:** disponibilize alertas e carteira na navegação ([7140763](https://github.com/conformia-bndes/conformia-platform/commit/7140763a53f61d56b50f074f5455ab164d31781e))
+* **release:** promova a entrega pós-MVP verificada ([56f91c4](https://github.com/conformia-bndes/conformia-platform/commit/56f91c4f08571c4228b9060411243f243bf31215))
+* **report:** exporte o laudo técnico em PDF ([0429411](https://github.com/conformia-bndes/conformia-platform/commit/0429411db0dd5c2d6a0e3b627c9626dcbdaae167))
+* **report:** exporte o laudo técnico em PDF ([2bbee26](https://github.com/conformia-bndes/conformia-platform/commit/2bbee267fa2bac4b121b6941970504123abe7ee7))
+* **review:** complete a fila de revisão e a exibição do PDF original ([2e1616c](https://github.com/conformia-bndes/conformia-platform/commit/2e1616c629b54714f262c01b67678959b29afefa))
+
+
+### Corrigido
+
+* **analytics:** alinhe erros de período ao OpenAPI ([4c55686](https://github.com/conformia-bndes/conformia-platform/commit/4c5568681fcc22b5dfcd00da51d2d5443b4cac8a))
+* **connectors:** declare erros de negócio no OpenAPI ([9b5d108](https://github.com/conformia-bndes/conformia-platform/commit/9b5d1082ececdb43ba6874d925a2324bf8755f76))
+* **deploy:** sirva SPA e API na mesma origem ([8eb9cd9](https://github.com/conformia-bndes/conformia-platform/commit/8eb9cd9d05bdbc97e8e85612460baed01c8edfcb))
+* **deploy:** sirva SPA e API na mesma origem ([15a49a3](https://github.com/conformia-bndes/conformia-platform/commit/15a49a3d90302fc715a08a92cd84d6c1db7d9c28))
+* **deps:** atualize dependências transitivas do frontend ([13c525d](https://github.com/conformia-bndes/conformia-platform/commit/13c525dbe4a1001e4c613ee058356c929dbf1bfe))
+* **frontend:** atualizar cross-spawn para corrigir vulnerabilidade critica no npm audit ([7565573](https://github.com/conformia-bndes/conformia-platform/commit/7565573a0f43dc8a49070faf7e01163f94f85e63))
+* **frontend:** exibir laudo salvo via GET results quando verify retorna 409 ([026444e](https://github.com/conformia-bndes/conformia-platform/commit/026444e8c0ccb378c52f97d29b299e41ed815e0b))
+* **frontend:** toast flutuante animado no topo e protecao de verificacao ([70df77a](https://github.com/conformia-bndes/conformia-platform/commit/70df77a1654b23afa3d993b94f86951b22e1540c))
+* **pdf:** torne a página navegável por teclado e leitor de tela ([0ef678a](https://github.com/conformia-bndes/conformia-platform/commit/0ef678ae15b1d93e69a19efe0a0ebc5c7885bd47))
+* **release:** corrija a segurança e finalize a interface ([1c105fc](https://github.com/conformia-bndes/conformia-platform/commit/1c105fc60af7c5f5e0a5da73899c74bb7c69db4b))
+* **review:** filtre e pagine toda a fila documental ([dfb54f6](https://github.com/conformia-bndes/conformia-platform/commit/dfb54f6d913bb77102bdf1044dc45e32a25b2445))
+* **review:** mantenha o foco no visualizador PDF modal ([e1cc4b7](https://github.com/conformia-bndes/conformia-platform/commit/e1cc4b77db939f57e7b73fc6db1eb1fcc7d836c1))
+* **review:** mantenha o foco no visualizador PDF modal ([c61814b](https://github.com/conformia-bndes/conformia-platform/commit/c61814b0b6cb51fa733abc35fd94d163296dcdf2))
+* **security:** proteja segmentos de rota e registros de PDF ([25d836a](https://github.com/conformia-bndes/conformia-platform/commit/25d836a50662cb83b883a3e942c0dfb97c06916b))
+
+
+### Desempenho
+
+* **frontend:** pré-comprima os arquivos estáticos ([76b5ec6](https://github.com/conformia-bndes/conformia-platform/commit/76b5ec63dc0c34fae0b8cc3279a2d6ea72430922))
+
+
+### Refatoracao
+
+* **rules:** extrair rule_requires_validity como criterio unico de validade ([26dcb32](https://github.com/conformia-bndes/conformia-platform/commit/26dcb323778260b9db3008e4b3f3f4d29f3cd36b))
+
+
+### Documentacao
+
+* alinhe guia rápido e referência à API atual ([735408e](https://github.com/conformia-bndes/conformia-platform/commit/735408e52ad9850d6c648744c4cd003f391f3e74))
+* alinhe guia rápido e referência à API atual ([3035549](https://github.com/conformia-bndes/conformia-platform/commit/3035549574daee43674349ed23df172e5e530c3a))
+* **delivery:** registre aceites e verificação da release ([2755dab](https://github.com/conformia-bndes/conformia-platform/commit/2755dabb30a22a90b9ce5b44a7b245555dddf7f3))
+* **delivery:** registre aceites e verificação da release ([3d3a64a](https://github.com/conformia-bndes/conformia-platform/commit/3d3a64af0fe5dadec8054ff1557ff3486f446325))
+* **samples:** adicionar CND Federal realista de 2 paginas ([b30c1a9](https://github.com/conformia-bndes/conformia-platform/commit/b30c1a92d574e4e8f681813a4520ba01ff7023fb))
+
 ## [1.0.0](https://github.com/conformia-bndes/conformia-platform/compare/v1.0.0-rc.1...v1.0.0) (2026-11-29)
 
 
