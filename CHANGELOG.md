@@ -5,6 +5,13 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.1](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.0...v1.1.1) (2026-12-02)
+
+
+### Documentacao
+
+* **demo:** publique a demonstração no Firebase Spark ([2634be8](https://github.com/conformia-bndes/conformia-platform/commit/2634be83ad8d5ce6fd7f5370fe0e08cc252b8436))
+
 ## [1.1.0](https://github.com/conformia-bndes/conformia-platform/compare/v1.0.0...v1.1.0) (2026-12-02)
 
 
