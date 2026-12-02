@@ -364,4 +364,33 @@ cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
 com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
 CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
 implementação de seus contratos conveniados. O status de cada consulta e seu
-modo de operação ficam na auditoria, sem CNPJ, token ou resposta bruta.
+modo de operação ficam na auditoria. A consulta RFB em modo `live` devolve
+`provider_environment` (`homologation` ou `production`) e registra o mesmo campo
+nos eventos de solicitação e resultado. Um `request_id` correlaciona os eventos.
+CNPJ, CPF, token e resposta bruta ficam fora da trilha.
+
+### O que habilitar por fonte
+
+| Fonte | Acesso e material de integração |
+| --- | --- |
+| RFB/PGFN · CND | O ponto focal institucional confirma a elegibilidade e o deferimento no Conecta. O gestor indicado assina o Termo de Responsabilidade e gera as chaves com e-CPF ICP-Brasil. A equipe de rede cadastra o IP de saída. O administrador configura no cofre o par de credenciais de cada ambiente e os vínculos dos analistas. Confirme com o provedor os endereços de OAuth e de consulta, a rota liberada e os dados de teste. O produto comercial requer contratação própria, e o adaptador atual usa o contrato Conecta. [Catálogo da CND](https://www.gov.br/conecta/catalogo/apis/consultar-certidao-negativa-de-debito) · [Manual de recepção de dados](https://gerenciador-conecta.readthedocs.io/manual_recebedor_dados.html) · [Serviço comercial](https://www.gov.br/pt-br/servicos/obter-solucao-de-consulta-de-dados-de-certidao-negativa-de-debito-cnd) |
+| CGU · CEIS e CNEP | O titular autorizado solicita o token via gov.br e o recebe no e-mail cadastrado. A implantação lê o segredo `CGU_API_KEY` do cofre. Confirme com a instituição quais casos podem ser consultados para validar os dois registros. [Cadastro da chave](https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email) · [OpenAPI da CGU](https://api.portaldatransparencia.gov.br/) |
+| CAIXA · CRF/FGTS | A CAIXA publica o portal manual e prevê consulta por convênio. Obtenha a concessão institucional e o contrato técnico específico da consulta de regularidade/CRF, com endpoints, autenticação, estados de negócio e casos de homologação. [Manual da CAIXA, seção 2.5](https://www.caixa.gov.br/Downloads/fgts-manuais-e-cartilhas-operacionais/Manual_de_Regularidade_do_Empregador_v19.pdf#page=8) · [Portal do CRF](https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf) |
+| TST · CNDT | O TST publica a emissão e a validação pelo portal. O ponto focal precisa obter do TST a confirmação do canal autorizado de integração, a especificação e as condições de homologação. Se o TST oferecer apenas o portal para o caso de uso, cabe ao responsável do produto aprovar a verificação manual e registrar a mudança de escopo. [Portal da CNDT](https://cndt-certidao.tst.jus.br/) |
+| Juntas Comerciais · Registros mercantis | O responsável do produto define as UFs e os atos ou dados a consultar. Para cada fonte, obtenha a anuência da Junta, o credenciamento e o instrumento aplicável. Solicite as rotas, os campos autorizados, a autenticação e os exemplos de homologação. [Acordos de cooperação técnica do MEMP](https://www.gov.br/memp/pt-br/acesso-a-informacao/instrumento-e-parcerias/acordos-de-cooperacao-tecnica-acts) · [Protocolo do DREI](https://www.gov.br/empresas-e-negocios/pt-br/drei/legislacao/protocolo-de-recursos-oficios-e-consultas-ao-drei) |
+
+### Evidência de homologação
+
+1. Registre o protocolo de habilitação, os ambientes liberados e o responsável
+   por cada fonte. A autorização e o material de acesso devem permanecer no
+   ambiente institucional.
+2. A equipe de infraestrutura valida o destino e o IP de saída, a política de
+   TLS 1.3 (RNF01) e a hospedagem e o processamento no Brasil (RNF05) no ambiente
+   de homologação do BNDES.
+3. Com os casos autorizados, verifique a observação esperada, a indisponibilidade
+   e a revisão humana. Para RFB, cubra a autorização explícita de emissão e, se
+   o cenário de teste estiver disponível, a continuação de uma consulta pendente.
+   Para a CGU, confira CEIS e CNEP.
+4. Registre a fonte, o ambiente, a versão, a data, o `request_id`, o resultado
+   sanitizado e o aceite do responsável. Preserve credenciais, documentos e
+   respostas integrais fora da issue.

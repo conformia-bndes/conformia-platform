@@ -1,8 +1,14 @@
 import json
+from uuid import uuid4
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
+from app.core.config import ApiUser, settings
+from app.core.security import hash_api_key
+from app.db.models.compliance import AuditLog
+from app.db.models.document import Document
 from app.services.government_connectors import CguConnector, RfbConnector, SourceUnavailable
 
 
@@ -97,3 +103,81 @@ def test_cgu_refuses_records_from_another_company():
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(SourceUnavailable):
             CguConnector(client, "fixture-only").lookup("12345678000190")
+
+
+@pytest.mark.parametrize(
+    ("mode", "environment", "expected_observation"),
+    [
+        ("live", "homologation", "certificate_reported"),
+        ("live", "production", "certificate_reported"),
+        ("sandbox", None, "demonstration"),
+    ],
+)
+def test_lookup_records_provider_environment_in_response_and_audit(
+    client, db_session, monkeypatch, mode, environment, expected_observation
+):
+    key = "fixture-only"
+    user_id = "analista.fixture"
+    monkeypatch.setattr(
+        settings,
+        "API_USERS",
+        [ApiUser(user_id=user_id, role="ANALISTA", key_hash=hash_api_key(key))],
+    )
+    monkeypatch.setattr(settings, "GOVERNMENT_CONNECTOR_MODE", mode)
+    if environment is not None:
+        monkeypatch.setattr(settings, "RFB_CND_ENVIRONMENT", environment)
+    monkeypatch.setattr(settings, "RFB_CND_CLIENT_ID", SecretStr("fixture-only"))
+    monkeypatch.setattr(settings, "RFB_CND_CLIENT_SECRET", SecretStr("fixture-only"))
+    monkeypatch.setattr(settings, "RFB_CND_OAUTH_HOST", "production")
+    monkeypatch.setattr(settings, "RFB_CND_PATH", "certidao")
+    monkeypatch.setattr(
+        settings, "RFB_CND_AUTHORIZED_USERS", SecretStr(json.dumps({user_id: "11144477735"}))
+    )
+
+    def fake_lookup(self, cnpj):
+        assert cnpj == "12345678000190"
+        return "certificate_reported"
+
+    monkeypatch.setattr(RfbConnector, "lookup", fake_lookup)
+    document_id = str(uuid4())
+    db_session.add(
+        Document(
+            id=document_id,
+            filename="sample.pdf",
+            original_filename="sample.pdf",
+            content_type="application/pdf",
+            file_size=1,
+            storage_path="sample.pdf",
+            status="COMPLETED",
+            extracted_text="CNPJ: 12.345.678/0001-90",
+        )
+    )
+    db_session.commit()
+    response = client.post(
+        f"/api/v1/government/rfb/documents/{document_id}",
+        params={"authorize_issuance": "true"},
+        headers={"X-API-Key": f"{user_id}:{key}"},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["observation"] == expected_observation
+    expected = {} if environment is None else {"provider_environment": environment}
+    assert result == {
+        "source": "rfb",
+        "mode": mode,
+        "observation": expected_observation,
+        "manual_review_required": True,
+        **expected,
+    }
+    actions = {
+        row.action: row.details
+        for row in db_session.query(AuditLog).filter_by(entity_id=document_id).all()
+    }
+    requested = actions["GOVERNMENT_LOOKUP_REQUESTED"]
+    assert requested == {
+        "source": "rfb",
+        "mode": mode,
+        "request_id": requested["request_id"],
+        **expected,
+    }
+    assert actions["GOVERNMENT_LOOKUP_RESULT"] == {**result, "request_id": requested["request_id"]}
