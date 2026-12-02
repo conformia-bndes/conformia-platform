@@ -76,7 +76,7 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white rounded-md shadow-(--shadow-bndes-elevated) border border-bndes-border border-t-[3px] border-t-bndes-blue max-w-md w-full overflow-hidden text-bndes-ink">
+      <div className="detail-enter bg-white rounded-md shadow-(--shadow-bndes-elevated) border border-bndes-border border-t-[3px] border-t-bndes-blue max-w-md w-full overflow-hidden text-bndes-ink">
         <div className="px-6 py-4 border-b border-bndes-border flex items-center justify-between bg-bndes-surface-muted/70">
           <div className="flex items-center space-x-2">
             <KeyRound className="w-5 h-5 text-bndes-blue" aria-hidden="true" />

@@ -191,7 +191,8 @@ export function PdfViewerPanel({
 
   useEffect(() => {
     if (highlights.length > 0 && firstHighlightRef.current) {
-      firstHighlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      firstHighlightRef.current.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'center' });
     }
   }, [highlights]);
 
@@ -319,7 +320,7 @@ export function PdfViewerPanel({
       <div className="flex-1 bg-bndes-surface-muted overflow-auto p-4 relative flex justify-center items-start">
         {(loadingDoc || renderingPage) && (
           <div className="sticky top-2 z-20 inline-flex items-center space-x-2 px-3 py-1.5 rounded-full bg-white/95 border border-bndes-border shadow-xs text-xs text-bndes-blue font-medium">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             <span>{loadingDoc ? 'Carregando PDF...' : 'Renderizando página...'}</span>
           </div>
         )}
