@@ -30,6 +30,7 @@ O Conform.IA BNDES endereça esse desafio por meio de:
 A documentação técnica completa, abrangendo especificações de engenharia, matriz de requisitos e Registros de Decisão Arquitetural (ADRs), está publicada no GitHub Pages:
 
 - **Portal de Documentação**: [https://conformia-bndes.github.io/conformia-platform/](https://conformia-bndes.github.io/conformia-platform/)
+- **Demonstração com dados sintéticos**: [Avaliação documental e revisão Maker-Checker](https://conformia-demo-publica.web.app/). Para executar a plataforma completa, siga o [guia do Docker Compose](docs/development/quickstart.md).
 
 Para executar a documentação localmente com recarregamento a quente:
 
