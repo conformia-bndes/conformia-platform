@@ -692,8 +692,7 @@ def get_document_file(document_id: str, db: Session = Depends(get_db)) -> Respon
         pdf_bytes = storage_service.get_file_bytes(object_name)
     except Exception as exc:
         logger.warning(
-            "Falha ao recuperar PDF do MinIO (doc_id=%s): failure_type=%s",
-            document_id,
+            "Falha ao recuperar PDF do MinIO: failure_type=%s",
             type(exc).__name__,
         )
         raise HTTPException(

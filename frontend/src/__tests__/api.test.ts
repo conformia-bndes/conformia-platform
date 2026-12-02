@@ -13,6 +13,21 @@ describe('API Service Client Configuration', () => {
     expect(apiClient.defaults.headers['Content-Type']).toBe('application/json');
   });
 
+  it('rejects malformed resource identifiers before sending a request', async () => {
+    const original = apiClient.defaults.adapter;
+    let sent = false;
+    apiClient.defaults.adapter = async () => { sent = true; throw new Error('Unexpected request'); };
+    try {
+      await expect(apiService.getComplianceResults('documento inválido')).rejects.toThrow('Identificador');
+      await expect(apiService.getDocumentFileBlob('')).rejects.toThrow('Identificador');
+      await expect(apiService.confirmReview('doc-01', 'a'.repeat(37), 'Conferido'))
+        .rejects.toThrow('Identificador');
+      expect(sent).toBe(false);
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
   it('should have valid base URL configured', () => {
     expect(apiClient.defaults.baseURL).toBeDefined();
     expect(typeof apiClient.defaults.baseURL).toBe('string');
