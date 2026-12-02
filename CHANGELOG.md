@@ -5,6 +5,13 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.2](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.1...v1.1.2) (2026-12-02)
+
+
+### Corrigido
+
+* **crf:** interprete a faixa de vigência e a certificação ([6422e0a](https://github.com/conformia-bndes/conformia-platform/commit/6422e0a6e8a169a7f6b4250b733830ee11fa9110))
+
 ## [1.1.1](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.0...v1.1.1) (2026-12-02)
 
 
