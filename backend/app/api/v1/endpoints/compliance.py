@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.db.models.document import Document
 from app.db.models.compliance import ComplianceCheck, AuditLog
-from app.services.compliance_service import evaluate_and_persist
+from app.services.compliance_service import evaluate_and_persist, resolve_document_type
 from app.services.document_recovery import expire_stale_processing_documents
 from app.services.review_service import ReviewConflict
 from app.services.rules_engine import RulesEngine, summarize_statuses
@@ -106,10 +106,13 @@ def get_compliance_results(document_id: str, db: Session = Depends(get_db)):
             detail="Nenhuma verificação de conformidade encontrada para este documento.",
         )
 
+    doc = db.get(Document, document_id)
     overall_status, score = summarize_statuses([c.status for c in checks])
 
     return {
         "document_id": document_id,
+        "document_filename": doc.original_filename if doc else None,
+        "document_type": resolve_document_type(doc) if doc else None,
         "overall_status": overall_status,
         "total_rules": len(checks),
         "evaluated_rules": sum(1 for c in checks if c.status != "NOT_APPLICABLE"),

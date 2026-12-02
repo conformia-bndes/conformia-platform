@@ -1,13 +1,13 @@
-import { useEffect, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect, useState, useCallback } from 'react';
 import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
   MinusCircle,
-  X,
   ChevronDown,
   ChevronUp,
   Quote,
+  FileText,
 } from 'lucide-react';
 import {
   apiService,
@@ -20,23 +20,30 @@ import {
   extractRuleCitations,
   formatRuleEvidenceEntries,
   presentDocumentType,
+  presentReviewSummary,
   presentStatus,
   StatusTone,
   TONE_CLASSES,
 } from '../services/presentation';
+import { createDocumentPoller } from '../services/polling';
 import { PageEvidencesSection } from './PageEvidencesSection';
 import { HumanReviewPanel } from './HumanReviewPanel';
+
+const LazyPdfViewerPanel = lazy(() =>
+  import('./PdfViewerPanel').then((mod) => ({ default: mod.PdfViewerPanel })),
+);
 
 interface ComplianceReportPanelProps {
   report: ComplianceReport;
   apiKeyLabel: string | null;
   onOpenApiKeyModal: () => void;
-  onClose: () => void;
+  onReviewStateChanged?: () => void;
 }
 
 function renderRuleEvidenceSummary(
   evidence: Record<string, unknown> | null | undefined,
   status: string,
+  onOpenPdfPage?: (page: number, highlightText?: string) => void,
 ) {
   const citations = extractRuleCitations(evidence);
   const entries = formatRuleEvidenceEntries(evidence);
@@ -54,9 +61,20 @@ function renderRuleEvidenceSummary(
                 <Quote className="w-3.5 h-3.5 text-bndes-blue mt-0.5 shrink-0" aria-hidden="true" />
                 <p className="text-[11px] font-mono text-bndes-ink break-words">{citation.text}</p>
               </div>
-              <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border">
-                {citation.page !== null ? `Pág. ${citation.page}` : 'Página não informada'}
-              </span>
+              {citation.page !== null && onOpenPdfPage ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPdfPage(citation.page!, citation.text)}
+                  title={`Abrir PDF na página ${citation.page} e destacar trecho`}
+                  className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
+                >
+                  Pág. {citation.page}
+                </button>
+              ) : (
+                <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border">
+                  {citation.page !== null ? `Pág. ${citation.page}` : 'Página não informada'}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -88,7 +106,7 @@ export function ComplianceReportPanel({
   report,
   apiKeyLabel,
   onOpenApiKeyModal,
-  onClose,
+  onReviewStateChanged,
 }: ComplianceReportPanelProps) {
   const [extraction, setExtraction] = useState<ExtractionResult | null | undefined>(undefined);
   const [loadingExtraction, setLoadingExtraction] = useState<boolean>(true);
@@ -98,6 +116,16 @@ export function ComplianceReportPanel({
   const [loadingReview, setLoadingReview] = useState<boolean>(true);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [checksExpanded, setChecksExpanded] = useState<boolean>(true);
+  const [pdfOpen, setPdfOpen] = useState<boolean>(false);
+  const [pdfExpanded, setPdfExpanded] = useState<boolean>(false);
+  const [pdfTargetPage, setPdfTargetPage] = useState<number>(1);
+  const [pdfHighlightText, setPdfHighlightText] = useState<string | null>(null);
+
+  const handleOpenPdfPage = useCallback((page: number, highlightText?: string) => {
+    setPdfTargetPage(Math.max(1, page));
+    setPdfHighlightText(highlightText ?? null);
+    setPdfOpen(true);
+  }, []);
 
   const loadReviewState = useCallback(async () => {
     try {
@@ -105,13 +133,45 @@ export function ComplianceReportPanel({
       setReviewError(null);
       const data = await apiService.getReviewState(report.document_id);
       setReviewState(data);
+      onReviewStateChanged?.();
     } catch (error) {
       setReviewState(null);
       setReviewError(describeApiError(error, 'Não foi possível carregar o estado da revisão humana.'));
     } finally {
       setLoadingReview(false);
     }
-  }, [report.document_id]);
+  }, [report.document_id, onReviewStateChanged]);
+
+  const isPendingCheck = reviewState?.state === 'PENDING_CHECK';
+
+  useEffect(() => {
+    if (!isPendingCheck) return;
+
+    const poller = createDocumentPoller(
+      {
+        poll: () => apiService.getReviewState(report.document_id),
+        onSuccess: (data) => {
+          setReviewState(data);
+          if (data.state !== 'PENDING_CHECK') {
+            onReviewStateChanged?.();
+          }
+        },
+        onStateChange: () => {
+          // Estado de polling silencioso para atualizacao da revisao entre analistas.
+        },
+      },
+      { baseDelayMs: 4000, backoffFactor: 2, maxDelayMs: 30000, maxAttempts: 20 },
+    );
+
+    const onVisibilityChange = () => poller.handleVisibilityChange();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    poller.start();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      poller.stop();
+    };
+  }, [isPendingCheck, report.document_id, onReviewStateChanged]);
 
   useEffect(() => {
     let isMounted = true;
@@ -162,35 +222,55 @@ export function ComplianceReportPanel({
   }, [report.document_id]);
 
   return (
-    <div className="bg-white rounded-md shadow-(--shadow-bndes-elevated) border border-bndes-border border-t-[3px] border-t-bndes-blue p-6 space-y-6">
-      <div className="flex justify-between items-start border-b border-bndes-border pb-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-bndes-ink-muted">
-            Resultado da Avaliação
-          </span>
-          <h3 className="text-lg font-bold text-bndes-blue flex items-center space-x-2 mt-1">
-            <span>Laudo de Conformidade: {report.document_filename}</span>
-          </h3>
+    <div className={pdfOpen && !pdfExpanded ? 'grid grid-cols-1 xl:grid-cols-12 gap-6 items-start' : ''}>
+      <div
+        className={`bg-white rounded-md shadow-(--shadow-bndes-elevated) border border-bndes-border border-t-[3px] border-t-bndes-blue p-6 space-y-6 ${
+          pdfOpen && !pdfExpanded ? 'xl:col-span-7' : ''
+        }`}
+      >
+        <div className="flex flex-wrap justify-between items-start gap-3 border-b border-bndes-border pb-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-bndes-ink-muted">
+              Resultado da Avaliação
+            </span>
+            <h3 className="text-lg font-bold text-bndes-blue flex items-center space-x-2 mt-1">
+              <span>Laudo de Conformidade: {report.document_filename}</span>
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPdfOpen((prev) => !prev)}
+              aria-pressed={pdfOpen}
+              className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+                pdfOpen
+                  ? 'bg-bndes-blue text-white border-bndes-blue'
+                  : 'bg-bndes-blue-tint text-bndes-blue border-bndes-blue-border hover:bg-[#DCEAF7]'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{pdfOpen ? 'Ocultar PDF' : 'Visualizar PDF'}</span>
+            </button>
+            <span
+              className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider ${
+                TONE_CLASSES[presentStatus(report.overall_status).tone]
+              }`}
+            >
+              {presentStatus(report.overall_status).label}
+            </span>
+            {reviewState && (
+              <span
+                className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider ${
+                  TONE_CLASSES[
+                    presentReviewSummary(reviewState.state, reviewState.final_decision).tone
+                  ]
+                }`}
+              >
+                {presentReviewSummary(reviewState.state, reviewState.final_decision).label}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex items-center space-x-2">
-          <span
-            className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider ${
-              TONE_CLASSES[presentStatus(report.overall_status).tone]
-            }`}
-          >
-            {presentStatus(report.overall_status).label}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-bndes-ink-muted hover:text-bndes-ink text-sm ml-2 p-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
-            title="Fechar Relatório"
-            aria-label="Fechar laudo de conformidade"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
 
       {/* Resumo com Métricas */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -220,7 +300,7 @@ export function ComplianceReportPanel({
         <div className="p-4 rounded-md bg-bndes-bg border border-bndes-border">
           <p className="text-xs text-bndes-ink-secondary font-medium">Tipologia Identificada</p>
           <p className="text-sm font-semibold text-bndes-ink mt-2">
-            {presentDocumentType(report.document_type)}
+            {presentDocumentType(report.document_type ?? extraction?.document_type)}
           </p>
         </div>
       </div>
@@ -266,7 +346,7 @@ export function ComplianceReportPanel({
                   </span>
                 </div>
                 <p className="text-xs text-bndes-ink-secondary">{c.findings}</p>
-                {renderRuleEvidenceSummary(c.evidence, c.status)}
+                {renderRuleEvidenceSummary(c.evidence, c.status, handleOpenPdfPage)}
               </div>
               <div className="flex items-center space-x-2 shrink-0">
                 <span
@@ -297,6 +377,7 @@ export function ComplianceReportPanel({
         extraction={extraction}
         loading={loadingExtraction}
         error={extractionError}
+        onOpenPdfPage={handleOpenPdfPage}
       />
 
       {/* Painel de Revisão Humana (Maker-Checker) */}
@@ -310,7 +391,51 @@ export function ComplianceReportPanel({
         apiKeyLabel={apiKeyLabel}
         onOpenApiKeyModal={onOpenApiKeyModal}
         onReviewUpdated={loadReviewState}
+        onRefreshReview={loadReviewState}
       />
+      </div>
+
+      {pdfOpen && (
+        <div
+          className={
+            pdfExpanded
+              ? 'fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center'
+              : 'fixed inset-0 z-50 bg-bndes-ink/60 p-3 sm:p-6 flex flex-col justify-center xl:block xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:p-0 xl:col-span-5'
+          }
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPdfOpen(false);
+              setPdfExpanded(false);
+            }
+          }}
+        >
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-md border border-bndes-border p-8 text-center text-xs text-bndes-ink-secondary">
+                Carregando visualizador de PDF...
+              </div>
+            }
+          >
+            <LazyPdfViewerPanel
+              key={report.document_id}
+              documentId={report.document_id}
+              filename={report.document_filename}
+              page={pdfTargetPage}
+              highlightText={pdfHighlightText}
+              isExpanded={pdfExpanded}
+              onToggleExpand={() => setPdfExpanded((prev) => !prev)}
+              onPageChange={(nextPage) => {
+                setPdfTargetPage(nextPage);
+                setPdfHighlightText(null);
+              }}
+              onClose={() => {
+                setPdfOpen(false);
+                setPdfExpanded(false);
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
     </div>
   );
 }
