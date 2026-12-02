@@ -17,6 +17,10 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 from pydantic import ValidationError
 from sqlalchemy.orm import Query, Session, defer, lazyload
 
+from app.services.portfolio import active_documents, insert_once
+from app.db.models.portfolio import ExpiryDelivery
+from app.services.delivery import delivery_values
+
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
 from app.schemas.enums import ProcessingStatus
@@ -123,6 +127,7 @@ def list_expiring(
     skip: int = 0,
     limit: int = 50,
     document_types: Optional[Sequence[str]] = None,
+    active_only: bool = False,
 ) -> Tuple[int, int, List[ExpiringDocumentItem]]:
     """
     Retorna (total, undetermined_count, itens da pagina), com os itens ordenados pela
@@ -131,9 +136,13 @@ def list_expiring(
     """
     types = list(document_types) if document_types is not None else validity_document_types()
     window = _window_query(db, types, today, days, include_expired)
+    undetermined = _base_query(db, types).filter(_validity_expr().is_(None))
+    if active_only:
+        window = window.filter(Document.id.in_(active_documents()))
+        undetermined = undetermined.filter(Document.id.in_(active_documents()))
     total = window.count()
     docs = window.order_by(_validity_expr(), Document.id).offset(skip).limit(limit).all()
-    undetermined_count = _base_query(db, types).filter(_validity_expr().is_(None)).count()
+    undetermined_count = undetermined.count()
     items = [item for item in (_to_item(doc, today) for doc in docs) if item is not None]
     return total, undetermined_count, items
 
@@ -160,28 +169,27 @@ def _previous_alert_keys(db: Session, document_ids: List[str]) -> Set[Tuple[str,
 
 def emit_expiry_alerts(
     db: Session,
-    notifier: ExpiryNotifier,
+    notifier: Optional[ExpiryNotifier],
     *,
     today: date,
     days: int,
     performed_by: str,
     actor_role: Optional[str] = None,
     document_types: Optional[Sequence[str]] = None,
+    active_only: bool = False,
 ) -> Tuple[int, int]:
     """
     Avisa as certidoes da janela (inclusive as vencidas) e retorna (emitidos, ja_emitidos).
 
     Cada certidao recebe no maximo um aviso por estagio (EXPIRING, EXPIRED) para a mesma data
     de validade; o registro `EXPIRY_ALERT_EMITTED` na trilha append-only e a memoria disso.
-    Limite conhecido: sem restricao de unicidade no banco, duas execucoes simultaneas ainda
-    podem duplicar um aviso (chamadas sequenciais nao duplicam).
+    Uma chave unica reserva a entrega antes de qualquer contato com o servidor SMTP.
     """
     types = list(document_types) if document_types is not None else validity_document_types()
-    docs = (
-        _window_query(db, types, today, days, include_expired=True)
-        .order_by(_validity_expr(), Document.id)
-        .all()
-    )
+    window = _window_query(db, types, today, days, include_expired=True)
+    if active_only or notifier is None:
+        window = window.filter(Document.id.in_(active_documents()))
+    docs = window.order_by(_validity_expr(), Document.id).all()
     items = [item for item in (_to_item(doc, today) for doc in docs) if item is not None]
     if not items:
         return 0, 0
@@ -192,10 +200,23 @@ def emit_expiry_alerts(
         stage = STAGE_EXPIRED if item.expired else STAGE_EXPIRING
         validity_iso = item.data_validade.isoformat()
         key = (item.id, validity_iso, stage)
-        if key in seen:
+        values = delivery_values(item, stage, performed_by, preview=notifier is not None)
+        if (notifier is not None and key in seen) or not insert_once(db, ExpiryDelivery, values):
             already_emitted += 1
             continue
 
+        if notifier is None:
+            db.add(
+                AuditLog(
+                    entity_type="DOCUMENT",
+                    entity_id=item.id,
+                    action="EXPIRY_ALERT_QUEUED",
+                    performed_by=performed_by,
+                    details={"delivery_id": values["id"], "stage": stage},
+                )
+            )
+            emitted += 1
+            continue
         notifier.notify(
             ExpiryAlert(
                 document_id=item.id,

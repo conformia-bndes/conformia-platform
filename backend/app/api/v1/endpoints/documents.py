@@ -31,6 +31,7 @@ from app.idp.parser import (
     extract_fields_and_evidence,
 )
 from app.services import expiry_service
+from app.services.portfolio import business_date
 from app.services.document_recovery import expire_stale_processing_documents
 from app.services.notifications import LogExpiryNotifier
 from app.schemas.document import (
@@ -483,7 +484,7 @@ ExpiryDaysParam = Query(
 
 def get_reference_date() -> date:
     """'Hoje' do calculo de vencimento (mesmo criterio do motor de regras); substituivel."""
-    return date.today()
+    return business_date()
 
 
 @router.get(
@@ -495,6 +496,7 @@ def get_reference_date() -> date:
 def list_expiring_documents(
     days: Optional[int] = ExpiryDaysParam,
     include_expired: bool = Query(True, description="Inclui certidoes ja vencidas"),
+    active_only: bool = Query(False, description="Filtrar carteira ativa"),
     skip: SkipParam = 0,
     limit: LimitParam = 50,
     today: date = Depends(get_reference_date),
@@ -513,6 +515,7 @@ def list_expiring_documents(
         today=today,
         days=window_days,
         include_expired=include_expired,
+        active_only=active_only,
         skip=skip,
         limit=limit,
     )
@@ -528,24 +531,26 @@ def list_expiring_documents(
 @router.post(
     "/expiring/alerts",
     response_model=ExpiryAlertsResponse,
-    summary="Emitir Avisos Provisorios de Vencimento (RF14)",
+    response_model_exclude_none=True,
+    summary="Emitir avisos locais ou enfileirar alertas SMTP (RF14)",
 )
 def emit_expiring_alerts(
     days: Optional[int] = ExpiryDaysParam,
+    active_only: bool = Query(False, description="Restringir avisos locais a carteira ativa"),
     today: date = Depends(get_reference_date),
     db: Session = Depends(get_db),
     principal: Principal = Depends(require_write_access),
 ) -> ExpiryAlertsResponse:
     """
-    Emite um aviso provisorio (registro no log) para cada certidao da janela, inclusive as
-    vencidas, e registra cada aviso na trilha de auditoria com o executor. Cada certidao recebe
-    no maximo um aviso por estagio (a vencer, vencida) para a mesma data de validade:
-    chamadas repetidas contam os ja avisados em `already_emitted`.
+    No canal local, registra avisos no log. Em SMTP, reserva os avisos da carteira ativa para
+    despacho apos o commit. A resposta distingue reservas de avisos emitidos localmente.
+    A chave documento, validade, estagio e destino evita duplicacao entre chamadas concorrentes.
     """
     window_days = days or settings.EXPIRY_ALERT_DAYS
     emitted, already_emitted = expiry_service.emit_expiry_alerts(
         db,
-        LogExpiryNotifier(),
+        LogExpiryNotifier() if settings.EXPIRY_CHANNEL == "log" else None,
+        active_only=active_only,
         today=today,
         days=window_days,
         performed_by=principal.user_id,
@@ -555,7 +560,8 @@ def emit_expiring_alerts(
     return ExpiryAlertsResponse(
         reference_date=today,
         days=window_days,
-        emitted=emitted,
+        emitted=emitted if settings.EXPIRY_CHANNEL == "log" else 0,
+        queued=emitted if settings.EXPIRY_CHANNEL == "smtp" else None,
         already_emitted=already_emitted,
     )
 

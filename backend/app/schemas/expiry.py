@@ -56,7 +56,8 @@ class ExpiryAlertsResponse(BaseModel):
 
     reference_date: date = Field(..., description="Data de referencia ('hoje') usada no calculo")
     days: int = Field(..., ge=1, description="Antecedencia aplicada, em dias")
-    emitted: int = Field(..., ge=0, description="Avisos emitidos nesta chamada")
+    queued: Optional[int] = Field(default=None, ge=0, description="Avisos reservados para SMTP")
+    emitted: int = Field(..., ge=0, description="Avisos locais emitidos nesta chamada")
     already_emitted: int = Field(
         ..., ge=0, description="Certidoes da janela ja avisadas anteriormente (nao repetidas)"
     )
