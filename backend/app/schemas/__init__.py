@@ -10,6 +10,11 @@ from app.schemas.document import (
 from app.schemas.enums import ProcessingStatus
 from app.schemas.error import ErrorDetail, ErrorResponse
 from app.schemas.evidence import PageEvidence
+from app.schemas.expiry import (
+    ExpiringDocumentItem,
+    ExpiringDocumentsResponse,
+    ExpiryAlertsResponse,
+)
 from app.schemas.extraction import ExtractedField, ExtractionResult
 from app.schemas.processing import ProcessingStatusResponse
 
@@ -26,4 +31,7 @@ __all__ = [
     "DocumentListResponse",
     "DocumentDetailResponse",
     "ProcessingStatusResponse",
+    "ExpiringDocumentItem",
+    "ExpiringDocumentsResponse",
+    "ExpiryAlertsResponse",
 ]

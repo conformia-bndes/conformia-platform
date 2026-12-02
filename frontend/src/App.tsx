@@ -32,10 +32,23 @@ import { DocumentUploadTab } from './components/DocumentUploadTab';
 import { ComplianceReportPanel } from './components/ComplianceReportPanel';
 import { ChecklistTab } from './components/ChecklistTab';
 import { AuditTrailTab } from './components/AuditTrailTab';
+import { PortfolioAlertsPanel } from './components/PortfolioAlertsPanel';
+
+function tabFromHash(hash: string): ActiveTab {
+  switch (hash) {
+    case '#alerts': return 'alerts';
+    case '#audit': return 'audit';
+    case '#checklist': return 'checklist';
+    default: return 'upload';
+  }
+}
 import { ApiKeyModal } from './components/ApiKeyModal';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('upload');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    tabFromHash(window.location.hash),
+  );
+  const [credentialRevision, setCredentialRevision] = useState(0);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(true);
   const [healthError, setHealthError] = useState<boolean>(false);
@@ -179,6 +192,7 @@ export default function App() {
     setActiveReport(null);
     setApiKey(newKey);
     setSessionKey(newKey);
+    setCredentialRevision((value) => value + 1);
     dismissToast();
     if (activeTab === 'upload') loadDocuments();
     if (activeTab === 'checklist') loadRules();
@@ -284,6 +298,7 @@ export default function App() {
       const seq = ++latestVerifySeqRef.current;
       const match = window.location.hash.match(/^#\/documento\/([^/]+)$/);
       setActiveReport(null);
+      setActiveTab(tabFromHash(window.location.hash));
       if (!match) return;
       setActiveTab('upload');
       try {
@@ -307,13 +322,20 @@ export default function App() {
     };
   }, [showToast, sessionKey]);
 
+  useEffect(() => {
+    if (activeTab === 'checklist') void loadRules();
+    if (activeTab === 'audit') void loadAuditLogs();
+    // These loaders refresh when a tab is activated. Credentials trigger a separate reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
   const handleTabChange = (tab: ActiveTab) => {
     setActiveTab(tab);
     if (activeReport) {
       closeReportView();
     }
-    if (tab === 'checklist') loadRules();
-    if (tab === 'audit') loadAuditLogs();
+    const targetHash = tab === 'upload' ? '#upload' : `#${tab}`;
+    if (window.location.hash !== targetHash) window.history.pushState(null, '', targetHash);
   };
 
   const uploadPdfFile = async (file: File) => {
@@ -553,6 +575,12 @@ export default function App() {
               loadingRules={loadingRules}
               onRefreshRules={loadRules}
             />
+          </div>
+        )}
+
+        {activeTab === 'alerts' && (
+          <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts">
+            <PortfolioAlertsPanel key={credentialRevision} />
           </div>
         )}
 

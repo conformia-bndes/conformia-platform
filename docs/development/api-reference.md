@@ -282,3 +282,15 @@ curl -s -X POST http://localhost:8000/api/v1/compliance/reviews/<document_id>/<p
   -H "X-API-Key: <analista-b>:<segredo>" -H "Content-Type: application/json" \
   -d '{"comment": "Conferido de forma independente."}'
 ```
+
+## Carteira e alertas de vencimento (RF14)
+
+Uma chave pessoal ADMIN pode cadastrar uma operação com `PUT /api/v1/portfolio/operations/{reference}`, corpo `{"active":true}`, e vincular ou desvincular uma certidão por `PUT` ou `DELETE` em `/api/v1/portfolio/operations/{reference}/documents/{document_id}`. Use identificadores técnicos de operação. Marque a operação inativa ao encerrar o acompanhamento.
+
+A listagem `GET /api/v1/documents/expiring?active_only=true` separa as certidões de validade indeterminada. O prazo padrão é `EXPIRY_ALERT_DAYS=30` e a data de referência usa Brasília. O POST em `/api/v1/documents/expiring/alerts?active_only=true` registra os alertas no log local com `EXPIRY_CHANNEL=log`. Com `EXPIRY_CHANNEL=smtp`, ele reserva mensagens de documentos da carteira ativa para o destinatário institucional configurado, responde com `queued` e mantém `emitted=0`. A reserva usa documento, validade, estágio e destino.
+
+Configure o relay institucional homologado usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`ssl` ou `starttls`), `SMTP_FROM` e `SMTP_TO`. Para autenticação, forneça `SMTP_USERNAME` e `SMTP_PASSWORD` por gestão de segredos. O transporte valida o certificado TLS. O corpo usa somente o identificador técnico, a validade e o estágio.
+
+Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. Nesta etapa o envio depende desse despacho manual. A automação periódica acompanha a RF15.
+
+Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições temporárias inequívocas permitem até cinco tentativas com espera progressiva. Se o servidor puder ter aceitado a mensagem antes da perda da conexão ou de uma queda do worker, o envio fica em `UNCERTAIN` para conciliação. Um ADMIN consulta o relay pelo Message-ID e usa `POST /api/v1/portfolio/deliveries/{delivery_id}/resolve` com `{"action":"confirm_sent"}` ou `{"action":"retry"}`. Confirmar o aceite do relay exige evidência do provedor; entrega à caixa postal depende do canal SMTP.

@@ -3,12 +3,20 @@ import {
   UploadCloud,
   ListFilter,
   History,
+  BellRing,
   KeyRound,
 } from 'lucide-react';
 import { HealthResponse } from '../services/api';
 import logoBndesConformia from '../assets/logo-bndes-conformia.svg';
 
-export type ActiveTab = 'upload' | 'checklist' | 'audit';
+const MODULES = [
+  { id: 'upload', label: 'Ingestão Documental', Icon: UploadCloud },
+  { id: 'checklist', label: 'Checklist de Regras', Icon: ListFilter },
+  { id: 'alerts', label: 'Alertas e carteira', Icon: BellRing },
+  { id: 'audit', label: 'Trilha de Auditoria', Icon: History },
+] as const;
+
+export type ActiveTab = typeof MODULES[number]['id'];
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -137,58 +145,43 @@ export function Header({
           <div
             role="tablist"
             aria-label="Módulos da plataforma"
-            className="grid grid-cols-3 sm:flex sm:space-x-2"
+            className="grid grid-cols-2 sm:flex sm:flex-wrap sm:gap-x-2"
           >
-            <button
-              id="tab-upload"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'upload'}
-              aria-controls="panel-upload"
-              onClick={() => onTabChange('upload')}
-              className={`py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px] sm:text-sm flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-center sm:text-left leading-tight transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                activeTab === 'upload'
-                  ? 'border-bndes-green-2 bg-bndes-blue-deep/70 text-white font-semibold'
-                  : 'border-transparent text-white/85 hover:text-white hover:bg-bndes-blue-3/70 font-medium'
-              }`}
-            >
-              <UploadCloud className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Ingestão Documental</span>
-            </button>
-
-            <button
-              id="tab-checklist"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'checklist'}
-              aria-controls="panel-checklist"
-              onClick={() => onTabChange('checklist')}
-              className={`py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px] sm:text-sm flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-center sm:text-left leading-tight transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                activeTab === 'checklist'
-                  ? 'border-bndes-green-2 bg-bndes-blue-deep/70 text-white font-semibold'
-                  : 'border-transparent text-white/85 hover:text-white hover:bg-bndes-blue-3/70 font-medium'
-              }`}
-            >
-              <ListFilter className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Checklist de Regras</span>
-            </button>
-
-            <button
-              id="tab-audit"
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'audit'}
-              aria-controls="panel-audit"
-              onClick={() => onTabChange('audit')}
-              className={`py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px] sm:text-sm flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 text-center sm:text-left leading-tight transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                activeTab === 'audit'
-                  ? 'border-bndes-green-2 bg-bndes-blue-deep/70 text-white font-semibold'
-                  : 'border-transparent text-white/85 hover:text-white hover:bg-bndes-blue-3/70 font-medium'
-              }`}
-            >
-              <History className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Trilha de Auditoria</span>
-            </button>
+            {MODULES.map(({ id, label, Icon }, index) => (
+              <button
+                key={id}
+                id={`tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === id}
+                aria-controls={`panel-${id}`}
+                tabIndex={activeTab === id ? 0 : -1}
+                onClick={() => onTabChange(id)}
+                onKeyDown={(event) => {
+                  const nextIndex = {
+                    ArrowRight: (index + 1) % MODULES.length,
+                    ArrowLeft: (index + MODULES.length - 1) % MODULES.length,
+                    Home: 0,
+                    End: MODULES.length - 1,
+                  }[event.key];
+                  if (nextIndex === undefined) return;
+                  event.preventDefault();
+                  const next = MODULES[nextIndex].id;
+                  onTabChange(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}
+                className={`py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px]
+                  sm:text-sm flex items-center justify-center gap-2 leading-tight transition-colors
+                  cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                    activeTab === id
+                      ? 'border-bndes-green-2 bg-bndes-blue-deep/70 text-white font-semibold'
+                      : 'border-transparent text-white/85 hover:text-white hover:bg-bndes-blue-3/70 font-medium'
+                  }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>

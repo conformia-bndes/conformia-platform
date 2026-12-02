@@ -29,8 +29,13 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "003_immutable_audit_and_checks"
-ALL_TABLES = BASELINE_TABLES | {"review_events"}
+HEAD = "004_portfolio_monitoring"
+ALL_TABLES = BASELINE_TABLES | {
+    "review_events",
+    "credit_operations",
+    "portfolio_documents",
+    "expiry_deliveries",
+}
 DB_MUTATION_ERRORS = (IntegrityError, OperationalError, ProgrammingError)
 
 POSTGRES_URL = os.environ.get("MIGRATION_TEST_DATABASE_URL")

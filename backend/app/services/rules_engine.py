@@ -16,6 +16,12 @@ logger = logging.getLogger(__name__)
 # Categorias cujas certidoes so comprovam regularidade dentro do prazo de validade.
 VALIDITY_REQUIRED_CATEGORIES = ("FISCAL", "TRABALHISTA")
 
+
+def rule_requires_validity(rule: Dict[str, Any]) -> bool:
+    """Criterio unico de 'regra exige data de validade' (motor de regras e alertas RF14)."""
+    return bool(rule.get("requires_validity", rule.get("category") in VALIDITY_REQUIRED_CATEGORIES))
+
+
 # Prefixos imediatos que negam um termo impeditivo positivo (ex.: "NAO CONSTAM DEBITOS").
 _NEGATION_PREFIX_RE = re.compile(
     r"(?:^|\b)(?:NAO(?:\s+(?:CONSTAM?|EXISTEM?|HA|POSSUI))?|NENHUM[A]?|SEM|INEXISTENCIA\s+DE)\s+$"
@@ -458,9 +464,7 @@ class RulesEngine:
         # 3. Verificacao de validade temporal (fonte unica com parser IDP; AGENTS.md diretriz 1).
         # Qualquer data vencida reprova; multiplas datas vigentes distintas, datas impossiveis
         # ou ausencia de validade (quando exigida) encaminham para revisao manual.
-        requires_validity = rule.get(
-            "requires_validity", rule.get("category") in VALIDITY_REQUIRED_CATEGORIES
-        )
+        requires_validity = rule_requires_validity(rule)
         validity_scan = scan_validity_dates(full_text)
         today = self._today()
         expired_dates = [d for d in validity_scan.valid_dates if d < today]

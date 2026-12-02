@@ -1,11 +1,11 @@
 """Document ingestion, status query and retrieval endpoints with MinIO and Celery."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import logging
 import os
 import time
-from typing import Annotated, Any, Dict
+from typing import Annotated, Any, Dict, Optional
 from urllib.parse import quote
 import uuid
 
@@ -32,8 +32,11 @@ from app.idp.parser import (
     build_processing_status_response,
     extract_fields_and_evidence,
 )
+from app.services import expiry_service
 from app.services.document_listing import list_document_page
+from app.services.portfolio import business_date
 from app.services.document_recovery import expire_stale_processing_documents
+from app.services.notifications import LogExpiryNotifier
 from app.schemas.document import (
     DocumentDetailResponse,
     DocumentFilter,
@@ -42,6 +45,7 @@ from app.schemas.document import (
     DocumentUploadResponse,
 )
 from app.schemas.enums import ProcessingStatus
+from app.schemas.expiry import ExpiringDocumentsResponse, ExpiryAlertsResponse
 from app.api.v1.pagination import LimitParam, SkipParam
 from app.schemas.error import HTTPErrorResponse
 from app.schemas.processing import ProcessingStatusResponse
@@ -459,6 +463,99 @@ def list_documents(
 ) -> DocumentListResponse:
     """Filtra o acervo antes da paginação e inclui o estado atual da revisão humana."""
     return list_document_page(db, skip, limit, filter_by, search, order, active_document_id)
+
+
+# RF14 (#151): as rotas /expiring ficam antes de /{document_id}, que capturaria "expiring".
+ExpiryDaysParam = Query(
+    None,
+    ge=1,
+    le=365,
+    description="Antecedencia em dias (padrao: EXPIRY_ALERT_DAYS, inicialmente 30)",
+)
+
+
+def get_reference_date() -> date:
+    """'Hoje' do calculo de vencimento (mesmo criterio do motor de regras); substituivel."""
+    return business_date()
+
+
+@router.get(
+    "/expiring",
+    response_model=ExpiringDocumentsResponse,
+    summary="Listar Certidoes Proximas do Vencimento (RF14)",
+    dependencies=[Depends(require_read_access)],
+)
+def list_expiring_documents(
+    days: Optional[int] = ExpiryDaysParam,
+    include_expired: bool = Query(True, description="Inclui certidoes ja vencidas"),
+    active_only: bool = Query(False, description="Filtrar carteira ativa"),
+    skip: SkipParam = 0,
+    limit: LimitParam = 50,
+    today: date = Depends(get_reference_date),
+    db: Session = Depends(get_db),
+) -> ExpiringDocumentsResponse:
+    """
+    Lista certidoes processadas cuja validade vence ate `days` dias a partir de hoje (e as ja
+    vencidas, salvo `include_expired=false`), ordenadas pela validade mais proxima. Entram
+    apenas as tipologias cujas regras do checklist exigem validade. Certidoes sem data de
+    validade inequivoca nao sao listadas e sao contadas em `undetermined_count`.
+    Consulta somente leitura: nao emite avisos.
+    """
+    window_days = days or settings.EXPIRY_ALERT_DAYS
+    total, undetermined_count, items = expiry_service.list_expiring(
+        db,
+        today=today,
+        days=window_days,
+        include_expired=include_expired,
+        active_only=active_only,
+        skip=skip,
+        limit=limit,
+    )
+    return ExpiringDocumentsResponse(
+        reference_date=today,
+        days=window_days,
+        total=total,
+        undetermined_count=undetermined_count,
+        items=items,
+    )
+
+
+@router.post(
+    "/expiring/alerts",
+    response_model=ExpiryAlertsResponse,
+    response_model_exclude_none=True,
+    summary="Emitir avisos locais ou enfileirar alertas SMTP (RF14)",
+)
+def emit_expiring_alerts(
+    days: Optional[int] = ExpiryDaysParam,
+    active_only: bool = Query(False, description="Restringir avisos locais a carteira ativa"),
+    today: date = Depends(get_reference_date),
+    db: Session = Depends(get_db),
+    principal: Principal = Depends(require_write_access),
+) -> ExpiryAlertsResponse:
+    """
+    No canal local, registra avisos no log. Em SMTP, reserva os avisos da carteira ativa para
+    despacho apos o commit. A resposta distingue reservas de avisos emitidos localmente.
+    A chave documento, validade, estagio e destino evita duplicacao entre chamadas concorrentes.
+    """
+    window_days = days or settings.EXPIRY_ALERT_DAYS
+    emitted, already_emitted = expiry_service.emit_expiry_alerts(
+        db,
+        LogExpiryNotifier() if settings.EXPIRY_CHANNEL == "log" else None,
+        active_only=active_only,
+        today=today,
+        days=window_days,
+        performed_by=principal.user_id,
+        actor_role=principal.role,
+    )
+    db.commit()
+    return ExpiryAlertsResponse(
+        reference_date=today,
+        days=window_days,
+        emitted=emitted if settings.EXPIRY_CHANNEL == "log" else 0,
+        queued=emitted if settings.EXPIRY_CHANNEL == "smtp" else None,
+        already_emitted=already_emitted,
+    )
 
 
 @router.get(
