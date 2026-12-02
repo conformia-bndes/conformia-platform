@@ -330,3 +330,137 @@ como antes e o resultado e identico. O banco `mlflow.db` e local e ignorado pelo
   dicionario `evidence` do motor, e nao do parser adicionado no PR #44, que extrai o CNPJ. E uma
   limitacao da medicao, nao do sistema.
 - As demais limitacoes da secao 8 continuam valendo.
+
+## 10. Conjunto de variacoes e limites estatisticos (Issue #58)
+
+### 10.1 Escopo e o que este conjunto NAO e
+
+A issue #58 pede PDFs reais anonimizados (5 CND e 5 CRF). Esses documentos nao estavam
+disponiveis no corte da v1.0.0, e a ausencia foi registrada como risco residual aceito na ata
+Go/No-Go. Por orientacao do tech lead, esta etapa reutiliza o gerador sintetico para produzir um
+segundo conjunto, mais proximo do formato oficial.
+
+**Este conjunto e sintetico.** Ele nao mede OCR sobre documentos reais, nem documentos do
+BNDES, que e a motivacao original da #58. O criterio "PDFs reais anonimizados" continua em
+aberto e nao deve ser dado como cumprido por este conjunto.
+
+### 10.2 Como reproduzir
+
+```bash
+uv run python evals/sintetico/gerar_variacoes.py
+uv run python evals/sintetico/validar_gabarito.py --conjunto variacoes
+uv run python evals/sintetico/avaliar.py --conjunto variacoes
+```
+
+O resultado detalhado vai para `resultados/resultado_variacoes.json`. Com `--mlflow`, a
+execucao e registrada no mesmo experimento, com o parametro `conjunto` para separar as rodadas.
+
+### 10.3 Conjunto avaliado
+
+12 documentos ficticios (6 CND Federal e 6 CRF do FGTS). Nomes e CNPJs sao inventados, e os
+CNPJs tem digitos verificadores invalidos de proposito, para nunca coincidirem com um real.
+
+| Situacao | Nativo | Digitalizado | Status esperado |
+|---|---|---|---|
+| valido | 2 (1 CND, 1 CRF) | 3 (1 CND, 2 CRF) | COMPLIANT |
+| vencido | 2 (1 CND, 1 CRF) | 1 (CND) | NON_COMPLIANT |
+| pendente | 2 (1 CND, 1 CRF) | 0 | NON_COMPLIANT |
+| sem validade | 2 (1 CND, 1 CRF) | 0 | MANUAL_REVIEW_REQUIRED |
+
+Diferencas em relacao ao conjunto basico (secao 3):
+
+- Layout reconstruido a partir do formato oficial: orgao emissor, data de emissao, codigo de
+  controle (CND) e numero de certificacao (CRF). Deve ser conferido contra um exemplar real.
+- A validade da CRF e uma faixa ("Validade: 01/01/2005 a 31/12/2099"), como nas CRF oficiais.
+- Os casos sem validade trazem uma data de emissao ou de obtencao da informacao, para verificar
+  que ela nao e tratada como validade.
+- Duas degradacoes de digitalizacao mais fortes que a do conjunto basico: 150 DPI com 1,5 grau
+  e 120 DPI com 1,5 grau, ambas com tinta desbotada e ruido. O ruido usa semente fixa, entao a
+  geracao continua deterministica.
+- A faixa esperada da CRF vencida ("02/12/2000 a 30/12/2000") esta toda no passado. A da valida
+  comeca no passado e termina em 2099, para o resultado nao depender da data de execucao.
+
+### 10.4 Limites estatisticos
+
+Intervalos de confianca de 95% (Clopper-Pearson exato, bilateral) para a taxa real de acerto,
+dado o numero de documentos avaliados:
+
+| Documentos (n) | Se acertar todos | Se errar 1 | Taxa de erro possivel com 0 erros (regra dos tres) |
+|---|---|---|---|
+| 6 (um tipo) | acerto real >= 54% | >= 36% | ate cerca de 50% |
+| 12 (este conjunto) | acerto real >= 73% | >= 61% | ate cerca de 25% |
+| 22 (conjunto basico) | acerto real >= 85% | >= 77% | ate cerca de 14% |
+
+Como ler: com 12 documentos, mesmo sem nenhum erro, nao e possivel afirmar com 95% de
+confianca que a taxa real de acerto passa de cerca de 73%. Por isso **nenhuma meta de precisao
+foi definida**: o tamanho do conjunto nao sustenta uma. Os numeros servem para localizar falhas
+(formato, extracao, regra), nao para estimar desempenho.
+
+Alem do tamanho, o intervalo e otimista por tres motivos:
+
+- Os documentos nao sao independentes: as 4 digitalizacoes derivam de 3 nativos. A amostra
+  efetiva e menor que 12.
+- O conjunto e sintetico e foi escrito por quem conhece as regras. Acertar aqui mede
+  concordancia com o gabarito, nao robustez diante de documentos reais.
+- O intervalo assume amostras independentes de uma mesma populacao, o que nao vale para casos
+  construidos de proposito (um por situacao).
+
+### 10.5 Resultados
+
+### 10.5 Resultados
+
+Execucao de `avaliar.py --conjunto variacoes` em <DATA>, tesseract 5.3.4, sobre o commit
+3870059 (main) com as alteracoes da #58 aplicadas.
+
+Classificacao: 8 de 12 casos com o status esperado (nativo 7 de 8; digitalizado 1 de 4).
+Os 4 erros sao de custo operacional (documento valido que nao foi aprovado). Nao houve erro
+critico: nenhum documento vencido, pendente ou sem validade foi aprovado.
+
+| Caso | Esperado | Obtido | Causa provavel |
+|---|---|---|---|
+| CRF-VAR-VALIDA-NAT | COMPLIANT | NON_COMPLIANT | validade_lida_errada |
+| CRF-VAR-VALIDA-DIG-BAIXA-RES | COMPLIANT | NON_COMPLIANT | validade_lida_errada |
+| CND-VAR-VALIDA-DIG-RUIDO | COMPLIANT | MANUAL_REVIEW_REQUIRED | validade_nao_reconhecida |
+| CRF-VAR-VALIDA-DIG-RUIDO | COMPLIANT | MANUAL_REVIEW_REQUIRED | validade_nao_reconhecida |
+
+Por situacao: pendente 2 de 2, sem validade 2 de 2, vencido 3 de 3, valido 1 de 5.
+
+Campos:
+
+- `validade`: correta em 5 casos; divergente em 3 (as CRF VALIDA-NAT, VENCIDA-NAT e
+  VALIDA-DIG-BAIXA-RES, todas lidas pela data inicial da faixa); nao extraida em 4 (as 2
+  pendentes e as 2 digitalizacoes com ruido).
+- `tipo_documento`: nao extraido nos mesmos 4 casos.
+- `pendencia`: correta em 12 de 12.
+- `cnpj`: nao extraido em 12, limitacao da medicao descrita em 9.7.
+- Nos casos pendentes, validade e tipo nao sao expostos pelo sistema, embora o status esteja
+  certo. O mesmo ocorre nos 4 pendentes do conjunto basico, entao e limite da medicao
+  (`avaliar.py` le o que o motor expoe), nao falha de extracao.
+
+Extracao (trechos de evidencia literais): 30 de 30 nos nativos e 7 de 16 nos digitalizados
+(82 de 82 no conjunto basico). Por documento: CND-DIG-RUIDO 1 de 4, CRF-DIG-RUIDO 1 de 4,
+CND-DIG-BAIXA-RES 1 de 4 e CRF-DIG-BAIXA-RES 4 de 4. A CND-DIG-BAIXA-RES leu validade e
+tipo corretamente com apenas 1 trecho literal: a comparacao e literal e penaliza erros de OCR
+que nao afetam o campo.
+
+### 10.6 Limitacoes
+
+- Documento sintetico nao exercita OCR real: fontes, carimbos, QR codes e artefatos de
+  digitalizacao reais nao estao representados.
+- Nao ha caso de CND "positiva com efeitos de negativa". A tipologia aceita essa frase
+  (`docs/bndes/document-types.md`), mas a regra `RULE-BNDES-001` exige "CERTIDAO NEGATIVA", e o
+  status esperado nao esta definido. Depende de decisao do tech lead.
+- As demais limitacoes da secao 8 continuam valendo.
+
+### 10.7 Achados
+
+- **Faixa de validade da CRF (confirmado).** A CRF com validade em faixa e lida pela data
+  inicial: 3 casos divergentes, 2 deles erro de status. A CRF-VAR-VENCIDA-NAT acerta o status
+  pelo motivo errado (leu 02/12/2000, esperado 30/12/2000). E a falha da secao 6.3, ainda aberta.
+- **Sensibilidade ao OCR.** Nas duas digitalizacoes de 150 DPI com ruido nem a validade nem o
+  tipo do documento foram reconhecidos (1 de 4 trechos), entao a causa registrada
+  (`validade_nao_reconhecida`) e so o primeiro sintoma. Nas de 120 DPI os campos foram lidos.
+  A resolucao sozinha nao explica a diferenca, e a causa nao foi isolada.
+- **As falhas sao seguras.** Todo erro e de custo operacional, nenhum e critico.
+- **O 8 de 12 nao e uma taxa de acerto.** O conjunto tem um caso por situacao, de proposito,
+  e concentra 5 documentos validos, onde estao todos os erros.

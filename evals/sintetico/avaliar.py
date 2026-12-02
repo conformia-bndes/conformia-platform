@@ -34,9 +34,15 @@ from app.idp.extractor import DocumentExtractor  # noqa: E402
 from app.services.rules_engine import RulesEngine  # noqa: E402
 
 PASTA = Path(__file__).parent
-PASTA_PDFS = PASTA / "pdfs"
-ARQUIVO_GABARITO = PASTA / "gabarito.json"
-ARQUIVO_RESULTADO = PASTA / "resultados" / "resultado.json"
+CONJUNTOS = {
+    "basico": ("pdfs", "gabarito.json", "resultado.json", "gerar_dataset.py"),
+    "variacoes": (
+        "pdfs_variacoes",
+        "gabarito_variacoes.json",
+        "resultado_variacoes.json",
+        "gerar_variacoes.py",
+    ),
+}
 
 # Tipo de documento que cada regra confirma quando todas as palavras-chave sao encontradas
 TIPO_POR_REGRA = {"RULE-BNDES-001": "CND_FEDERAL", "RULE-BNDES-002": "CRF_FGTS"}
@@ -104,8 +110,8 @@ def causa_provavel(caso, comparacoes):
     return "outra"
 
 
-def avaliar_caso(caso, extrator, motor):
-    caminho = PASTA_PDFS / caso["arquivo"]
+def avaliar_caso(caso, extrator, motor, pasta_pdfs):
+    caminho = pasta_pdfs / caso["arquivo"]
     extraido = extrator.extract(str(caminho))
     texto = normalizar_espacos(extraido["full_text"])
 
@@ -212,7 +218,7 @@ def commit_atual():
         return None
 
 
-def registrar_no_mlflow(resultados):
+def registrar_no_mlflow(resultados, arquivo_resultado, conjunto):
     """Registra a execucao no MLflow, como o evals/eval_pipeline.py (docs/engineering/mlops.md)."""
     try:
         import mlflow
@@ -226,32 +232,36 @@ def registrar_no_mlflow(resultados):
     if not os.environ.get("MLFLOW_TRACKING_URI"):
         mlflow.set_tracking_uri(f"sqlite:///{RAIZ / 'mlflow.db'}")
     mlflow.set_experiment("conformia-evals-sintetico")
-    with mlflow.start_run(run_name=f"sintetico-{datetime.now():%Y-%m-%d}"):
+    with mlflow.start_run(run_name=f"sintetico-{conjunto}-{datetime.now():%Y-%m-%d}"):
         mlflow.log_params(
             {
                 "git_commit": commit_atual() or "desconhecido",
                 "tesseract": str(pytesseract.get_tesseract_version()),
                 "selecao_de_regra": "gabarito (target_rule_ids)",
+                "conjunto": conjunto,
             }
         )
         mlflow.log_metrics(metricas(resultados))
-        mlflow.log_artifact(str(ARQUIVO_RESULTADO))
+        mlflow.log_artifact(str(arquivo_resultado))
     print("Execucao registrada no MLflow (experimento 'conformia-evals-sintetico').")
 
 
-def main(usar_mlflow=False):
-    gabarito = json.loads(ARQUIVO_GABARITO.read_text(encoding="utf-8"))
-    faltando = [c["arquivo"] for c in gabarito if not (PASTA_PDFS / c["arquivo"]).exists()]
+def main(usar_mlflow=False, conjunto="basico"):
+    nome_pasta, nome_gabarito, nome_resultado, gerador = CONJUNTOS[conjunto]
+    pasta_pdfs = PASTA / nome_pasta
+    arquivo_resultado = PASTA / "resultados" / nome_resultado
+    gabarito = json.loads((PASTA / nome_gabarito).read_text(encoding="utf-8"))
+    faltando = [c["arquivo"] for c in gabarito if not (pasta_pdfs / c["arquivo"]).exists()]
     if faltando:
         print(f"[ERRO] {len(faltando)} PDF(s) nao encontrados. Rode antes:")
-        print("  uv run python evals/sintetico/gerar_dataset.py")
+        print(f"  uv run python evals/sintetico/{gerador}")
         sys.exit(1)
 
     extrator = DocumentExtractor()
     motor = RulesEngine()
     resultados = []
     for caso in gabarito:
-        r = avaliar_caso(caso, extrator, motor)
+        r = avaliar_caso(caso, extrator, motor, pasta_pdfs)
         resultados.append(r)
         marca = "OK  " if r["acerto"] else "ERRO"
         detalhe = "" if r["acerto"] else f"  [{r['gravidade']}: {r['causa']}]"
@@ -262,20 +272,21 @@ def main(usar_mlflow=False):
 
     imprimir_resumo(resultados)
 
-    ARQUIVO_RESULTADO.parent.mkdir(parents=True, exist_ok=True)
+    arquivo_resultado.parent.mkdir(parents=True, exist_ok=True)
     saida = {
         "executado_em": datetime.now().isoformat(timespec="seconds"),
         "total_casos": len(resultados),
         "casos": resultados,
     }
-    ARQUIVO_RESULTADO.write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Resultado detalhado salvo em {ARQUIVO_RESULTADO.relative_to(RAIZ)}")
+    arquivo_resultado.write_text(json.dumps(saida, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Resultado detalhado salvo em {arquivo_resultado.relative_to(RAIZ)}")
     if usar_mlflow:
-        registrar_no_mlflow(resultados)
+        registrar_no_mlflow(resultados, arquivo_resultado, conjunto)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Avalia o pipeline contra o gabarito sintetico.")
     parser.add_argument("--mlflow", action="store_true", help="Registra a execucao no MLflow")
+    parser.add_argument("--conjunto", choices=sorted(CONJUNTOS), default="basico")
     args = parser.parse_args()
-    main(usar_mlflow=args.mlflow)
+    main(usar_mlflow=args.mlflow, conjunto=args.conjunto)
