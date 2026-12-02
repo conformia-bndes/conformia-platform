@@ -14,7 +14,7 @@ BLACK := $(if $(UV),uv run black,black)
 FLAKE8 := $(if $(UV),uv run flake8,flake8)
 MKDOCS := $(if $(UV),uv run --frozen mkdocs,mkdocs)
 
-.PHONY: load resilience scan eval-baseline reports help env setup up smoke down restart logs ps test lint format eval eval-report eval-mlflow llm-eval hooks docs docs-build clean uv-sync uv-lock migrate
+.PHONY: load resilience scan eval-baseline reports help env setup up smoke down restart logs ps test lint format eval eval-report eval-pdfs eval-mlflow llm-eval hooks docs docs-build clean uv-sync uv-lock migrate
 
 help:
 	@echo "Comandos disponiveis no Conform.IA BNDES:"
@@ -31,6 +31,7 @@ help:
 	@echo "  make test       - Executa testes automatizados (pytest e vitest)"
 	@echo "  make eval       - Executa o pipeline de regressao e Harness Evals"
 	@echo "  make eval-report - Executa os evals e grava evals/reports/eval_report.json"
+	@echo "  make eval-pdfs   - Mede extracao, OCR e regras com PDFs sinteticos"
 	@echo "  make eval-mlflow - Executa os evals e registra a execucao no MLflow (mlflow.db)"
 	@echo "  make llm-eval   - Testes do Maker-Checker com LLM real via promptfoo (OPENAI_API_KEY)"
 	@echo "  make hooks      - Instala os hooks pre-commit no clone local"
@@ -98,6 +99,9 @@ eval:
 eval-report:
 	mkdir -p evals/reports
 	$(PYTHON) evals/eval_pipeline.py --json-report evals/reports/eval_report.json
+
+eval-pdfs:
+	$(PYTHON) evals/eval_pdfs.py --json-report evals/reports/pdf_eval_report.json
 
 eval-mlflow:
 	mkdir -p evals/reports

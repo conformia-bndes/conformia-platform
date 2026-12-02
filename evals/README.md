@@ -1,5 +1,36 @@
 # Framework de Avaliação Contínua (Evals) - Conform.IA BNDES
 
+## Benchmark de PDFs e OCR
+
+`make eval-pdfs` roda o pipeline determinístico e o OCR em português com as seis
+tipologias. O relatório agregado fica em `evals/reports/pdf_eval_report.json`.
+O comando falha caso qualquer documento cujo gabarito exige revisão ou reprovação
+receba `COMPLIANT`. O benchmark de regras e sua baseline continuam em `make eval`.
+
+Para medir um lote real autorizado, mantenha os originais em armazenamento
+restrito. Versione apenas material anonimizado se a autorização permitir.
+Remova identificadores, nomes, endereços, códigos de validação, imagens, camadas de
+texto ocultas e metadados que permitam reidentificação. Um segundo revisor deve
+conferir as páginas renderizadas, o texto extraível e o gabarito. Guarde a origem
+e a autorização em registro institucional e use referências opacas no manifesto.
+
+Use `uv run python evals/eval_pdfs.py --manifest caminho/gabarito.json --json-report caminho/metricas.json`.
+No diretório do manifesto, coloque os PDFs anonimizados. O JSON contém a
+`reference_date` usada pelo motor e a lista `cases`. Cada item informa `file`,
+`document_type`, `expected_status`, `expected_fields`, `pages` com a transcrição
+por página e `authorization_ref`. Os campos do gabarito aceitos são
+`document_type`, `cnpj` com identificador fictício e `data_validade` em ISO.
+O modo real exige cinco PDFs distintos de CND e cinco de CRF e verifica
+duplicatas binárias. A revisão humana deve confirmar também a distinção de origem.
+
+Acurácia usa os documentos corretamente classificados. Recall usa os campos
+esperados reproduzidos com exatidão. CER usa a distância de edição do texto
+normalizado em NFC e espaços simples dividida pelos caracteres da transcrição.
+Um documento ilegível conta para o denominador. Reporte o tamanho de cada
+amostra e o nível de cobertura antes de generalizar o resultado. A rotina
+produz apenas contagens, hashes, versão, data e origem.
+
+
 Este diretório contém os componentes de Evals (Avaliação Contínua) para o pipeline de Processamento Inteligente de Documentos (IDP) e o motor de conformidade regulatória do BNDES (Consulta Pública nº 01/2025).
 
 ---
