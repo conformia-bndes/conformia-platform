@@ -379,6 +379,10 @@ CNPJ, CPF, token e resposta bruta ficam fora da trilha.
 | TST · CNDT | O TST publica a emissão e a validação pelo portal. O ponto focal precisa obter do TST a confirmação do canal autorizado de integração, a especificação e as condições de homologação. Se o TST oferecer apenas o portal para o caso de uso, cabe ao responsável do produto aprovar a verificação manual e registrar a mudança de escopo. [Portal da CNDT](https://cndt-certidao.tst.jus.br/) |
 | Juntas Comerciais · Registros mercantis | O responsável do produto define as UFs e os atos ou dados a consultar. Para cada fonte, obtenha a anuência da Junta, o credenciamento e o instrumento aplicável. Solicite as rotas, os campos autorizados, a autenticação e os exemplos de homologação. [Acordos de cooperação técnica do MEMP](https://www.gov.br/memp/pt-br/acesso-a-informacao/instrumento-e-parcerias/acordos-de-cooperacao-tecnica-acts) · [Protocolo do DREI](https://www.gov.br/empresas-e-negocios/pt-br/drei/legislacao/protocolo-de-recursos-oficios-e-consultas-ao-drei) |
 
+O fluxo atual de consultas usa CNPJs numéricos. Para homologar a cobertura de CNPJs
+alfanuméricos, obtenha a especificação atualizada e um caso autorizado de teste de cada
+fonte que usa o identificador. [Comunicado da Receita Federal sobre a primeira emissão](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/julho/receita-federal-gera-o-primeiro-cnpj-em-formato-alfanumerico)
+
 ### Evidência de homologação
 
 1. Registre o protocolo de habilitação, os ambientes liberados e o responsável
