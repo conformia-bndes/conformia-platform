@@ -199,16 +199,16 @@ def digitalizar(caminho_nativo, caminho_saida, efeito=None):
     imagem.save(caminho_saida, "PDF", resolution=RESOLUCAO_DPI)
 
 
-def main():
-    PASTA_SAIDA.mkdir(parents=True, exist_ok=True)
+def main(output_dir: Path = PASTA_SAIDA):
+    output_dir.mkdir(parents=True, exist_ok=True)
     for caso in CASOS_NATIVOS:
-        caminho = PASTA_SAIDA / f"{caso['id']}.pdf"
+        caminho = output_dir / f"{caso['id']}.pdf"
         gerar_pdf_nativo(caso["texto"], caminho)
         print(f"[OK] {caminho.name}")
 
     for caso in CASOS_DIGITALIZADOS:
-        origem = PASTA_SAIDA / f"{caso['origem']}.pdf"
-        caminho = PASTA_SAIDA / f"{caso['id']}.pdf"
+        origem = output_dir / f"{caso['origem']}.pdf"
+        caminho = output_dir / f"{caso['id']}.pdf"
         digitalizar(origem, caminho, caso.get("efeito"))
         print(f"[OK] {caminho.name}")
 
