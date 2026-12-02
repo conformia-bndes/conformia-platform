@@ -244,6 +244,18 @@ Retorna todas as regras ativas configuradas no catálogo declarativo JSON Schema
 
 ---
 
+### `GET /api/v1/compliance/results/{document_id}/pdf`
+
+Baixa o laudo técnico vigente em PDF. No resultado do documento, selecione **Exportar laudo (PDF)**.
+O controle de leitura é o mesmo do resultado em JSON. O backend retorna 404 quando ainda não há
+verificação persistida. As regras, citações e decisões humanas vêm do registro vigente.
+Os arquivos de origem com auditoria legada sem hash são identificados no laudo.
+
+O mesmo registro produz os mesmos bytes. Uma nova avaliação ou revisão pode mudar o arquivo.
+O layout é técnico e aguarda homologação institucional. A exportação não constitui assinatura
+digital ou certificação por órgão externo. Caracteres fora da cobertura da fonte aparecem pelo
+código Unicode entre colchetes.
+
 ## 4. Revisão Humana Maker-Checker (`/compliance/reviews`)
 
 Decisão humana sobre o laudo automatizado (RF09). Um analista propõe (Maker) e **outro**
