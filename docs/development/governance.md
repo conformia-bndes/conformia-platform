@@ -86,6 +86,20 @@ Status do Kanban: **Backlog → A fazer → Em andamento → Em revisão → Con
 
 Somente o time `maintainers` pode ignorar os rulesets, e apenas para correções emergenciais. Em `dev`, esse bypass vale só para merge de PR: ninguém consegue apagar a branch nem fazer push direto, o que evita apagá-la pelo botão "Delete branch" após a promoção para `main`.
 
+### Exceções ao congelamento de funcionalidades
+
+Durante a janela de 26/11 a 09/12/2026 inclusive (UTC), o check de título bloqueia PRs `feat`.
+Para antecipar uma funcionalidade, registre a aprovação formal, o motivo, o escopo e a branch de
+destino no PR. Após a aprovação, um administrador pode cadastrar o par exato na variável de
+repositório `CODE_FREEZE_APPROVED_PRS` em **Settings → Secrets and variables → Actions → Variables**.
+Cada linha contém o nome da branch de destino, o caractere `#` e o número do PR, sem espaços.
+Uma variável vazia mantém todas as funcionalidades sob o congelamento.
+
+Reexecute o workflow **PR Title** após a alteração e confira os checks de qualidade e segurança no
+SHA vigente. A promoção para `main` exige sua própria decisão se ocorrer durante o congelamento.
+Remova a entrada ao integrar, fechar ou revogar a exceção. Mudanças no próprio workflow exigem
+conferência do diff pelos responsáveis de governança antes da integração.
+
 ### Revisão por pares, Política de Bypass e Exceções (Issue `#171` / `AUD-17b`)
 
 - **Quem revisa:** o time dono da área, conforme a tabela da seção 1 e o `.github/CODEOWNERS`. Em `main`, a aprovação vem de alguém que não fez o último push.
