@@ -1,7 +1,7 @@
 import type { DocumentFilter, DocumentSortOrder } from './presentation';
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -228,6 +228,13 @@ export const apiService = {
 
   async getProcessingStatus(id: string): Promise<ProcessingStatusResponse> {
     const res = await apiClient.get<ProcessingStatusResponse>(`/api/v1/documents/${id}/processing`);
+    return res.data;
+  },
+
+  async getReportPdf(id: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/api/v1/compliance/results/${encodeURIComponent(id)}/pdf`, {
+      responseType: 'blob',
+    });
     return res.data;
   },
 
