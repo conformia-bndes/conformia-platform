@@ -89,6 +89,14 @@ execução manual e na execução semanal (segunda, 06:00 UTC) tudo roda.
 
 ### Deploy (CD)
 
+A imagem do frontend encaminha `/api/` ao serviço `backend` pela rede do Compose.
+O navegador usa a mesma origem do frontend no perfil de produção.
+
+A imagem já inclui versões gzip dos arquivos JavaScript, CSS e SVG gerados pelo Vite. O
+Nginx seleciona a versão compatível com `Accept-Encoding` e envia `Vary: Accept-Encoding`.
+O HTML é revalidado a cada acesso. Os arquivos com hash usam cache imutável de um ano,
+e um arquivo ausente em `/assets/` recebe HTTP `404` sem cache imutável.
+
 O estágio de deploy é o `cd.yml`. Quando você mergeia o PR de release do release-please, o
 `release-please.yml` cria a tag `vX.Y.Z` e chama o CD, que constrói as imagens de produção do
 backend (`target: runtime`) e do frontend (`target: production`, Nginx na porta `8080`) **a partir
@@ -96,8 +104,8 @@ da tag** e as publica no GitHub Container Registry:
 
 | Imagem | Tags | Visibilidade |
 | :-- | :-- | :-- |
-| `ghcr.io/conformia-bndes/conformia-platform/backend` | `vX.Y.Z`, `latest` | Pública (vinculada ao repositório) |
-| `ghcr.io/conformia-bndes/conformia-platform/frontend` | `vX.Y.Z`, `latest` | Pública (vinculada ao repositório) |
+| `ghcr.io/conformia-bndes/conformia-platform/backend` | `vX.Y.Z`, `latest` | Definida no pacote |
+| `ghcr.io/conformia-bndes/conformia-platform/frontend` | `vX.Y.Z`, `latest` | Definida no pacote |
 
 As imagens saem com provenance SLSA (`mode=max`) e SBOM anexados, rótulos OCI de origem, commit e
 versão, e passam por validação em contêiner durante o próprio job (`import app.main` no backend e
@@ -118,13 +126,15 @@ inicialização do contêiner sem publicar no registro.
 **Visibilidade dos pacotes no GHCR**
 
 No GitHub Container Registry, novos pacotes **nascem privados por padrão** na primeira publicação
-feita com `GITHUB_TOKEN`. Como o repositório `conformia-bndes/conformia-platform` é público e as
-imagens não contêm segredos nem credenciais (toda configuração sensível é injetada via `.env` em
-tempo de execução), a decisão adotada para o projeto é configurar os pacotes `backend` e `frontend`
-como **públicos** logo após a primeira publicação (**Package settings → Danger Zone → Change
-visibility → Public**, mantendo *Inherit access from repository* habilitado). Isso permite que a
-máquina de demonstração e auditores externos executem `docker pull` sem exigir Personal Access
-Token (`read:packages`).
+feita com `GITHUB_TOKEN`. A visibilidade do repositório não muda a dos pacotes. A versão
+`v1.0.0` foi verificada com os dois pacotes privados. Enquanto estiverem privados, autentique
+o Docker no GHCR com uma conta que tenha permissão de leitura do pacote e um token com
+`read:packages`.
+
+Para permitir pull anônimo, o responsável pelo pacote precisa autorizar e mudar sua
+visibilidade para **Public** em **Package settings → Danger Zone → Change visibility**.
+Verifique as duas imagens com `docker pull` em uma sessão sem credenciais antes de
+registrar o critério de distribuição pública como concluído.
 
 **Subindo as imagens publicadas com Docker Compose (frontend na porta 8080)**
 

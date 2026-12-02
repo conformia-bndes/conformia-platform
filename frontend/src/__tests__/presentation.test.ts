@@ -3,12 +3,16 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  countDocumentsByFilter,
   describeApiError,
   extractRuleCitations,
+  filterDocuments,
   formatRuleEvidenceEntries,
+  getReviewQueueNavigation,
   presentAuditAction,
   formatConfidence,
   formatExtractedValue,
+  paginateDocuments,
   presentDocumentStatus,
   presentDocumentType,
   presentExtractedFieldName,
@@ -18,6 +22,7 @@ import {
   presentReviewSummary,
   presentRuleType,
   presentStatus,
+  sortDocuments,
 } from '../services/presentation';
 import { ComplianceReportPanel } from '../components/ComplianceReportPanel';
 
@@ -235,12 +240,113 @@ describe('rule evidence citations (#55)', () => {
         },
         apiKeyLabel: null,
         onOpenApiKeyModal: () => {},
-        onClose: () => {},
       }),
     );
 
     expect(html).toContain('Valida ate: 31/12/2030');
     expect(html).toContain('Pág. 2');
     expect(html).toContain('Nenhuma citação literal localizada no documento para esta regra.');
+  });
+});
+
+describe('document list filtering', () => {
+  const sampleDocs = [
+    {
+      id: '1',
+      original_filename: 'cnd_federal.pdf',
+      status: 'COMPLETED',
+      file_size: 1024,
+      created_at: '2026-12-01T10:00:00Z',
+      total_pages: 1,
+      overall_status: 'COMPLIANT',
+      review_state: 'PENDING_CHECK' as const,
+    },
+    {
+      id: '2',
+      original_filename: 'licenca_ambiental.pdf',
+      status: 'COMPLETED',
+      file_size: 2048,
+      created_at: '2026-12-01T10:05:00Z',
+      total_pages: 2,
+      overall_status: 'MANUAL_REVIEW_REQUIRED',
+      review_state: 'RETURNED' as const,
+    },
+    {
+      id: '3',
+      original_filename: 'crf_fgts.pdf',
+      status: 'PROCESSING',
+      file_size: 512,
+      created_at: '2026-12-01T10:10:00Z',
+      total_pages: 0,
+      overall_status: null,
+      review_state: null,
+    },
+  ];
+
+  it('counts documents per filter category', () => {
+    expect(countDocumentsByFilter(sampleDocs)).toEqual({
+      ALL: 3,
+      PENDING_CHECK: 1,
+      RETURNED: 1,
+      NO_REVIEW: 0,
+      FINAL: 0,
+      PROCESSING: 1,
+      FAILED: 0,
+    });
+  });
+
+  it('filters by review state and search query', () => {
+    expect(filterDocuments(sampleDocs, 'PENDING_CHECK', '').map((d) => d.id)).toEqual(['1']);
+    expect(filterDocuments(sampleDocs, 'RETURNED', '').map((d) => d.id)).toEqual(['2']);
+    expect(filterDocuments(sampleDocs, 'ALL', 'licenca').map((d) => d.id)).toEqual(['2']);
+  });
+
+  it('sorts documents by created_at newest or oldest', () => {
+    expect(sortDocuments(sampleDocs, 'newest').map((d) => d.id)).toEqual(['3', '2', '1']);
+    expect(sortDocuments(sampleDocs, 'oldest').map((d) => d.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('paginates items, clamps out-of-range pages, and handles empty lists', () => {
+    const items = Array.from({ length: 25 }, (_, i) => i + 1);
+
+    const page2 = paginateDocuments(items, 2, 10);
+    expect(page2.items).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(page2.currentPage).toBe(2);
+    expect(page2.totalPages).toBe(3);
+    expect(page2.totalItems).toBe(25);
+    expect(page2.startIndex).toBe(11);
+    expect(page2.endIndex).toBe(20);
+
+    const clamped = paginateDocuments(items, 99, 10);
+    expect(clamped.currentPage).toBe(3);
+    expect(clamped.items).toEqual([21, 22, 23, 24, 25]);
+    expect(clamped.startIndex).toBe(21);
+    expect(clamped.endIndex).toBe(25);
+
+    const empty = paginateDocuments([], 2, 10);
+    expect(empty.items).toEqual([]);
+    expect(empty.currentPage).toBe(1);
+    expect(empty.totalPages).toBe(1);
+    expect(empty.totalItems).toBe(0);
+    expect(empty.startIndex).toBe(0);
+    expect(empty.endIndex).toBe(0);
+  });
+
+  it('builds review queue navigation ignoring non-completed docs and handling out-of-filter active doc', () => {
+    const first = getReviewQueueNavigation(sampleDocs, '1');
+    expect(first.total).toBe(2);
+    expect(first.currentIndex).toBe(0);
+    expect(first.previousDoc).toBeNull();
+    expect(first.nextDoc?.id).toBe('2');
+
+    const second = getReviewQueueNavigation(sampleDocs, '2');
+    expect(second.currentIndex).toBe(1);
+    expect(second.previousDoc?.id).toBe('1');
+    expect(second.nextDoc).toBeNull();
+
+    const outsideFilter = getReviewQueueNavigation(sampleDocs, '999');
+    expect(outsideFilter.currentIndex).toBe(-1);
+    expect(outsideFilter.previousDoc).toBeNull();
+    expect(outsideFilter.nextDoc?.id).toBe('1');
   });
 });

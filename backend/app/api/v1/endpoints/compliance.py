@@ -1,3 +1,6 @@
+from urllib.parse import quote
+
+from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.v1.pagination import LimitParam, SkipParam
@@ -11,8 +14,9 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.db.models.document import Document
 from app.db.models.compliance import ComplianceCheck, AuditLog
-from app.services.compliance_service import evaluate_and_persist
+from app.services.compliance_service import evaluate_and_persist, resolve_document_type
 from app.services.document_recovery import expire_stale_processing_documents
+from app.services.report_pdf import read_report_snapshot, render_report
 from app.services.review_service import ReviewConflict
 from app.services.rules_engine import RulesEngine, summarize_statuses
 
@@ -106,10 +110,13 @@ def get_compliance_results(document_id: str, db: Session = Depends(get_db)):
             detail="Nenhuma verificação de conformidade encontrada para este documento.",
         )
 
+    doc = db.get(Document, document_id)
     overall_status, score = summarize_statuses([c.status for c in checks])
 
     return {
         "document_id": document_id,
+        "document_filename": doc.original_filename if doc else None,
+        "document_type": resolve_document_type(doc) if doc else None,
         "overall_status": overall_status,
         "total_rules": len(checks),
         "evaluated_rules": sum(1 for c in checks if c.status != "NOT_APPLICABLE"),
@@ -129,6 +136,35 @@ def get_compliance_results(document_id: str, db: Session = Depends(get_db)):
             for c in checks
         ],
     }
+
+
+@router.get(
+    "/results/{document_id}/pdf",
+    summary="Exportar laudo técnico de conformidade",
+    dependencies=[Depends(require_read_access)],
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+def export_compliance_report(document_id: str, db: Session = Depends(get_db)) -> Response:
+    snapshot = read_report_snapshot(db, document_id)
+    if snapshot is None:
+        raise HTTPException(
+            status_code=404, detail="Laudo vigente não encontrado para este documento."
+        )
+    # Os dados foram materializados; libera o lock de leitura antes da renderização.
+    db.rollback()
+    encoded_id = quote(snapshot.document_id, safe="")
+    return Response(
+        render_report(snapshot),
+        media_type="application/pdf",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f"attachment; filename*=UTF-8''laudo-{encoded_id}.pdf",
+        },
+    )
 
 
 @router.get(

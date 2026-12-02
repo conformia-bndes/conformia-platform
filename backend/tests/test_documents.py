@@ -479,3 +479,69 @@ def test_worker_failure_removes_local_copy_and_hides_internal_details(
     assert err["message"] == GENERIC_EXTRACTION_ERROR
     assert err["details"]["error_class"] == "RuntimeError"
     assert "SEGREDO_WORKER" in caplog.text
+
+
+def test_get_document_file_returns_pdf_inline(client, db_session, monkeypatch):
+    """Endpoint /file retorna os bytes do PDF original com Content-Disposition inline."""
+    doc_id = "doc-file-ok"
+    doc = Document(
+        id=doc_id,
+        filename=f"{doc_id}_cnd.pdf",
+        original_filename="cnd_federal.pdf",
+        content_type="application/pdf",
+        file_size=len(VALID_PDF),
+        storage_path=f"s3://documents/{doc_id}_cnd.pdf",
+        status="COMPLETED",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    class StorageWithFile(_FakeStorage):
+        def get_file_bytes(self, object_name):
+            assert object_name == f"{doc_id}_cnd.pdf"
+            return VALID_PDF
+
+    monkeypatch.setattr("app.api.v1.endpoints.documents.storage_service", StorageWithFile())
+
+    response = client.get(f"/api/v1/documents/{doc_id}/file")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == 'inline; filename="cnd_federal.pdf"'
+    assert response.content == VALID_PDF
+
+
+def test_get_document_file_returns_404_for_missing_doc(client):
+    """Documento inexistente retorna 404 ao solicitar /file."""
+    response = client.get("/api/v1/documents/doc-inexistente/file")
+    assert response.status_code == 404
+
+
+def test_get_document_file_returns_503_when_storage_fails(client, db_session, monkeypatch, caplog):
+    """Falha do MinIO ao buscar /file retorna 503 sem vazar detalhes internos."""
+    doc_id = "doc-file-minio-fail"
+    doc = Document(
+        id=doc_id,
+        filename=f"{doc_id}_cnd.pdf",
+        original_filename="cnd.pdf",
+        content_type="application/pdf",
+        file_size=len(VALID_PDF),
+        storage_path=f"s3://documents/{doc_id}_cnd.pdf",
+        status="COMPLETED",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    class BrokenStorage(_FakeStorage):
+        def get_file_bytes(self, object_name):
+            raise ConnectionError("minio_interno_indisponivel")
+
+    monkeypatch.setattr("app.api.v1.endpoints.documents.storage_service", BrokenStorage())
+
+    response = client.get(f"/api/v1/documents/{doc_id}/file")
+    assert response.status_code == 503
+    assert "minio_interno_indisponivel" not in response.text
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "app.api.v1.endpoints.documents"
+    ] == ["Falha ao recuperar PDF do MinIO: failure_type=ConnectionError"]

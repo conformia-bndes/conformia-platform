@@ -3,6 +3,7 @@
 # ==============================================================================
 
 COMPOSE_FILE := infra/docker-compose.yml
+UPGRADE_STAMP ?= $(shell date -u +%F)
 # --env-file .env: o compose resolve .env relativo a infra/, entao apontamos a raiz explicitamente
 DOCKER_COMPOSE := docker compose --env-file .env -f $(COMPOSE_FILE)
 
@@ -14,7 +15,7 @@ BLACK := $(if $(UV),uv run black,black)
 FLAKE8 := $(if $(UV),uv run flake8,flake8)
 MKDOCS := $(if $(UV),uv run --frozen mkdocs,mkdocs)
 
-.PHONY: load resilience scan eval-baseline reports help env setup up smoke down restart logs ps test lint format eval eval-report eval-mlflow llm-eval hooks docs docs-build clean uv-sync uv-lock migrate
+.PHONY: load resilience scan eval-baseline reports help env setup up smoke down restart logs ps test lint format eval eval-report eval-pdfs eval-mlflow llm-eval hooks docs docs-build clean uv-sync uv-lock migrate
 
 help:
 	@echo "Comandos disponiveis no Conform.IA BNDES:"
@@ -31,6 +32,7 @@ help:
 	@echo "  make test       - Executa testes automatizados (pytest e vitest)"
 	@echo "  make eval       - Executa o pipeline de regressao e Harness Evals"
 	@echo "  make eval-report - Executa os evals e grava evals/reports/eval_report.json"
+	@echo "  make eval-pdfs   - Mede extracao, OCR e regras com PDFs sinteticos"
 	@echo "  make eval-mlflow - Executa os evals e registra a execucao no MLflow (mlflow.db)"
 	@echo "  make llm-eval   - Testes do Maker-Checker com LLM real via promptfoo (OPENAI_API_KEY)"
 	@echo "  make hooks      - Instala os hooks pre-commit no clone local"
@@ -99,6 +101,9 @@ eval-report:
 	mkdir -p evals/reports
 	$(PYTHON) evals/eval_pipeline.py --json-report evals/reports/eval_report.json
 
+eval-pdfs:
+	$(PYTHON) evals/eval_pdfs.py --json-report evals/reports/pdf_eval_report.json
+
 eval-mlflow:
 	mkdir -p evals/reports
 	uv run --with mlflow==3.17.2 python evals/eval_pipeline.py --mlflow --json-report evals/reports/eval_report.json
@@ -125,8 +130,8 @@ resilience:
 	bash scripts/resilience_test.sh
 
 scan:
-	docker build -q -f infra/Dockerfile.backend --target runtime -t scan/backend:local .
-	docker build -q -f infra/Dockerfile.frontend --target production -t scan/frontend:local .
+	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.backend --target runtime -t scan/backend:local .
+	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.frontend --target production -t scan/frontend:local .
 	for image in scan/backend:local scan/frontend:local; do docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $$image; done
 
 eval-baseline:

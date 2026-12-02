@@ -19,11 +19,24 @@ PUBLIC_PATHS = {"/", f"{settings.API_V1_STR}/health"}
 METHODS_WITH_BODY = {"POST", "PUT", "PATCH"}
 
 # Rotas de decisao humana: exigem chave pessoal (nunca chave de servico nem anonimo).
+ADMIN_ONLY_ROUTES = {
+    ("PUT", f"{settings.API_V1_STR}/analytics/eval-runs"),
+    ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}"),
+    ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}/documents/{{document_id}}"),
+    (
+        "DELETE",
+        f"{settings.API_V1_STR}/portfolio/operations/{{reference}}/documents/{{document_id}}",
+    ),
+    ("POST", f"{settings.API_V1_STR}/portfolio/deliveries/{{delivery_id}}/resolve"),
+}
+
 HUMAN_REVIEW_WRITE_ROUTES = {
     ("POST", f"{settings.API_V1_STR}/compliance/reviews/{{document_id}}"),
     ("POST", f"{settings.API_V1_STR}/compliance/reviews/{{document_id}}/{{proposal_id}}/confirm"),
     ("POST", f"{settings.API_V1_STR}/compliance/reviews/{{document_id}}/{{proposal_id}}/return"),
 }
+
+PERSONAL_LOOKUP = ("POST", f"{settings.API_V1_STR}/government/{{source}}/documents/{{document_id}}")
 
 # Rotas de compatibilidade fora do OpenAPI (include_in_schema=False) que tambem exigem chave.
 HIDDEN_ROUTES = [
@@ -141,6 +154,9 @@ def test_auditor_can_access_all_read_routes(client, method, path):
 def test_analista_and_admin_pass_rbac_on_all_routes(client, role_key, method, path):
     """RBAC (#163): ANALISTA e ADMIN passam na autorizacao de leitura, escrita e revisao."""
     response = _request_route(client, method, path, headers={"X-API-Key": RBAC_KEYS[role_key]})
+    if role_key == "analista" and (method, path) in ADMIN_ONLY_ROUTES:
+        assert response.status_code == 403
+        return
     assert response.status_code not in {
         401,
         403,
@@ -155,7 +171,7 @@ def test_service_key_policy_across_all_routes(client, method, path):
     - Permitida apenas nas rotas de leitura e ingestao/verificacao usadas por automacao/smoke.
     """
     response = _request_route(client, method, path, headers={"X-API-Key": settings.API_KEY})
-    if (method, path) in HUMAN_REVIEW_WRITE_ROUTES:
+    if (method, path) in HUMAN_REVIEW_WRITE_ROUTES | ADMIN_ONLY_ROUTES | {PERSONAL_LOOKUP}:
         assert response.status_code == 401, f"API_KEY nao pode acessar decisao humana {path}"
     else:
         assert response.status_code not in {

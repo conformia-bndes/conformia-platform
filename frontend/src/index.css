@@ -2,9 +2,9 @@
 
 @theme {
   /* Tipografias recomendadas para web e sistema (Manual de Marca BNDES Fev/2026 - Seção 1.10) */
-  --font-sans: "Fira Sans", Arial, sans-serif;
+  --font-sans: system-ui, "Segoe UI", Arial, sans-serif;
   --font-serif: "Lora", "Cormorant Garamond", "Times New Roman", serif;
-  --font-mono: "Fira Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Cores Primárias BNDES (Seção 1.8) */
   --color-bndes-blue: #004A8F;
@@ -92,4 +92,76 @@
     #49C0B6 93%,
     #49C0B6 100%
   );
+}
+
+@keyframes panel-enter {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+@keyframes detail-enter {
+  from { opacity: 0.65; transform: translateY(var(--entry-offset, 5px)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tab-underline {
+  from { transform: scaleX(0.3); }
+  to { transform: scaleX(1); }
+}
+
+.audit-chevron {
+  transform: rotate(0deg);
+}
+
+[aria-expanded="true"] > .audit-chevron {
+  transform: rotate(180deg);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --entry-easing: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Opacity keeps fixed PDF dialogs anchored to the viewport during navigation. */
+  main > [role="tabpanel"] {
+    animation: panel-enter 180ms ease-out;
+  }
+
+  @media (forced-colors: none) {
+    [role="tab"][aria-selected="true"] {
+      position: relative;
+      border-bottom-color: transparent;
+    }
+
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 -3px;
+      height: 3px;
+      background: var(--color-bndes-green-2);
+      transform-origin: center;
+      animation: tab-underline 195ms var(--entry-easing);
+      pointer-events: none;
+    }
+  }
+
+  .detail-enter, #report-checks-list {
+    animation: detail-enter 170ms var(--entry-easing);
+  }
+
+  .toast-enter {
+    --entry-offset: -8px;
+    animation: detail-enter 200ms var(--entry-easing);
+  }
+
+  .audit-chevron {
+    transition: transform 160ms ease-out;
+  }
+
+  @media (max-width: 639px) {
+    .detail-enter, #report-checks-list, .toast-enter {
+      --entry-offset: 3px;
+      animation-duration: 130ms;
+    }
+  }
 }

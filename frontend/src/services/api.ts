@@ -1,6 +1,7 @@
+import type { DocumentFilter, DocumentSortOrder } from './presentation';
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8000' : '');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -46,6 +47,7 @@ export interface HealthResponse {
   app_name: string;
   version: string;
   environment: string;
+  allow_anonymous_access?: boolean;
   timestamp: string;
   services: {
     database: string;
@@ -61,6 +63,29 @@ export interface DocumentItem {
   file_size: number;
   created_at: string;
   total_pages: number;
+  overall_status?: string | null;
+  review_state?: ReviewState | null;
+}
+
+export interface DocumentPage {
+  total: number;
+  items: DocumentItem[];
+  counts: Record<DocumentFilter, number>;
+  queue: {
+    current_index: number;
+    total: number;
+    previous_doc: Pick<DocumentItem, 'id' | 'original_filename'> | null;
+    next_doc: Pick<DocumentItem, 'id' | 'original_filename'> | null;
+  } | null;
+}
+
+export interface DocumentQuery {
+  filter_by: DocumentFilter;
+  search: string;
+  order: DocumentSortOrder;
+  skip: number;
+  limit: number;
+  active_document_id?: string;
 }
 
 export interface PageEvidence {
@@ -173,6 +198,14 @@ export interface ReviewStateResponse {
   events: ReviewEvent[];
 }
 
+function resourceId(value: string): string {
+  // IDs atuais são UUIDs. Os identificadores legados também usam letras, números, hífen ou "_".
+  if (value.length === 0 || value.length > 36 || /[^A-Za-z0-9_-]/.test(value)) {
+    throw new Error('Identificador de recurso inválido.');
+  }
+  return encodeURIComponent(value);
+}
+
 export const apiService = {
   // Diagnóstico e Saúde
   async getHealth(): Promise<HealthResponse> {
@@ -192,24 +225,43 @@ export const apiService = {
     return res.data;
   },
 
-  async listDocuments(): Promise<{ total: number; items: DocumentItem[] }> {
-    const res = await apiClient.get('/api/v1/documents');
+  async listDocuments(params?: DocumentQuery): Promise<DocumentPage> {
+    const res = await apiClient.get<DocumentPage>('/api/v1/documents', { params });
     return res.data;
   },
 
   async getDocument(id: string) {
-    const res = await apiClient.get(`/api/v1/documents/${id}`);
+    const res = await apiClient.get(`/api/v1/documents/${resourceId(id)}`);
     return res.data;
   },
 
   async getProcessingStatus(id: string): Promise<ProcessingStatusResponse> {
-    const res = await apiClient.get<ProcessingStatusResponse>(`/api/v1/documents/${id}/processing`);
+    const res = await apiClient.get<ProcessingStatusResponse>(`/api/v1/documents/${resourceId(id)}/processing`);
+    return res.data;
+  },
+
+  async getReportPdf(id: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/api/v1/compliance/results/${resourceId(id)}/pdf`, {
+      responseType: 'blob',
+    });
+    return res.data;
+  },
+
+  async getDocumentFileBlob(id: string): Promise<Blob> {
+    const res = await apiClient.get<Blob>(`/api/v1/documents/${resourceId(id)}/file`, {
+      responseType: 'blob',
+    });
     return res.data;
   },
 
   // Motor de Conformidade e Regras
   async verifyCompliance(documentId: string): Promise<ComplianceReport> {
-    const res = await apiClient.post<ComplianceReport>(`/api/v1/compliance/verify/${documentId}`);
+    const res = await apiClient.post<ComplianceReport>(`/api/v1/compliance/verify/${resourceId(documentId)}`);
+    return res.data;
+  },
+
+  async getComplianceResults(documentId: string): Promise<ComplianceReport> {
+    const res = await apiClient.get<ComplianceReport>(`/api/v1/compliance/results/${resourceId(documentId)}`);
     return res.data;
   },
 
@@ -226,7 +278,7 @@ export const apiService = {
 
   // Revisão Humana (Maker-Checker)
   async getReviewState(documentId: string): Promise<ReviewStateResponse> {
-    const res = await apiClient.get<ReviewStateResponse>(`/api/v1/compliance/reviews/${documentId}`);
+    const res = await apiClient.get<ReviewStateResponse>(`/api/v1/compliance/reviews/${resourceId(documentId)}`);
     return res.data;
   },
 
@@ -235,7 +287,7 @@ export const apiService = {
     decision: ReviewDecision,
     justification: string,
   ): Promise<ReviewEvent> {
-    const res = await apiClient.post<ReviewEvent>(`/api/v1/compliance/reviews/${documentId}`, {
+    const res = await apiClient.post<ReviewEvent>(`/api/v1/compliance/reviews/${resourceId(documentId)}`, {
       decision,
       justification,
     });
@@ -248,7 +300,7 @@ export const apiService = {
     comment: string,
   ): Promise<ReviewEvent> {
     const res = await apiClient.post<ReviewEvent>(
-      `/api/v1/compliance/reviews/${documentId}/${proposalId}/confirm`,
+      `/api/v1/compliance/reviews/${resourceId(documentId)}/${resourceId(proposalId)}/confirm`,
       { comment },
     );
     return res.data;
@@ -260,7 +312,7 @@ export const apiService = {
     comment: string,
   ): Promise<ReviewEvent> {
     const res = await apiClient.post<ReviewEvent>(
-      `/api/v1/compliance/reviews/${documentId}/${proposalId}/return`,
+      `/api/v1/compliance/reviews/${resourceId(documentId)}/${resourceId(proposalId)}/return`,
       { comment },
     );
     return res.data;

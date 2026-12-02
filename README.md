@@ -45,7 +45,7 @@ make docs
 ```mermaid
 flowchart TD
     subgraph Frontend["Camada de Apresentação"]
-        UI["React 18 SPA (Vite / TypeScript / Tailwind)"]
+        UI["React 19 SPA (Vite / TypeScript / Tailwind)"]
         UI_Upload["Ingestão Documental"]
         UI_Checklist["Painel de Checklist"]
         UI_Audit["Trilha de Auditoria"]
@@ -87,7 +87,7 @@ flowchart TD
 
 | Serviço      | Tecnologia                 | Porta Host      | Finalidade                                           |
 | :----------- | :------------------------- | :-------------- | :--------------------------------------------------- |
-| **frontend** | React 18 / Vite / Tailwind | `5173`          | Interface web para analistas de crédito do BNDES     |
+| **frontend** | React 19 / Vite / Tailwind 4 | `5173`          | Interface web para analistas de crédito do BNDES     |
 | **backend**  | FastAPI / Python 3.11      | `8000`          | API RESTful, ingestão e motor de conformidade        |
 | **worker**   | Celery 5 / Python 3.11     | -               | Execução assíncrona de OCR, extração e regras de IA  |
 | **postgres** | PostgreSQL 16 Alpine       | `5432`          | Banco relacional para laudos, documentos e auditoria |
@@ -130,7 +130,7 @@ conformia-platform/
 │   ├── src/
 │   │   ├── services/api.ts       # Cliente Axios fortemente tipado
 │   │   ├── App.tsx               # Dashboard institucional com abas operacionais
-│   │   └── main.tsx              # Ponto de entrada React 18
+│   │   └── main.tsx              # Ponto de entrada React 19
 │   ├── package.json              # Dependências e scripts do frontend
 │   └── vite.config.ts            # Configuração do servidor de desenvolvimento Vite
 ├── infra/                        # Infraestrutura conteinerizada oficial
@@ -170,7 +170,7 @@ git clone https://github.com/conformia-bndes/conformia-platform.git
 cd conformia-platform
 
 make up      # gera o .env (se não existir), constrói as imagens e espera tudo ficar saudável
-make smoke   # teste de fumaça: upload -> fila -> worker -> estado da tarefa
+make smoke   # upload, processamento pela fila, laudo e revisão Maker-Checker
 ```
 
 `make up` executa `make env` antes: ele copia `.env.example` para `.env` trocando cada `CHANGE_ME`
@@ -189,7 +189,7 @@ por um valor aleatório. **Nenhuma credencial é versionada**; o `.env` está no
 | :--------------------------------------------------- | :----------------------------------------------------------------------- |
 | `ERRO: .env desatualizado. Variaveis ausentes...`    | `.env` antigo sem chaves novas. Rode `bash scripts/setup-env.sh --sync`. |
 | `Segredos nao configurados: ... CHANGE_ME`           | `.env` copiado à mão. Rode `bash scripts/setup-env.sh --force`.          |
-| `password authentication failed` no Postgres / MinIO | Volumes antigos com outras senhas. Rode `make clean` e depois `make up`. |
+| `password authentication failed` no Postgres / MinIO | Confira as credenciais usadas ao inicializar os volumes. Para um ensaio novo, use uma stack isolada com volumes e portas próprios. |
 | `port is already allocated`                          | Ajuste `*_PORT` no `.env` (ex.: `POSTGRES_PORT=5433`).                   |
 | Upload retorna `503`                                 | Redis ou MinIO indisponível; confira `make ps` e `/api/v1/health`.       |
 
@@ -225,6 +225,8 @@ make format
 ```
 
 ---
+
+A carteira ativa acompanha o vencimento das certidões, e o Celery Beat revalida seus documentos diariamente. A referência da API descreve a rotina, o despacho SMTP e a conciliação. [Carteira e alertas de vencimento](docs/development/api-reference.md#carteira-e-alertas-de-vencimento-rf14) · [Revalidação periódica](docs/development/api-reference.md#revalidacao-periodica-da-carteira-rf15)
 
 ## 8. Governança e Regras de Contribuição
 

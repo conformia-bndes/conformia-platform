@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import logging
 import os
+from time import perf_counter
 from pathlib import Path
 from typing import Optional, Tuple
 from celery import Celery
@@ -104,6 +105,7 @@ celery = Celery(
     "conformia_worker",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
+    include=["app.services.portfolio_tasks"],
 )
 
 celery.conf.update(
@@ -112,6 +114,11 @@ celery.conf.update(
     result_serializer="json",
     timezone="America/Sao_Paulo",
     enable_utc=True,
+    beat_schedule={
+        "portfolio-revalidations": {"task": "portfolio.revalidate", "schedule": 60.0},
+        "portfolio-expiry": {"task": "portfolio.expiry", "schedule": 900.0},
+        "portfolio-deliveries": {"task": "portfolio.deliver", "schedule": 60.0},
+    },
     task_track_started=True,
     task_acks_late=True,
     task_reject_on_worker_lost=True,
@@ -222,6 +229,7 @@ def process_document_task(
         doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
 
+        processing_started = perf_counter()
         # Baixar do MinIO se nao existir localmente (usando apenas object_name e caminho derivados)
         if not os.path.exists(safe_file_path) and safe_object_name:
             os.makedirs(os.path.dirname(safe_file_path), exist_ok=True)
@@ -243,7 +251,9 @@ def process_document_task(
         doc.extracted_metadata = doc_metadata
 
         # Laudo, auditoria e status COMPLETED sao gravados no mesmo commit.
-        compliance_results, _ = evaluate_and_persist(db, doc, performed_by="CELERY_WORKER")
+        compliance_results, _ = evaluate_and_persist(
+            db, doc, performed_by="CELERY_WORKER", processing_started=processing_started
+        )
 
         doc.status = "COMPLETED"
         db.commit()

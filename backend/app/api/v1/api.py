@@ -1,5 +1,13 @@
 from fastapi import APIRouter, Depends
-from app.api.v1.endpoints import health, documents, compliance, reviews
+from app.api.v1.endpoints import (
+    analytics,
+    compliance,
+    documents,
+    government,
+    health,
+    portfolio,
+    reviews,
+)
 from app.core.security import verify_api_key
 from app.schemas.error import HTTPErrorResponse
 
@@ -12,7 +20,30 @@ PROTECTED_RESPONSES = {
     404: {"model": HTTPErrorResponse, "description": "Recurso nao encontrado."},
 }
 
+api_router.include_router(
+    government.router,
+    prefix="/government",
+    tags=["Fontes governamentais"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
+
+api_router.include_router(
+    analytics.router,
+    prefix="/analytics",
+    tags=["Indicadores"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
+
 api_router.include_router(health.router, prefix="/health", tags=["Saude & Diagnosticos"])
+api_router.include_router(
+    portfolio.router,
+    prefix="/portfolio",
+    tags=["Carteira e monitoramento"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
 
 api_router.include_router(
     documents.router,

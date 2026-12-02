@@ -37,31 +37,37 @@ Retorna o diagnóstico operacional de todos os serviços da infraestrutura.
 
 ### `POST /api/v1/documents/upload`
 
-Recebe um arquivo PDF para ingestão, executa validação de magic bytes (`%PDF-`), grava no MinIO S3 e dispara extração textual vetorial/OCR.
+Valida a extensão e a assinatura binária do PDF, guarda o original no MinIO e envia a extração ao worker Celery.
 
-- **Content-Type**: `multipart/form-data`
-- **Parâmetros**:
-  - `file`: Arquivo binário PDF (máximo 50 MB).
-  - `async_process` (query param, boolean, default: `false`): Executar via Celery background worker.
+- Envie o campo `file` como `multipart/form-data`. O limite é de 50 MiB e, por padrão, 50 páginas (`MAX_PDF_PAGES`).
+- O parâmetro de consulta `async_process` assume `true`. Use `false` apenas para depuração fora de produção. Em produção, essa opção retorna HTTP `400`.
+- Consulte `GET /api/v1/documents/tasks/{task_id}` para acompanhar a fila e `GET /api/v1/documents/{id}` para obter o documento processado.
 
-**Resposta (`201 Created`):**
+Campos principais da resposta assíncrona (`201 Created`)
 
 ```json
 {
-  "id": "doc-550e8400-e29b-41d4-a716-446655440000",
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "task_id": "510e8400-e29b-41d4-a716-446655440001",
   "filename": "cnd_receita_federal.pdf",
-  "status": "COMPLETED",
+  "status": "PROCESSING",
   "file_size": 245760,
-  "total_pages": 1,
+  "total_pages": 0,
   "created_at": "2026-09-27T03:50:00Z"
 }
 ```
 
 ### `GET /api/v1/documents`
 
-Lista paginada de documentos processados na plataforma.
+A API filtra os documentos por nome (`search`) e situação (`filter_by`) antes de aplicar
+`skip` e `limit` (padrões 0 e 50, máximo de 200 itens por página). A ordenação aceita
+`newest` e `oldest`. Cada item concluído traz o estado de revisão. Os contadores em `counts`
+abrangem todos os nomes encontrados. Com `active_document_id`, a resposta também contém
+a posição e os vizinhos do documento na fila de concluídos sob os mesmos filtros.
 
-- **Query Params**: `skip` (default: 0), `limit` (default: 50).
+### `GET /api/v1/documents/{document_id}/file`
+
+Retorna o PDF original para visualização autenticada. O tipo de resposta é `application/pdf`.
 
 ### `GET /api/v1/documents/{document_id}`
 
@@ -238,6 +244,18 @@ Retorna todas as regras ativas configuradas no catálogo declarativo JSON Schema
 
 ---
 
+### `GET /api/v1/compliance/results/{document_id}/pdf`
+
+Baixa o laudo técnico vigente em PDF. No resultado do documento, selecione **Exportar laudo (PDF)**.
+O controle de leitura é o mesmo do resultado em JSON. O backend retorna 404 quando ainda não há
+verificação persistida. As regras, citações e decisões humanas vêm do registro vigente.
+Os arquivos de origem com auditoria legada sem hash são identificados no laudo.
+
+O mesmo registro produz os mesmos bytes. Uma nova avaliação ou revisão pode mudar o arquivo.
+O layout é técnico e aguarda homologação institucional. A exportação não constitui assinatura
+digital ou certificação por órgão externo. Caracteres fora da cobertura da fonte aparecem pelo
+código Unicode entre colchetes.
+
 ## 4. Revisão Humana Maker-Checker (`/compliance/reviews`)
 
 Decisão humana sobre o laudo automatizado (RF09). Um analista propõe (Maker) e **outro**
@@ -276,3 +294,43 @@ curl -s -X POST http://localhost:8000/api/v1/compliance/reviews/<document_id>/<p
   -H "X-API-Key: <analista-b>:<segredo>" -H "Content-Type: application/json" \
   -d '{"comment": "Conferido de forma independente."}'
 ```
+
+## Carteira e alertas de vencimento (RF14)
+
+Uma chave pessoal ADMIN pode cadastrar uma operação com `PUT /api/v1/portfolio/operations/{reference}`, corpo `{"active":true}`, e vincular ou desvincular uma certidão por `PUT` ou `DELETE` em `/api/v1/portfolio/operations/{reference}/documents/{document_id}`. Use identificadores técnicos de operação. Marque a operação inativa ao encerrar o acompanhamento.
+
+A listagem `GET /api/v1/documents/expiring?active_only=true` separa as certidões de validade indeterminada. O prazo padrão é `EXPIRY_ALERT_DAYS=30` e a data de referência usa Brasília. O POST em `/api/v1/documents/expiring/alerts?active_only=true` registra os alertas no log local com `EXPIRY_CHANNEL=log`. Com `EXPIRY_CHANNEL=smtp`, ele reserva mensagens de documentos da carteira ativa para o destinatário institucional configurado, responde com `queued` e mantém `emitted=0`. A reserva usa documento, validade, estágio e destino.
+
+Configure o relay institucional homologado usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`ssl` ou `starttls`), `SMTP_FROM` e `SMTP_TO`. Para autenticação, forneça `SMTP_USERNAME` e `SMTP_PASSWORD` por gestão de segredos. O transporte valida o certificado TLS. O corpo usa somente o identificador técnico, a validade e o estágio.
+
+Depois de enfileirar e confirmar o destino homologado, o operador pode executar um lote de até vinte mensagens no backend com `docker compose --env-file .env -f infra/docker-compose.yml exec backend python -m app.services.delivery`. O Celery Beat agenda o despacho dos lotes a cada minuto. O comando manual permite antecipar um lote.
+
+Acompanhe a caixa de saída em `GET /api/v1/portfolio/deliveries`. Rejeições temporárias inequívocas permitem até cinco tentativas com espera progressiva. Se o servidor puder ter aceitado a mensagem antes da perda da conexão ou de uma queda do worker, o envio fica em `UNCERTAIN` para conciliação. Um ADMIN consulta o relay pelo Message-ID e usa `POST /api/v1/portfolio/deliveries/{delivery_id}/resolve` com `{"action":"confirm_sent"}` ou `{"action":"retry"}`. Confirmar o aceite do relay exige evidência do provedor; entrega à caixa postal depende do canal SMTP.
+
+## Revalidação periódica da carteira (RF15)
+
+`make up` inicia o serviço `celery-beat`. Em desenvolvimento, produção e GHCR, ele agenda três tarefas nos workers existentes. A cada minuto, os workers reavaliam até `PORTFOLIO_BATCH_SIZE` documentos concluídos de operações ativas e despacham até esse mesmo número de avisos SMTP. A cada quinze minutos, reservam avisos para certidões vencidas ou dentro da janela configurada.
+
+O dia de referência usa `America/Sao_Paulo`. Um bloqueio por documento no PostgreSQL distribui o lote entre workers concorrentes. A chave única documento/dia torna repetíveis os disparos e a recuperação após reinício. O resultado é um snapshot append-only por documento/dia com hash das regras, estado da revisão humana e decisão automática. A revalidação preserva o laudo corrente e as decisões dos analistas.
+
+A cota periódica de chamadas de LLM é zero. A identificação de validade usa o texto e a evidência já extraídos; casos que exigem uma avaliação semântica seguem para revisão manual. Documentos legados com texto extraído e sem campos estruturados passam pelo parser existente. A equipe pode consultar o histórico com `GET /api/v1/portfolio/revalidations?skip=0&limit=50` ou na seção Revalidações da carteira. O comando `make ps` mostra o estado de saúde do processo Beat.
+
+## Fontes governamentais
+
+`GET /api/v1/government` lista a disponibilidade das fontes.
+`POST /api/v1/government/{source}/documents/{document_id}` consulta uma fonte
+usando o CNPJ extraído de um documento, com chave pessoal de ANALISTA ou ADMIN.
+
+Use `GOVERNMENT_CONNECTOR_MODE=disabled` como padrão. O modo `sandbox` exibe
+o retorno identificado de demonstração. O modo `live` exige configuração das
+credenciais da RFB ou da CGU em ambiente homologado. Para RFB, configure
+`RFB_CND_OAUTH_HOST` e `RFB_CND_PATH` segundo os destinos liberados no
+convênio e `RFB_CND_AUTHORIZED_USERS` como um objeto JSON que associa o ID
+pessoal de cada analista ao CPF homologado. Guarde esse mapeamento no
+gerenciador de segredos. A API valida o vínculo e envia o CPF somente no
+cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
+`authorize_issuance=true` a cada envio. O status 7 retoma uma vez a consulta
+com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
+CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
+implementação de seus contratos conveniados. O status de cada consulta e seu
+modo de operação ficam na auditoria, sem CNPJ, token ou resposta bruta.

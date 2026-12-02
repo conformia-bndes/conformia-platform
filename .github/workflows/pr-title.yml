@@ -21,7 +21,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -42,16 +42,25 @@ jobs:
           requireScope: false
 
       - name: Verificar politica de Code Freeze (26/11/2026)
+        shell: python
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          APPROVED_PRS: ${{ vars.CODE_FREEZE_APPROVED_PRS }}
           CODE_FREEZE_DATE: "2026-11-26"
           # D4: sem funcionalidade nova apos a entrega (27/11) ate as apresentacoes (09/12).
           FREEZE_END_DATE: "2026-12-09"
         run: |
-          today="$(date -u +%Y-%m-%d)"
-          if [[ "$today" > "$CODE_FREEZE_DATE" || "$today" == "$CODE_FREEZE_DATE" ]] && [[ "$today" < "$FREEZE_END_DATE" || "$today" == "$FREEZE_END_DATE" ]]; then
-            if [[ "$PR_TITLE" =~ ^feat(\(.*\))?!?: ]]; then
-              echo "::error::Code freeze ativo de 26/11/2026 a 09/12/2026: novas funcionalidades (feat) estao bloqueadas. Apenas correcoes de defeitos bloqueadores (fix, sec, revert) sao permitidas."
-              exit 1
-            fi
-          fi
+          import os
+          import re
+          import sys
+          from datetime import datetime, timezone
+
+          today = datetime.now(timezone.utc).date().isoformat()
+          frozen = os.environ["CODE_FREEZE_DATE"] <= today <= os.environ["FREEZE_END_DATE"]
+          if frozen and re.match(r"^feat(?:\([^)]*\))?!?:", os.environ["PR_TITLE"]):
+              request = f'{os.environ["PR_BASE"]}#{os.environ["PR_NUMBER"]}'
+              if request not in os.environ["APPROVED_PRS"].splitlines():
+                  sys.exit("::error::Code freeze ativo. Este PR de funcionalidade requer uma excecao formal.")
+              print(f"Excecao de code freeze cadastrada para {request}.")
