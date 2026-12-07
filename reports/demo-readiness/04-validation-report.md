@@ -62,6 +62,7 @@ Os tres ensaios usaram os 12 documentos de `docs/samples` e o provedor configura
 | rehearsal-1 | 2026-12-07 | 68,75 s | FAIL | FAIL | C06 FAIL: 2 cadeias parciais, nenhuma completa. HTTP 429 do provedor |
 | rehearsal-2 | 2026-12-07 13:36 | 159,71 s | PASS | PASS | Uma cadeia completa (`revisao_manual`) com MAKER e CHECKER SUCCEEDED |
 | rehearsal-3 | 2026-12-07 14:34 | 68,14 s | PASS | **FAIL** | Pos-reinicio. Registro antigo dava C06 PASS indevido (N-02) |
+| rehearsal-4 | 2026-12-07 15:18 | 67,1 s | FAIL | FAIL | Apos a correcao de L-14. MAKER em `LLM_HTTP_429` nos dois documentos com LLM (RULE-BNDES-005). C06 FAIL, C07 e C08 NOT RUN. C09 PASS: sem COMPLIANT indevido. Ensaio nao valida a correcao ao vivo |
 
 **Correcao de C06 (N-02).** O driver marcava cadeia como real com qualquer chamada LLM, inclusive
 `FAILED`. Corrigido em `ce16727`, com teste de regressao. Aplicado ao registro antigo do ensaio 3,
