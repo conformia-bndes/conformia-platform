@@ -198,7 +198,7 @@ export interface ReviewStateResponse {
   events: ReviewEvent[];
 }
 
-function resourceId(value: string): string {
+export function resourceId(value: string): string {
   // IDs atuais são UUIDs. Os identificadores legados também usam letras, números, hífen ou "_".
   if (value.length === 0 || value.length > 36 || /[^A-Za-z0-9_-]/.test(value)) {
     throw new Error('Identificador de recurso inválido.');
