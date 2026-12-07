@@ -2,13 +2,20 @@
 
 Ponto unico usado pelo worker Celery e pela API, para que ambos apliquem as mesmas
 regras, o mesmo filtro de tipologia e o mesmo formato de laudo.
+
+A avaliacao (`run_evaluation`) pode chamar o LLM e por isso nao recebe sessao de banco; a
+gravacao (`persist_evaluation`) recebe a sessao do chamador e nao faz commit. Assim quem
+orquestra as transacoes (worker e endpoint de verificacao) nunca mantem uma transacao aberta
+durante uma chamada externa.
 """
 
+from dataclasses import dataclass
 from time import perf_counter
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.ai.llm_client import EvaluationBudget
 from app.db.models.compliance import AuditLog, ComplianceCheck
 from app.db.models.document import Document
 from app.idp.parser import extract_fields_and_evidence
@@ -21,15 +28,55 @@ UNIDENTIFIED_TYPE_REASON = (
 )
 
 
-def resolve_document_type(doc: Document) -> Optional[str]:
-    """Tipologia gravada pela extracao; se ausente, e detectada novamente a partir do texto."""
-    metadata = doc.extracted_metadata if isinstance(doc.extracted_metadata, dict) else {}
+@dataclass(frozen=True)
+class EvaluationInput:
+    """Insumos puros de uma avaliacao: texto, metadados e tipologia, sem objeto ORM."""
+
+    full_text: str
+    metadata: Dict[str, Any]
+    document_type: Optional[str]
+
+
+def _document_type(text: str, metadata: Dict[str, Any]) -> Optional[str]:
     extraction = metadata.get("extraction")
     if isinstance(extraction, dict) and extraction.get("document_type"):
         return extraction["document_type"]
-    return extract_fields_and_evidence(
-        doc.extracted_text or "", pages=metadata.get("pages")
-    ).document_type
+    return extract_fields_and_evidence(text, pages=metadata.get("pages")).document_type
+
+
+def evaluation_input(text: Optional[str], metadata: Any) -> EvaluationInput:
+    """Copia os insumos do documento para valores puros, antes de qualquer chamada externa."""
+    safe_metadata = dict(metadata) if isinstance(metadata, dict) else {}
+    full_text = text or ""
+    return EvaluationInput(
+        full_text=full_text,
+        metadata=safe_metadata,
+        document_type=_document_type(full_text, safe_metadata),
+    )
+
+
+def resolve_document_type(doc: Document) -> Optional[str]:
+    """Tipologia gravada pela extracao; se ausente, e detectada novamente a partir do texto."""
+    metadata = doc.extracted_metadata if isinstance(doc.extracted_metadata, dict) else {}
+    return _document_type(doc.extracted_text or "", metadata)
+
+
+def run_evaluation(
+    data: EvaluationInput,
+    engine: Optional[RulesEngine] = None,
+    budget: Optional[EvaluationBudget] = None,
+    on_rule_evaluated: Optional[Callable[[], None]] = None,
+) -> Dict[str, Any]:
+    """Avalia as regras sobre insumos puros. Nao acessa o banco; pode chamar o LLM."""
+    engine = engine or RulesEngine()
+    if data.document_type is None:
+        return engine.not_evaluable(UNIDENTIFIED_TYPE_REASON)
+    return engine.evaluate(
+        {"full_text": data.full_text, "metadata": data.metadata},
+        document_type=data.document_type,
+        budget=budget,
+        on_rule_evaluated=on_rule_evaluated,
+    )
 
 
 def _resolve_evaluation_actor(
@@ -66,42 +113,37 @@ def _resolve_evaluation_actor(
     return performed_by, actor_role, "CELERY_WORKER"
 
 
-def evaluate_and_persist(
-    db: Session,
-    doc: Document,
-    performed_by: str,
-    engine: Optional[RulesEngine] = None,
-    actor_role: Optional[str] = None,
-    processing_started: float | None = None,
-) -> Tuple[Dict[str, Any], List[ComplianceCheck]]:
-    """
-    Avalia o documento, substitui o laudo vigente e registra a avaliacao na trilha de
-    auditoria. Nao faz commit: o chamador controla a transacao, de modo que laudo e
-    auditoria sao gravados juntos ou nao sao gravados.
-    """
-    review_state = get_review_state(db, doc.id)["state"]
+def ensure_evaluation_allowed(db: Session, document_id: str) -> None:
+    """Bloqueia reavaliacao enquanto ha revisao humana pendente ou concluida."""
+    review_state = get_review_state(db, document_id)["state"]
     if review_state in ("PENDING_CHECK", "FINAL"):
         raise ReviewConflict(
             f"Reavaliacao bloqueada: documento possui revisao humana em estado {review_state}."
         )
 
-    engine = engine or RulesEngine()
-    document_type = resolve_document_type(doc)
-    if document_type is None:
-        evaluation = engine.not_evaluable(UNIDENTIFIED_TYPE_REASON)
-    else:
-        evaluation = engine.evaluate(
-            {"full_text": doc.extracted_text or "", "metadata": doc.extracted_metadata or {}},
-            document_type=document_type,
-        )
+
+def persist_evaluation(
+    db: Session,
+    document_id: str,
+    evaluation: Dict[str, Any],
+    document_type: Optional[str],
+    performed_by: str,
+    actor_role: Optional[str] = None,
+    processing_started: float | None = None,
+) -> List[ComplianceCheck]:
+    """
+    Substitui o laudo vigente e registra a avaliacao na trilha de auditoria, na transacao
+    do chamador. Nao faz commit: laudo e auditoria sao gravados juntos ou nao sao gravados.
+    """
+    ensure_evaluation_allowed(db, document_id)
 
     # O laudo vigente e substituido (reprocessamentos e retries nao duplicam checagens);
     # o historico de cada avaliacao permanece na trilha de auditoria append-only.
-    db.query(ComplianceCheck).filter(ComplianceCheck.document_id == doc.id).delete()
+    db.query(ComplianceCheck).filter(ComplianceCheck.document_id == document_id).delete()
 
     checks = [
         ComplianceCheck(
-            document_id=doc.id,
+            document_id=document_id,
             rule_id=result["rule_id"],
             rule_title=result["rule_title"],
             category=result["category"],
@@ -116,7 +158,7 @@ def evaluate_and_persist(
     db.add_all(checks)
 
     resolved_actor, resolved_role, trigger = _resolve_evaluation_actor(
-        db, doc.id, performed_by, actor_role=actor_role
+        db, document_id, performed_by, actor_role=actor_role
     )
     audit_details: Dict[str, Any] = {
         "overall_status": evaluation["overall_status"],
@@ -141,7 +183,7 @@ def evaluate_and_persist(
             db.query(AuditLog)
             .filter(
                 AuditLog.entity_type == "DOCUMENT",
-                AuditLog.entity_id == doc.id,
+                AuditLog.entity_id == document_id,
                 AuditLog.action == "COMPLIANCE_EVALUATION",
                 AuditLog.performed_by == resolved_actor,
             )
@@ -160,10 +202,37 @@ def evaluate_and_persist(
         db.add(
             AuditLog(
                 entity_type="DOCUMENT",
-                entity_id=doc.id,
+                entity_id=document_id,
                 action="COMPLIANCE_EVALUATION",
                 performed_by=resolved_actor,
                 details=audit_details,
             )
         )
+    return checks
+
+
+def evaluate_and_persist(
+    db: Session,
+    doc: Document,
+    performed_by: str,
+    engine: Optional[RulesEngine] = None,
+    actor_role: Optional[str] = None,
+    processing_started: float | None = None,
+) -> Tuple[Dict[str, Any], List[ComplianceCheck]]:
+    """
+    Avalia e persiste na mesma sessao. Mantido para chamadores simples; a avaliacao acontece
+    com a transacao do chamador aberta. Worker e endpoint usam as fases separadas.
+    """
+    ensure_evaluation_allowed(db, doc.id)
+    data = evaluation_input(doc.extracted_text, doc.extracted_metadata)
+    evaluation = run_evaluation(data, engine=engine)
+    checks = persist_evaluation(
+        db,
+        doc.id,
+        evaluation,
+        data.document_type,
+        performed_by,
+        actor_role=actor_role,
+        processing_started=processing_started,
+    )
     return evaluation, checks

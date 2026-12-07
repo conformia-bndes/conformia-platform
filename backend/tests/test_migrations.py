@@ -29,7 +29,7 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "010_eval_runs"
+HEAD = "011_processing_attempt"
 ALL_TABLES = BASELINE_TABLES | {
     "review_events",
     "credit_operations",
