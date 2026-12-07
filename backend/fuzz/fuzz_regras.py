@@ -43,6 +43,7 @@ for _name, _value in {
 from app.ai.llm_client import (  # noqa: E402
     EvaluationBudget,
     LLMUnavailableError,
+    MIN_GROUNDED_CITATION_CHARS,
     MakerCheckerValidator,
     _normalize_for_match,
     is_grounded_in_document,
@@ -110,8 +111,21 @@ def check(
 
     start, end = slice_bounds
     excerpt = text[start:end]
-    if _normalize_for_match(excerpt):
+    # So trechos com tamanho minimo de citacao sao exigidos como fundamentados, e trechos que
+    # tocam o marcador de pagina nao sao conteudo do documento (a ancoragem o ignora).
+    excerpt_chars = len(_normalize_for_match(excerpt).replace(" ", ""))
+    if excerpt_chars >= MIN_GROUNDED_CITATION_CHARS and not _touches_page_break(text, start, end):
         assert is_grounded_in_document(excerpt, text), (excerpt, text)
+
+
+def _touches_page_break(text: str, start: int, end: int) -> bool:
+    """Indica se o intervalo [start, end) intersecta alguma ocorrencia do separador de pagina."""
+    position = text.find(PAGE_BREAK_SEPARATOR)
+    while position != -1:
+        if start < position + len(PAGE_BREAK_SEPARATOR) and position < end:
+            return True
+        position = text.find(PAGE_BREAK_SEPARATOR, position + 1)
+    return False
 
 
 def test_one_input(data: bytes) -> None:
