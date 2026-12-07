@@ -47,7 +47,7 @@ Running 44 tests using 1 worker
   -  44 [mobile] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
 
 
-  1) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias 
+  1) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -79,7 +79,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  2) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias 
+  2) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/expiring?skip=0&limit=20&active_only=true' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -111,7 +111,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  3) [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real 
+  3) [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
 
     Error: Upload via API falhou com HTTP 500
 
@@ -141,7 +141,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  4) [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio 
+  4) [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
 
     TimeoutError: locator.click: Timeout 15000ms exceeded.
     Call log:
@@ -187,7 +187,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  5) [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado 
+  5) [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -219,7 +219,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  6) [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis 
+  6) [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -251,7 +251,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  7) [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel 
+  7) [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -283,7 +283,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  8) [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado 
+  8) [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
 
     Error: Upload via API falhou com HTTP 500
 
@@ -313,7 +313,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  9) [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento 
+  9) [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
 
     Error: Upload via API falhou com HTTP 500
 
@@ -343,7 +343,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  10) [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma 
+  10) [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
 
     Error: Upload via API falhou com HTTP 500
 
@@ -369,7 +369,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  11) [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal 
+  11) [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
 
     Error: expect(locator).toBeVisible() failed
 
@@ -426,7 +426,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  12) [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio 
+  12) [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -458,7 +458,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  13) [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status 
+  13) [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
 
     Error: expect(locator).toBeVisible() failed
 
@@ -513,7 +513,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  14) [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px 
+  14) [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -545,7 +545,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  15) [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real 
+  15) [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
 
     Error: Upload via API falhou com HTTP 500
 
@@ -575,7 +575,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  16) [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio 
+  16) [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
 
     TimeoutError: locator.click: Timeout 15000ms exceeded.
     Call log:
@@ -621,7 +621,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  17) [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado 
+  17) [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -653,7 +653,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  18) [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis 
+  18) [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -685,7 +685,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  19) [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel 
+  19) [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -717,7 +717,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  20) [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado 
+  20) [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
 
     Error: Upload via API falhou com HTTP 500
 
@@ -747,7 +747,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  21) [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento 
+  21) [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
 
     Error: Upload via API falhou com HTTP 500
 
@@ -777,7 +777,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  22) [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma 
+  22) [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
 
     Error: Upload via API falhou com HTTP 500
 
@@ -803,7 +803,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  23) [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal 
+  23) [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
 
     Error: expect(locator).toBeVisible() failed
 
@@ -860,7 +860,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  24) [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio 
+  24) [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -892,7 +892,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  25) [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara 
+  25) [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -924,7 +924,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  26) [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio 
+  26) [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
 
     Error: Erros inesperados no navegador/rede:
     - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
@@ -956,7 +956,7 @@ Running 44 tests using 1 worker
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
-  27) [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status 
+  27) [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
 
     Error: expect(locator).toBeVisible() failed
 
@@ -1014,33 +1014,33 @@ Running 44 tests using 1 worker
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
   27 failed
-    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias 
-    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias 
-    [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real 
-    [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio 
-    [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado 
-    [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis 
-    [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel 
-    [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado 
-    [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento 
-    [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma 
-    [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal 
-    [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio 
-    [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status 
-    [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px 
-    [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real 
-    [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio 
-    [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado 
-    [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis 
-    [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel 
-    [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado 
-    [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento 
-    [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma 
-    [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal 
-    [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio 
-    [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara 
-    [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio 
-    [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status 
+    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
+    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
+    [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+    [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+    [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+    [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+    [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+    [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+    [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+    [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+    [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+    [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+    [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
+    [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
+    [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+    [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+    [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+    [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+    [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+    [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+    [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+    [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+    [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+    [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio
+    [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara
+    [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+    [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
   7 skipped
   10 passed (2.6m)
 exit 1
