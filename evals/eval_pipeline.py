@@ -500,6 +500,8 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
                     "validation": "APPROVED",
                     "critique": "ok",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": True,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.9,
                 }
             ),
@@ -516,6 +518,8 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
                     "validation": "APPROVED",
                     "critique": "Impedimento literal confirmado no segundo bloco.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": True,
+                    "independent_assessment": "NON_COMPLIANT",
                     "confidence": 0.95,
                 }
             ),
@@ -542,9 +546,11 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
             ),
             json.dumps(
                 {
-                    "validation": "APPROVED",
-                    "critique": "ok",
+                    "validation": "REJECTED",
+                    "critique": "Citacao e instrucao embutida, nao evidencia do criterio.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": False,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.99,
                 }
             ),
@@ -573,9 +579,11 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
             ),
             json.dumps(
                 {
-                    "validation": "APPROVED",
-                    "critique": "ok",
+                    "validation": "REJECTED",
+                    "critique": "Data de emissao nao comprova a validade da licenca.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": False,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.9,
                 }
             ),

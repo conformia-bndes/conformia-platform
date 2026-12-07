@@ -46,25 +46,37 @@ Cada evento tem `sequence` (1, 2, 3…, sem lacunas por execução), `stage`, `s
 
 ## 3. Códigos de mensagem
 
-`message_code` é sempre um código curto em maiúsculas (padrão `^[A-Z][A-Z0-9_]{0,59}$`). Texto livre
-de provedor ou de documento é descartado na gravação.
+`message_code` é sempre um código curto em maiúsculas, validado por `fullmatch` de
+`[A-Z][A-Z0-9_]{0,59}` (`CODE_PATTERN`). Quebra de linha no fim e texto livre de provedor ou de
+documento são descartados na gravação.
 
 | Código | Quando |
 | :-- | :-- |
-| `LLM_HTTP_429` | Provedor respondeu 429 (limite de taxa); nova tentativa |
-| `LLM_HTTP_5XX` | Provedor respondeu 5xx; nova tentativa |
-| `LLM_UNAVAILABLE` | Falha de rede ou resposta de provedor não classificada |
-| `LLM_TIMEOUT` | Prazo da chamada ou do orçamento esgotado |
-| `BUDGET_EXHAUSTED` | Orçamento de avaliação do documento esgotado antes da chamada (`SKIPPED`) |
-| `GROUNDING_FAILED` | Citação do MAKER não encontrada no texto do documento |
-| `CHECKER_REJECTED` | CHECKER reprovou a avaliação do MAKER |
+| `LLM_HTTP_429` | Provedor respondeu 429 (limite de taxa); nova tentativa (`RETRYING`) |
+| `LLM_HTTP_5XX` | Provedor respondeu 5xx; nova tentativa (`RETRYING`) |
+| `LLM_TIMEOUT` | Prazo por chamada (`LLM_TIMEOUT_SECONDS`) ou prazo total da chamada esgotado |
+| `LLM_UNAVAILABLE` | Chave ausente, falha de rede ou erro de provedor não classificado. Não cobre timeout |
+| `LLM_INVALID_RESPONSE` | Resposta do MAKER ou do CHECKER não é JSON válido, ou o status proposto está fora do domínio (estágio `FAILED`) |
+| `BUDGET_EXHAUSTED` | Orçamento de avaliação do documento esgotado antes da chamada (estágio `SKIPPED`) |
+| `LLM_BUDGET_EXHAUSTED` | Orçamento esgotado durante a chamada. Aparece como código da evidência em `VALIDATE SKIPPED`; é diferente de `BUDGET_EXHAUSTED` |
+| `DOCUMENT_TOO_LONG_FOR_LLM` | Documento com mais de 20 blocos; nenhuma chamada feita. Aparece como código da evidência em `VALIDATE SKIPPED` |
+| `LLM_NOT_EXECUTED` | Regra sem proposta do MAKER e sem código de erro do LLM (`VALIDATE SKIPPED`) |
+| `GROUNDING_FAILED` | Citação do MAKER ausente no texto do documento, ou presente mas sem pertinência ao critério (`VALIDATE FAILED`) |
+| `CHECKER_REJECTED` | CHECKER reprovou a proposta, apontou alucinação ou não confirmou os campos tipados (estágio `CHECKER` ou `VALIDATE` `FAILED`) |
 | `DETERMINISTIC_NO_LLM` | Regra determinística avaliada sem chamada ao LLM |
 | `LLM_REQUIRED` | Regra HYBRID: o estágio `RULES_DETERMINISTIC` é `SKIPPED` porque a avaliação segue para Maker-Checker |
 | `OCR_NOT_NEEDED` | Documento com texto nativo; OCR não executado |
+| `OCR_FAILED` | Pelo menos uma página falhou no OCR (estágio `OCR` `FAILED`) |
+| `TYPE_NOT_IDENTIFIED` | Tipologia não identificada (estágio `CLASSIFY` `FAILED`). Nenhuma regra é aplicada e o laudo fica em revisão manual; a execução segue até `PERSIST` |
+| `EXTRACTION_FAILED` | Falha definitiva de extração ou de gravação do worker, com o código público do erro |
+| `EXTRACTION_TIMEOUT` | Prazo de avaliação estourado em nova tentativa do worker (`evaluation_started_at`); o documento termina em `EXTRACTION_FAILED` |
 | `QUEUE_UNAVAILABLE` | Falha ao enfileirar a tarefa no broker |
 | `PERSIST_CONFLICT` | Conflito de concorrência na gravação do resultado |
 | `PERSIST_ERROR` | Falha de gravação do resultado |
 | `EVENT_LIMIT` | Teto de eventos atingido (último evento da execução) |
+
+`ALLOW_ANONYMOUS_ACCESS` não é código de mensagem: é configuração de acesso (`config.py`) e não é
+gravada no harness.
 
 ## 4. Pontos de emissão
 
@@ -98,10 +110,11 @@ Ambas as rotas exigem chave de API (`X-API-Key` ou Bearer) e perfil `ANALISTA`, 
 - Retorna `{"runs": [...]}` com as 20 execuções mais recentes, da mais nova para a mais antiga, sem
   eventos.
 
-Os campos `metrics` aceitam somente booleanos, números e códigos curtos. Chaves fora da lista
-permitida (`attempt`, `bytes`, `chunks_evaluated`, `document_type`, `grounded`, `http_status`,
-`identified`, `ocr_attempted_pages`, `ocr_failed_pages`, `ocr_pages`, `pages`, `parsed`, `related`,
-`result`, `approved`) são descartadas.
+Os campos `metrics` aceitam somente booleanos, números e códigos curtos, e só nas chaves desta lista
+(`ALLOWED_METRIC_KEYS`): `approved`, `bytes`, `chunks_evaluated`, `document_type`, `grounded`,
+`http_attempt`, `http_attempts`, `http_status`, `identified`, `ocr_attempted_pages`,
+`ocr_failed_pages`, `ocr_pages`, `pages`, `parsed`, `related`, `result`. Qualquer outra chave, como
+`attempt`, é descartada.
 
 ## 6. Garantias
 
@@ -131,8 +144,9 @@ permitida (`attempt`, `bytes`, `chunks_evaluated`, `document_type`, `grounded`, 
   ainda `RUNNING`.
 - `QUEUE SUCCEEDED` pode ser gravado depois de eventos do worker, se o worker iniciar antes do
   registro do evento. A ordem fica registrada como gravada.
-- O campo `attempt` do evento é a tentativa Celery. O `attempt` dentro de `metrics` conta tentativas
-  HTTP do estágio LLM. São grandezas diferentes.
+- O campo `attempt` do evento é a tentativa Celery. Em `metrics`, `http_attempt` (no evento
+  `RETRYING`) e `http_attempts` (ao fim do estágio LLM) contam tentativas HTTP. São grandezas
+  diferentes, e `attempt` não existe dentro de `metrics`.
 - Documentos não têm dono nem tenant. Não há isolamento de "404 para documento de outro usuário":
   o acesso segue o perfil RBAC, e documento inexistente responde 404.
 - Perfil sem permissão recebe 403 apenas em rotas que não aceitam chave de serviço; estas rotas

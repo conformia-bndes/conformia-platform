@@ -11,7 +11,7 @@ vencida): se o worker concluir ao mesmo tempo, exatamente um dos dois efeitos e 
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
@@ -62,7 +62,8 @@ def expire_stale_processing_documents(
     """
     current = _as_utc(now or datetime.now(timezone.utc))
     timeout_seconds = settings.PROCESSING_TIMEOUT_SECONDS
-    updated = False
+    cutoff = (current - timedelta(seconds=timeout_seconds)).replace(tzinfo=None)
+    expired: List[Document] = []
 
     for doc in docs:
         if doc.status != ProcessingStatus.PROCESSING.value:
@@ -73,17 +74,14 @@ def expire_stale_processing_documents(
         elapsed = (current - _as_utc(reference_time)).total_seconds()
         if elapsed <= timeout_seconds:
             continue
+        # UPDATE condicional (status, tentativa e inatividade): se o worker concluiu depois da
+        # leitura desta lista, nada e gravado e o resultado do worker prevalece.
+        if _expire_one(db, doc.id, doc.processing_attempt, cutoff, current):
+            expired.append(doc)
 
-        doc.status = ProcessingStatus.EXTRACTION_FAILED.value
-        doc.extracted_metadata = _timeout_metadata(doc.extracted_metadata, timeout_seconds, current)
-        close_open_runs(db, doc.id, ProcessingStatus.EXTRACTION_FAILED.value)
-        updated = True
-
-    if updated:
-        db.commit()
-        for doc in docs:
-            db.refresh(doc)
-    return updated
+    for doc in expired:
+        db.refresh(doc)
+    return bool(expired)
 
 
 def reconcile_stale_processing(

@@ -9,9 +9,9 @@ from app.db.models.document import Document
 from app.db.models.review import ReviewEvent
 
 KEYS = {
-    "ana": "ana:chave-ana-teste",
-    "bruno": "bruno:chave-bruno-teste",
-    "carla": "carla:chave-carla-teste",
+    "ana": "ana:chave-ana-teste-0123456789abcdef0123456789abcdef",
+    "bruno": "bruno:chave-bruno-teste-0123456789abcdef0123456789abcdef",
+    "carla": "carla:chave-carla-teste-0123456789abcdef0123456789abcdef",
 }
 # Hashes calculados uma vez por modulo: cada PBKDF2 custa dezenas de milissegundos.
 HASHES = {user: hash_api_key(key.split(":", 1)[1]) for user, key in KEYS.items()}
@@ -55,7 +55,7 @@ def _evaluated_document(client, db_session, text=VALID_CND, doc_id="doc-review-1
         )
     )
     db_session.commit()
-    assert client.post(f"/api/v1/compliance/verify/{doc_id}").status_code == 200
+    assert client.post(f"/api/v1/compliance/verify/{doc_id}", headers=_as("ana")).status_code == 200
     return doc_id
 
 

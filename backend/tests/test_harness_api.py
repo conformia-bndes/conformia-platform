@@ -15,8 +15,8 @@ from app.services import harness_events as he
 from tests.processing_harness import utc_naive_now
 
 BASE = f"{settings.API_V1_STR}/documents"
-ANALISTA_SECRET = "segredo-analista-harness"
-AUDITOR_SECRET = "segredo-auditor-harness"
+ANALISTA_SECRET = "segredo-analista-harness-0123456789abcdef0123456789abcdef"
+AUDITOR_SECRET = "segredo-auditor-harness-0123456789abcdef0123456789abcdef"
 ANALISTA_HASH = hash_api_key(ANALISTA_SECRET)
 AUDITOR_HASH = hash_api_key(AUDITOR_SECRET)
 FREE_TEXT = "CERTIDAO CONTENDO DADOS DO DOCUMENTO"

@@ -403,8 +403,8 @@ def test_emit_service_does_not_commit(db_session):
 # ------------------------------------------------------------------------------
 
 RBAC_KEYS = {
-    "analista": "ana.expiry:segredo-analista-expiry",
-    "auditor": "aud.expiry:segredo-auditor-expiry",
+    "analista": "ana.expiry:segredo-analista-expiry-0123456789abcdef0123456789abcdef",
+    "auditor": "aud.expiry:segredo-auditor-expiry-0123456789abcdef0123456789abcdef",
 }
 
 

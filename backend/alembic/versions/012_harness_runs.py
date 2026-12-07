@@ -2,7 +2,8 @@
 
 Aditiva: cria duas tabelas novas e nao altera dados existentes. Os eventos sao operacionais
 (nao auditoria) e sao removidos em cascata com a execucao ou pela retencao da aplicacao.
-Idempotente: se as tabelas ja existirem (banco criado fora das migrations), nada e feito.
+Idempotente por tabela: cria somente a tabela ausente (e os indices dela); uma tabela ja
+existente (banco criado fora das migrations) e mantida intacta.
 """
 
 from alembic import op
@@ -41,9 +42,13 @@ def _existing_tables() -> set[str]:
 
 def upgrade() -> None:
     tables = _existing_tables()
-    if "harness_runs" in tables or "harness_run_events" in tables:
-        return
+    if "harness_runs" not in tables:
+        _create_harness_runs()
+    if "harness_run_events" not in tables:
+        _create_harness_run_events()
 
+
+def _create_harness_runs() -> None:
     op.create_table(
         "harness_runs",
         sa.Column("id", sa.String(length=36), nullable=False),
@@ -73,6 +78,8 @@ def upgrade() -> None:
         unique=False,
     )
 
+
+def _create_harness_run_events() -> None:
     op.create_table(
         "harness_run_events",
         sa.Column(
@@ -110,6 +117,8 @@ def downgrade() -> None:
     if "harness_run_events" in tables:
         op.drop_table("harness_run_events")
     if "harness_runs" in tables:
-        op.drop_index("ix_harness_runs_document_started", table_name="harness_runs")
-        op.drop_index("ix_harness_runs_document_id", table_name="harness_runs")
+        indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("harness_runs")}
+        for name in ("ix_harness_runs_document_started", "ix_harness_runs_document_id"):
+            if name in indexes:
+                op.drop_index(name, table_name="harness_runs")
         op.drop_table("harness_runs")

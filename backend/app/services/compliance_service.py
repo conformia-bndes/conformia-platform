@@ -177,37 +177,17 @@ def persist_evaluation(
             (perf_counter() - processing_started) * 1000
         )
 
-    should_record_audit = True
-    if trigger == "CELERY_WORKER":
-        last_worker_eval = (
-            db.query(AuditLog)
-            .filter(
-                AuditLog.entity_type == "DOCUMENT",
-                AuditLog.entity_id == document_id,
-                AuditLog.action == "COMPLIANCE_EVALUATION",
-                AuditLog.performed_by == resolved_actor,
-            )
-            .order_by(AuditLog.created_at.desc())
-            .first()
+    # Toda avaliacao gera registro na trilha (RNF03), mesmo quando o resultado e identico ao
+    # anterior: o laudo vigente e substituido acima e a trilha guarda cada execucao.
+    db.add(
+        AuditLog(
+            entity_type="DOCUMENT",
+            entity_id=document_id,
+            action="COMPLIANCE_EVALUATION",
+            performed_by=resolved_actor,
+            details=audit_details,
         )
-        if last_worker_eval and isinstance(last_worker_eval.details, dict):
-            prior = {**last_worker_eval.details}
-            prior_duration = prior.pop("processing_duration_ms", None)
-            current = {**audit_details}
-            current_duration = current.pop("processing_duration_ms", None)
-            if prior == current and (prior_duration is not None or current_duration is None):
-                should_record_audit = False
-
-    if should_record_audit:
-        db.add(
-            AuditLog(
-                entity_type="DOCUMENT",
-                entity_id=document_id,
-                action="COMPLIANCE_EVALUATION",
-                performed_by=resolved_actor,
-                details=audit_details,
-            )
-        )
+    )
     return checks
 
 

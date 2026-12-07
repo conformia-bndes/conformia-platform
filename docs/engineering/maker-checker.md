@@ -18,23 +18,27 @@ sequenceDiagram
     participant C as Checker (LLM)
     participant G as Verificação de citação
 
-    R->>M: Regra + até 3.000 caracteres do documento
-    M-->>R: assessment, citação literal, confiança, justificativa
-    R->>C: Texto do documento + proposta do Maker
-    C-->>R: APPROVED ou REJECTED, alucinação detectada?
-    R->>G: A citação do Maker existe no texto?
-    alt Checker aprovou, sem alucinação, status válido e citação encontrada
+    R->>M: Regra + blocos do documento (até 3.000 caracteres cada, sobreposição de 300; até 20 blocos)
+    M-->>R: assessment, citação literal, confiança (campos tipados; o resto é descartado)
+    R->>C: Texto do documento + campos tipados da proposta do Maker
+    C-->>R: validation, alucinação, evidence_supports_assessment, independent_assessment
+    R->>G: A citação do Maker existe no texto e é pertinente ao critério?
+    alt Checker aprovou com todos os campos, sem alucinação, status válido, citação encontrada e pertinente, sem termo impeditivo em COMPLIANT
         R-->>R: Status proposto pelo Maker
     else Qualquer outra combinação
         R-->>R: MANUAL_REVIEW_REQUIRED
     end
 ```
 
+Documento com mais de 20 blocos não é enviado ao LLM: a regra fica em `MANUAL_REVIEW_REQUIRED`
+com `error: DOCUMENT_TOO_LONG_FOR_LLM`. Em documentos com vários blocos, a regra só vira
+`COMPLIANT` se todos os blocos forem aprovados e nenhum bloco trouxer termo impeditivo.
+
 | Papel | Responsabilidade |
 | :-- | :-- |
 | **Maker** | Propor `COMPLIANT`, `NON_COMPLIANT` ou `MANUAL_REVIEW_REQUIRED` com a citação literal (`extracted_value`) que fundamenta a proposta |
-| **Checker** | Receber o texto e a proposta do Maker e avaliar, em chamada separada, se a proposta é sustentada pelo texto e se há alucinação |
-| **Verificação de citação** | Confirmar de forma determinística que a citação aparece no documento, ignorando acentos, caixa e espaços |
+| **Checker** | Receber o texto e somente os campos tipados e sanitizados da proposta do Maker (`assessment`, `extracted_value` limitado a 500 caracteres, `confidence`), em chamada separada, e avaliar se a proposta é sustentada pelo texto e se há alucinação. Aprovação exige `evidence_supports_assessment` (booleano) e `independent_assessment` (valor do domínio igual ao veredito do Maker); campo ausente = `MANUAL_REVIEW_REQUIRED` |
+| **Verificação de citação** | Confirmar de forma determinística que a citação aparece no documento, ignorando caixa, espaços, acentos latinos e cedilha. Letras de outros alfabetos são preservadas. Citação vazia ou com menos de 6 caracteres não fundamenta decisão. Depois, verifica pertinência ao critério da regra |
 
 A confiança final é a média das confianças do Maker e do Checker quando a proposta é aceita, e
 zero quando não é.
@@ -64,12 +68,17 @@ texto do sistema. Chaves extras devolvidas pelo modelo são descartadas.
 
 | Situação | Resultado |
 | :-- | :-- |
-| `OPENAI_API_KEY` ausente ou erro do provedor (`LLMUnavailableError`) | `MANUAL_REVIEW_REQUIRED`, com `error: LLM_UNAVAILABLE` na evidência |
+| `OPENAI_API_KEY` ausente ou erro do provedor (`LLMUnavailableError`) | `MANUAL_REVIEW_REQUIRED`, com `error` igual ao código da falha: `LLM_UNAVAILABLE`, `LLM_TIMEOUT`, `LLM_HTTP_429` ou `LLM_HTTP_5XX` |
+| Exceção inesperada no limite do LLM (tipo não previsto) | `MANUAL_REVIEW_REQUIRED`, com `error: LLM_UNAVAILABLE`; somente o tipo da exceção é registrado em log. `SoftTimeLimitExceeded` do worker não é capturado |
 | Orçamento de avaliação do documento esgotado antes ou durante a chamada (`LLMBudgetExhaustedError`) | `MANUAL_REVIEW_REQUIRED`, com `error: LLM_BUDGET_EXHAUSTED` na evidência; nenhuma chamada adicional é feita |
-| Resposta do Maker ou do Checker que não é JSON válido | `MANUAL_REVIEW_REQUIRED` |
-| Status proposto fora do domínio | `MANUAL_REVIEW_REQUIRED` |
-| Checker rejeita ou aponta alucinação | `MANUAL_REVIEW_REQUIRED` |
-| Citação vazia ou inexistente no documento | `MANUAL_REVIEW_REQUIRED` |
+| Documento com mais de 20 blocos | `MANUAL_REVIEW_REQUIRED`, com `error: DOCUMENT_TOO_LONG_FOR_LLM`; nenhuma chamada é feita |
+| Resposta do Maker ou do Checker que não é JSON válido | `MANUAL_REVIEW_REQUIRED`; o estágio é registrado como `FAILED` com `LLM_INVALID_RESPONSE` |
+| Status proposto fora do domínio | `MANUAL_REVIEW_REQUIRED`; o estágio MAKER é registrado como `FAILED` com `LLM_INVALID_RESPONSE` |
+| Checker sem `evidence_supports_assessment` ou `independent_assessment` válido | `MANUAL_REVIEW_REQUIRED` (aprovação exige os campos completos) |
+| Checker rejeita ou aponta alucinação | `MANUAL_REVIEW_REQUIRED`; o estágio CHECKER é registrado como `FAILED` com `CHECKER_REJECTED` |
+| Citação vazia, com menos de 6 caracteres ou inexistente no documento | `MANUAL_REVIEW_REQUIRED` |
+| Citação literal existente, mas não pertinente ao critério da regra | `MANUAL_REVIEW_REQUIRED` |
+| Documento com termo impeditivo (sem negação) e veredito `COMPLIANT` | `MANUAL_REVIEW_REQUIRED` |
 
 Configuração: `LLM_MODEL` (padrão `gpt-4o-mini`), `LLM_TEMPERATURE` (padrão `0.0`),
 `LLM_TIMEOUT_SECONDS` (padrão 30 s, teto por chamada) e `LLM_EVALUATION_BUDGET_SECONDS`

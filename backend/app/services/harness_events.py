@@ -43,7 +43,7 @@ RUNS_LISTED = 20
 EVENT_LIMIT_CODE = "EVENT_LIMIT"
 
 # Codigo curto: maiusculas, digitos e underscore (ex.: LLM_TIMEOUT). Nunca texto livre.
-CODE_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{0,59}$")
+CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]{0,59}")
 
 ALLOWED_METRIC_KEYS = frozenset(
     {
@@ -86,7 +86,7 @@ def sanitize_metrics(metrics: Optional[Dict[str, Any]]) -> Optional[Dict[str, An
             clean[key] = value
         elif isinstance(value, float) and math.isfinite(value):
             clean[key] = round(value, 3)
-        elif isinstance(value, str) and CODE_PATTERN.match(value):
+        elif isinstance(value, str) and CODE_PATTERN.fullmatch(value):
             clean[key] = value
     return clean or None
 
@@ -94,7 +94,7 @@ def sanitize_metrics(metrics: Optional[Dict[str, Any]]) -> Optional[Dict[str, An
 def _clean_code(value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
-    return value if CODE_PATTERN.match(value) else None
+    return value if CODE_PATTERN.fullmatch(value) else None
 
 
 def http_message_code(http_status: int) -> str:
@@ -137,7 +137,7 @@ def _prune_safely(db: Session) -> None:
         _prune_expired_runs(db)
     except Exception as exc:
         db.rollback()
-        logger.warning("Retencao do harness adiada: %s", type(exc).__name__)
+        logger.warning("Retencao do harness adiada: %s", type(exc).__name__, exc_info=True)
 
 
 def start_run(
@@ -170,7 +170,7 @@ def start_run(
             db.commit()
             return run.id
     except Exception as exc:
-        logger.warning("Execucao do harness nao iniciada: %s", type(exc).__name__)
+        logger.warning("Execucao do harness nao iniciada: %s", type(exc).__name__, exc_info=True)
         return None
 
 
@@ -202,7 +202,7 @@ def find_or_start_worker_run(
                 db.commit()
                 return run.id
     except Exception as exc:
-        logger.warning("Execucao do harness nao localizada: %s", type(exc).__name__)
+        logger.warning("Execucao do harness nao localizada: %s", type(exc).__name__, exc_info=True)
         return None
     return start_run(document_id, "UPLOAD", task_id=task_id, attempt=attempt)
 
@@ -222,7 +222,7 @@ def finish_run(run_id: Optional[str], status: str) -> None:
             )
             db.commit()
     except Exception as exc:
-        logger.warning("Execucao do harness nao encerrada: %s", type(exc).__name__)
+        logger.warning("Execucao do harness nao encerrada: %s", type(exc).__name__, exc_info=True)
 
 
 def close_open_runs(db: Session, document_id: str, status: str) -> None:
@@ -251,7 +251,9 @@ def set_run_task(run_id: Optional[str], task_id: Optional[str]) -> None:
             )
             db.commit()
     except Exception as exc:
-        logger.warning("Task da execucao do harness nao gravada: %s", type(exc).__name__)
+        logger.warning(
+            "Task da execucao do harness nao gravada: %s", type(exc).__name__, exc_info=True
+        )
 
 
 def load_latest_run(db: Session, document_id: str) -> Optional[HarnessRun]:
@@ -349,6 +351,7 @@ class HarnessRecorder:
                 stage,
                 status,
                 type(exc).__name__,
+                exc_info=True,
             )
 
     def _write(

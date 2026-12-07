@@ -1,6 +1,7 @@
 """Celery application configuration and task queue definition."""
 
 import logging
+import math
 import os
 import time
 from time import perf_counter
@@ -15,6 +16,34 @@ logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/tmp/conformia_uploads")
 FINAL_DOCUMENT_STATUSES = ("COMPLETED", "EXTRACTION_FAILED")
+# Relogio de parede do prazo de avaliacao: sobrevive a retries e a outros processos do worker.
+MAX_FUTURE_SKEW_SECONDS = 60.0
+
+
+class EvaluationDeadlineExceeded(RuntimeError):
+    """O prazo de avaliacao do documento acabou antes de nova tentativa (sem reexecutar LLM)."""
+
+    code = "EXTRACTION_TIMEOUT"
+
+
+class PersistenceFailure(RuntimeError):
+    """Falha ao gravar o laudo: terminal, nunca reexecuta a avaliacao (LLM)."""
+
+    code = "EXTRACTION_FAILED"
+
+
+def _resolve_evaluation_start(value: Optional[float], now: float) -> float:
+    """Inicio (epoch) do prazo de avaliacao: ausente = agora; valor do broker e validado."""
+    if value is None:
+        return now
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value > now + MAX_FUTURE_SKEW_SECONDS
+    ):
+        raise ValueError("evaluation_started_at invalido para o prazo de avaliacao.")
+    return float(value)
 
 
 def _get_upload_root() -> Path:
@@ -169,8 +198,9 @@ def _record_extraction_failure(
     from app.idp.extractor import ExtractionError, GENERIC_EXTRACTION_ERROR
     from app.services.processing_lifecycle import mark_extraction_failed
 
-    public_message = str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
-    error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
+    has_public_message = isinstance(exc, (ExtractionError, EvaluationDeadlineExceeded))
+    public_message = str(exc) if has_public_message else GENERIC_EXTRACTION_ERROR
+    error_code = _extraction_code(exc)
     failure_metadata = {
         "error": public_message,
         "error_detail": {
@@ -220,7 +250,9 @@ def _elapsed_ms(started: float) -> float:
 def _extraction_code(exc: Exception) -> str:
     from app.idp.extractor import ExtractionError
 
-    return exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
+    if isinstance(exc, (ExtractionError, EvaluationDeadlineExceeded, PersistenceFailure)):
+        return exc.code
+    return "EXTRACTION_FAILED"
 
 
 def _record_ocr_stage(recorder: Any, extracted: Dict[str, Any]) -> None:
@@ -260,7 +292,11 @@ def _classification_metrics(document_type: Optional[str]) -> Dict[str, Any]:
     max_retries=3,
 )
 def process_document_task(
-    self, document_id: str, file_path: Optional[str] = None, object_name: Optional[str] = None
+    self,
+    document_id: str,
+    file_path: Optional[str] = None,
+    object_name: Optional[str] = None,
+    evaluation_started_at: Optional[float] = None,
 ):
     """
     Tarefa assincrona para extracao IDP e verificacao de conformidade documental.
@@ -274,7 +310,9 @@ def process_document_task(
     """
     # Valida os argumentos antes de qualquer acesso a disco ou storage externo.
     _validate_and_resolve_task_paths(document_id, file_path)
-    task_started = time.monotonic()
+    # Prazo absoluto do documento: o inicio da avaliacao original atravessa os retries.
+    evaluation_epoch = _resolve_evaluation_start(evaluation_started_at, time.time())
+    task_started = time.monotonic() - max(0.0, time.time() - evaluation_epoch)
     logger.info("Iniciando processamento IDP do documento doc_id=%s", document_id)
     from app.db.session import SessionLocal
     from app.ai.llm_client import EvaluationBudget
@@ -293,6 +331,8 @@ def process_document_task(
         FileNotFoundError,
         ReviewConflict,
         SoftTimeLimitExceeded,
+        EvaluationDeadlineExceeded,
+        PersistenceFailure,
     )
     safe_file_path: Optional[str] = None
     attempt: Optional[int] = None
@@ -321,6 +361,14 @@ def process_document_task(
             harness_events.find_or_start_worker_run(document_id, _task_id(self), celery_attempt),
             attempt=celery_attempt,
         )
+        # Nova tentativa depois do prazo: falha definitiva antes de qualquer chamada LLM.
+        is_retry_with_deadline = evaluation_started_at is not None
+        if is_retry_with_deadline and (
+            time.time() - evaluation_epoch >= settings.LLM_EVALUATION_BUDGET_SECONDS
+        ):
+            raise EvaluationDeadlineExceeded(
+                "Prazo de avaliacao do documento esgotado antes de nova tentativa."
+            )
 
         safe_file_path, safe_object_name = _validate_and_resolve_task_paths(
             document_id, file_path, doc_filename=claim.filename
@@ -363,7 +411,19 @@ def process_document_task(
             lifecycle.store_extraction(db, document_id, attempt, extracted_text, doc_metadata)
 
         data = evaluation_input(extracted_text, doc_metadata)
-        recorder.emit("CLASSIFY", "SUCCEEDED", metrics=_classification_metrics(data.document_type))
+        if data.document_type:
+            recorder.emit(
+                "CLASSIFY",
+                "SUCCEEDED",
+                metrics=_classification_metrics(data.document_type),
+            )
+        else:
+            recorder.emit(
+                "CLASSIFY",
+                "FAILED",
+                message_code="TYPE_NOT_IDENTIFIED",
+                metrics=_classification_metrics(None),
+            )
         budget = EvaluationBudget(
             settings.LLM_EVALUATION_BUDGET_SECONDS,
             started_at=task_started,
@@ -398,7 +458,10 @@ def process_document_task(
                     message_code="PERSIST_CONFLICT" if conflict else "PERSIST_ERROR",
                 )
                 recorder.finish("FAILED")
-                raise
+                if conflict:
+                    raise
+                # Falha de gravacao e terminal: a avaliacao (LLM) nao e refeita por retry.
+                raise PersistenceFailure("Falha ao gravar o laudo do documento.") from exc
         # PERSIST so e emitido depois do commit de negocio que grava o laudo.
         recorder.emit("PERSIST", "SUCCEEDED")
         recorder.finish("COMPLETED")
@@ -439,7 +502,13 @@ def process_document_task(
         # nova execucao abre outra tentativa (claim) ao comecar.
         recorder.finish("FAILED")
         try:
-            self.retry(exc=exc, countdown=10, max_retries=max_retries)
+            self.retry(
+                args=(document_id, file_path, object_name),
+                kwargs={"evaluation_started_at": evaluation_epoch},
+                exc=exc,
+                countdown=10,
+                max_retries=max_retries,
+            )
         except MaxRetriesExceededError:
             error_code, public_message = _record_failure_or_generic(
                 SessionLocal, document_id, attempt, exc

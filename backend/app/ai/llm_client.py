@@ -9,12 +9,19 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 import httpx
+from celery.exceptions import SoftTimeLimitExceeded
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 VALID_ASSESSMENTS = ("COMPLIANT", "NON_COMPLIANT", "MANUAL_REVIEW_REQUIRED")
+# Codigo curto de resposta do provedor que nao respeita o formato esperado (Maker ou Checker).
+INVALID_RESPONSE_CODE = "LLM_INVALID_RESPONSE"
+# Citacao com menos caracteres nao-espaco que isso nao fundamenta decisao.
+MIN_GROUNDED_CITATION_CHARS = 6
+# Teto do trecho do Maker repassado ao Checker (dado nao confiavel, nao o texto livre).
+MAX_PROPOSAL_CITATION_CHARS = 500
 # Limite de taxa e falhas transitorias do provedor: repetir com espera crescente e limitada.
 RETRYABLE_STATUS_CODES = (429, 500, 502, 503, 504)
 MAX_BACKOFF_SECONDS = 15.0
@@ -312,26 +319,63 @@ class LLMClient:
             ) from e
 
 
+def _is_latin_letter(char: str) -> bool:
+    return unicodedata.name(char, "").startswith("LATIN")
+
+
+def _strip_latin_marks(text: str) -> str:
+    """
+    Remove apenas as marcas combinantes de letras latinas (acentos e cedilha). Letras de outros
+    alfabetos (ex.: japones) e suas marcas sao preservadas: descarta-las esvaziaria a citacao.
+    """
+    kept: List[str] = []
+    for char in unicodedata.normalize("NFD", text):
+        if unicodedata.category(char) == "Mn" and kept and _is_latin_letter(kept[-1]):
+            continue
+        kept.append(char)
+    return "".join(kept)
+
+
 def _normalize_for_match(text: str) -> str:
-    nfkd = unicodedata.normalize("NFKD", text)
-    ascii_text = nfkd.encode("ASCII", "ignore").decode("ASCII").upper()
-    return re.sub(r"\s+", " ", ascii_text).strip()
+    stripped = _strip_latin_marks(text).upper()
+    return re.sub(r"\s+", " ", stripped).strip()
+
+
+# Sufixos flexionais aceitos depois de cada palavra de um termo (ex.: CONSTA -> CONSTAM,
+# PENDENCIA -> PENDENCIAS, IRREGULAR -> IRREGULARES).
+_INFLECTION_SUFFIX = r"(?:AM|AS|ES|OS|A|M|O|S)?"
+
+
+def term_regex(term_norm: str) -> "re.Pattern[str]":
+    """
+    Padrao de um termo ja normalizado que aceita flexao (singular/plural) em cada palavra e
+    exige limite de palavra nos dois lados. Termos sem espacos continuam sendo palavras inteiras.
+    """
+    body = r"\s+".join(re.escape(word) + _INFLECTION_SUFFIX for word in term_norm.split(" "))
+    return re.compile(r"(?<!\w)" + body + r"(?!\w)")
 
 
 def is_grounded_in_document(citation: Any, document_text: str) -> bool:
     """
     Verifica se a citacao do Maker aparece literalmente no documento (ignorando
-    acentos, caixa e espacamento). Citacao vazia ou ausente nao fundamenta decisao.
+    acentos, caixa e espacamento). Citacao vazia, ausente ou muito curta nao fundamenta decisao.
     """
-    if not isinstance(citation, str) or not citation.strip():
+    if not isinstance(citation, str):
         return False
-    return _normalize_for_match(citation) in _normalize_for_match(document_text)
+    citation_norm = _normalize_for_match(citation)
+    if len(citation_norm.replace(" ", "")) < MIN_GROUNDED_CITATION_CHARS:
+        return False
+    return citation_norm in _normalize_for_match(document_text)
+
+
+def _is_valid_assessment(value: Any) -> bool:
+    return isinstance(value, str) and value in VALID_ASSESSMENTS
 
 
 def _sanitize_untrusted_text(text: str) -> str:
-    """Neutraliza marcadores que tentem fechar antecipadamente o bloco delimitado."""
+    """Neutraliza marcadores que tentem fechar antecipadamente um bloco delimitado."""
     return re.sub(
-        r"</?untrusted_document>",
+        r"</?(?:untrusted_document|maker_proposal)>",
         "[delimitador-escapado]",
         text,
         flags=re.IGNORECASE,
@@ -377,7 +421,7 @@ def _contains_unnegated_term(term: str, normalized_text: str) -> bool:
     term_norm = _normalize_for_match(term)
     if not term_norm:
         return False
-    pattern = re.compile(r"(?<!\w)" + re.escape(term_norm) + r"(?!\w)")
+    pattern = term_regex(term_norm)
     starts_with_neg = term_norm.startswith(("NAO ", "SEM "))
     for match in pattern.finditer(normalized_text):
         if starts_with_neg:
@@ -502,7 +546,7 @@ class MakerCheckerValidator:
         except LLMUnavailableError as exc:
             return self._manual_review_result(
                 rule_definition,
-                error="LLM_UNAVAILABLE",
+                error=exc.code,
                 reasoning=(
                     f"Avaliacao semantica nao executada ({exc}). "
                     "Regra encaminhada para revisao manual."
@@ -665,8 +709,16 @@ class MakerCheckerValidator:
 
         maker_result = _parse_json_object(maker_raw)
         maker_parsed_ok = maker_result is not None
+        maker_valid = maker_parsed_ok and _is_valid_assessment(maker_result.get("assessment"))
         if observer is not None:
-            observer.stage_finished("SUCCEEDED", metrics={"parsed": maker_parsed_ok})
+            if maker_valid:
+                observer.stage_finished("SUCCEEDED", metrics={"parsed": True})
+            else:
+                observer.stage_finished(
+                    "FAILED",
+                    message_code=INVALID_RESPONSE_CODE,
+                    metrics={"parsed": maker_parsed_ok},
+                )
         if maker_result is None:
             maker_result = {
                 "assessment": "MANUAL_REVIEW_REQUIRED",
@@ -689,7 +741,8 @@ class MakerCheckerValidator:
         checker_prompt = (
             f"REGRA:\n{json.dumps(rule_definition, indent=2, ensure_ascii=False)}\n\n"
             f"DOCUMENTO NAO CONFIAVEL:\n{delimited_document}\n\n"
-            f"PROPOSTA DO MAKER:\n{json.dumps(maker_result, indent=2, ensure_ascii=False)}"
+            "PROPOSTA DO MAKER (dado nao confiavel, somente campos tipados):\n"
+            f"{_wrap_maker_proposal(maker_result)}"
         )
         checker_raw = _observed_llm_call(
             self.client,
@@ -718,14 +771,10 @@ class MakerCheckerValidator:
         is_grounded = is_grounded_in_document(citation, document_excerpt)
         is_related = _is_citation_semantically_related(citation, rule_definition, assessment)
 
-        supports_flag = checker_result.get("evidence_supports_assessment")
-        supports_ok = True if supports_flag is None else (supports_flag is True)
+        # Aprovacao exige os campos completos do Checker: ausencia = fail-closed (MANUAL).
+        supports_ok = checker_result.get("evidence_supports_assessment") is True
         independent = checker_result.get("independent_assessment")
-        independent_ok = (
-            True
-            if independent is None
-            else (independent in VALID_ASSESSMENTS and independent == assessment)
-        )
+        independent_ok = _is_valid_assessment(independent) and independent == assessment
 
         checker_ok = (
             checker_parsed_ok
@@ -734,7 +783,7 @@ class MakerCheckerValidator:
             and supports_ok
             and independent_ok
         )
-        assessment_ok = assessment in VALID_ASSESSMENTS
+        assessment_ok = _is_valid_assessment(assessment)
         blocked_by_document = assessment == "COMPLIANT" and _document_blocks_compliant(
             document_excerpt, rule_definition
         )
@@ -766,11 +815,15 @@ class MakerCheckerValidator:
                     metrics={"parsed": checker_parsed_ok, "approved": True},
                 )
             else:
+                if not checker_parsed_ok:
+                    failure_code = INVALID_RESPONSE_CODE
+                elif not checker_ok:
+                    failure_code = "CHECKER_REJECTED"
+                else:
+                    failure_code = "GROUNDING_FAILED"
                 observer.stage_finished(
                     "FAILED",
-                    message_code=(
-                        "CHECKER_REJECTED" if is_grounded and is_related else "GROUNDING_FAILED"
-                    ),
+                    message_code=failure_code,
                     metrics={
                         "parsed": checker_parsed_ok,
                         "approved": False,
@@ -816,17 +869,56 @@ def _observed_llm_call(
     """
     observer = budget.observer
     if observer is None:
-        return client.generate(prompt, system_prompt=system_prompt, budget=budget)
+        return _call_llm(client, prompt, system_prompt, budget)
     context = {"rule_id": rule_id, "chunk_index": chunk_index, "chunk_total": chunk_total}
     if budget.expired():
         observer.emit(stage, "SKIPPED", message_code="BUDGET_EXHAUSTED", **context)
         raise LLMBudgetExhaustedError("Orcamento de avaliacao LLM esgotado.")
     observer.stage_started(stage, **context)
     try:
-        return client.generate(prompt, system_prompt=system_prompt, budget=budget)
+        return _call_llm(client, prompt, system_prompt, budget)
     except LLMUnavailableError as exc:
         observer.stage_finished("FAILED", message_code=exc.code)
         raise
+
+
+def _call_llm(client: Any, prompt: str, system_prompt: str, budget: EvaluationBudget) -> str:
+    """
+    Fronteira com o cliente LLM: qualquer falha inesperada vira LLMUnavailableError (fail-closed
+    para revisao manual), preservando a causa. Apenas o tipo da excecao e registrado, sem
+    mensagem nem conteudo. O prazo do worker (SoftTimeLimitExceeded) nao e engolido.
+    """
+    try:
+        return client.generate(prompt, system_prompt=system_prompt, budget=budget)
+    except (LLMUnavailableError, SoftTimeLimitExceeded):
+        raise
+    except Exception as exc:
+        logger.warning(
+            "Falha inesperada na chamada LLM (%s); encaminhado para revisao.", type(exc).__name__
+        )
+        raise LLMUnavailableError(
+            f"Falha inesperada na chamada ao provedor LLM: {type(exc).__name__}"
+        ) from exc
+
+
+def _maker_proposal_view(maker_result: Dict[str, Any]) -> Dict[str, Any]:
+    """Campos tipados do Maker repassados ao Checker: nunca o JSON bruto nem texto livre."""
+    assessment = maker_result.get("assessment")
+    citation = maker_result.get("extracted_value")
+    return {
+        "assessment": assessment if _is_valid_assessment(assessment) else None,
+        "extracted_value": (
+            _sanitize_untrusted_text(citation[:MAX_PROPOSAL_CITATION_CHARS])
+            if isinstance(citation, str)
+            else None
+        ),
+        "confidence": _as_confidence(maker_result.get("confidence")),
+    }
+
+
+def _wrap_maker_proposal(maker_result: Dict[str, Any]) -> str:
+    payload = json.dumps(_maker_proposal_view(maker_result), indent=2, ensure_ascii=False)
+    return f"<maker_proposal>\n{_sanitize_untrusted_text(payload)}\n</maker_proposal>"
 
 
 _JSON_FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)

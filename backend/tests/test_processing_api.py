@@ -421,7 +421,8 @@ def test_worker_task_reexecution_is_idempotent(db_session, monkeypatch, tmp_path
     assert first["status"] == "COMPLETED"
     assert second["skipped"] is True
 
-    # Mesmo reexecutando evaluate_and_persist com CELERY_WORKER, nao duplica laudo nem auditoria.
+    # Mesmo reexecutando evaluate_and_persist com CELERY_WORKER, nao duplica o laudo; cada
+    # avaliacao fica na trilha (RNF03), inclusive a reavaliacao identica.
     db_session.expire_all()
     stored = db_session.get(Document, doc_id)
     evaluate_and_persist(db_session, stored, performed_by="CELERY_WORKER")
@@ -432,7 +433,7 @@ def test_worker_task_reexecution_is_idempotent(db_session, monkeypatch, tmp_path
         db_session.query(AuditLog).filter_by(entity_id=doc_id, action="COMPLIANCE_EVALUATION").all()
     )
     assert len(checks) == len({c.rule_id for c in checks})
-    assert len(eval_audits) == 1
+    assert len(eval_audits) == 2
 
 
 def test_soft_time_limit_marks_failed_without_retry(db_session, monkeypatch, tmp_path):
@@ -658,9 +659,19 @@ def test_stale_processing_document_expires_to_extraction_failed(client, db_sessi
     db_session.add_all([stale_doc, fresh_doc])
     db_session.commit()
 
+    # Leitura sem efeito colateral: o GET nao grava a expiracao (o watchdog faz isso).
     stale_resp = client.get("/api/v1/documents/doc-stale-173/processing")
     assert stale_resp.status_code == 200
-    stale_payload = stale_resp.json()
+    db_session.expire_all()
+    assert db_session.get(Document, "doc-stale-173").status == "PROCESSING"
+
+    from app.services.document_recovery import reconcile_stale_processing
+    from tests.conftest import TestingSessionLocal
+
+    assert reconcile_stale_processing(TestingSessionLocal) == 1
+    db_session.expire_all()
+
+    stale_payload = client.get("/api/v1/documents/doc-stale-173/processing").json()
     assert stale_payload["status"] == "EXTRACTION_FAILED"
     assert stale_payload["error"]["code"] == "PROCESSING_TIMEOUT"
     assert "tempo limite" in stale_payload["error"]["message"].lower()

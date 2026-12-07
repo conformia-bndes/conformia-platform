@@ -8,7 +8,12 @@ import re
 import unicodedata
 from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
-from app.ai.llm_client import EvaluationBudget, MakerCheckerValidator, is_grounded_in_document
+from app.ai.llm_client import (
+    EvaluationBudget,
+    MakerCheckerValidator,
+    is_grounded_in_document,
+    term_regex,
+)
 from app.core.config import settings
 from app.idp.parser import scan_validity_dates
 
@@ -16,6 +21,17 @@ logger = logging.getLogger(__name__)
 
 # Categorias cujas certidoes so comprovam regularidade dentro do prazo de validade.
 VALIDITY_REQUIRED_CATEGORIES = ("FISCAL", "TRABALHISTA")
+DEFAULT_RULES_FILENAME = "bndes_sample_checklist.json"
+RULES_REPOSITORY_PATH = os.path.abspath(
+    os.path.join(
+        os.path.dirname(__file__), "..", "..", "..", "rules", "schemas", DEFAULT_RULES_FILENAME
+    )
+)
+
+
+def _as_rules_file(path: str) -> str:
+    """Um diretorio de regras aponta para o checklist padrao dentro dele."""
+    return os.path.join(path, DEFAULT_RULES_FILENAME) if os.path.isdir(path) else path
 
 
 def rule_requires_validity(rule: Dict[str, Any]) -> bool:
@@ -84,80 +100,54 @@ class RulesEngine:
         maker_checker: Optional[RuleChecker] = None,
         today: Callable[[], date] = date.today,
     ):
+        self.load_error: Optional[str] = None
         self.rules_file = self._resolve_rules_file(rules_file)
         self.rules = self._load_rules()
         self.maker_checker = maker_checker or MakerCheckerValidator()
         self._today = today
 
     def _resolve_rules_file(self, rules_file: Optional[str]) -> str:
-        """Resolve o caminho do arquivo de regras de forma resiliente."""
+        """
+        Resolve o arquivo de regras. Um caminho explicito (argumento ou RULES_FILE_PATH) e
+        autoritativo: se faltar, o catalogo fica indisponivel. Sem caminho explicito, usa
+        RULES_PATH (arquivo ou diretorio) e depois a localizacao do repositorio.
+        """
+        explicit = rules_file or os.getenv("RULES_FILE_PATH")
+        if explicit:
+            return _as_rules_file(explicit)
         candidates = [
-            rules_file,
-            os.getenv("RULES_FILE_PATH"),
-            "/rules/schemas/bndes_sample_checklist.json",
-            os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__),
-                    "..",
-                    "..",
-                    "..",
-                    "rules",
-                    "schemas",
-                    "bndes_sample_checklist.json",
-                )
-            ),
-            "rules/schemas/bndes_sample_checklist.json",
+            settings.RULES_PATH,
+            RULES_REPOSITORY_PATH,
+            "rules/schemas/" + DEFAULT_RULES_FILENAME,
         ]
         for candidate in candidates:
-            if candidate and os.path.exists(candidate):
-                return candidate
-        return "rules/schemas/bndes_sample_checklist.json"
+            if candidate:
+                resolved = _as_rules_file(candidate)
+                if os.path.isfile(resolved):
+                    return resolved
+        return _as_rules_file(settings.RULES_PATH or RULES_REPOSITORY_PATH)
 
     def _load_rules(self) -> List[Dict[str, Any]]:
-        """Carrega regras declarativas a partir de arquivo JSON ou aplica checklist padrao."""
-        if os.path.exists(self.rules_file):
-            try:
-                with open(self.rules_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    return data.get("rules", [])
-            except Exception as e:
-                logger.error(f"Erro ao carregar regras de {self.rules_file}: {e}")
-
-        # Regras padrao de contingencia caso o arquivo nao seja localizado
-        return [
-            {
-                "id": "RULE-BNDES-001",
-                "code": "CND_FEDERAL",
-                "title": "Certidao Negativa de Debitos Federais e Previdenciarios",
-                "category": "FISCAL",
-                "type": "DETERMINISTIC",
-                "required_keywords": [
-                    "CERTIDAO NEGATIVA",
-                    "TRIBUTOS FEDERAIS",
-                    "DIVIDA ATIVA DA UNIAO",
-                ],
-                "anti_keywords": ["CONSTA PENDENCIA", "DEBITOS EXISTENTES"],
-                "regex_patterns": [
-                    r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b",
-                ],
-                "requires_validity": True,
-                "failure_message": "Documento nao comprova regularidade fiscal perante a Uniao.",
-            },
-            {
-                "id": "RULE-BNDES-002",
-                "code": "CRF_FGTS",
-                "title": "Certificado de Regularidade do FGTS (CRF)",
-                "category": "TRABALHISTA",
-                "type": "DETERMINISTIC",
-                "required_keywords": ["CERTIFICADO DE REGULARIDADE", "FGTS", "REGULAR"],
-                "anti_keywords": ["IRREGULAR"],
-                "regex_patterns": [
-                    r"\b(?:CRF[0-9]{8,14}|Certificação\s+Número\s*:\s*[0-9]{22})\b(?![.,/-][0-9])",
-                ],
-                "requires_validity": True,
-                "failure_message": "Comprovante de regularidade do FGTS ausente ou invalido.",
-            },
-        ]
+        """
+        Carrega o catalogo de regras do JSON. Sem fallback embutido: arquivo ausente, invalido
+        ou sem regras deixa `load_error` preenchido e o motor nunca produz COMPLIANT.
+        """
+        self.load_error = None
+        try:
+            with open(self.rules_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            self.load_error = "RULES_FILE_MISSING"
+        except (OSError, ValueError) as exc:
+            logger.error("Catalogo de regras ilegivel (%s).", type(exc).__name__)
+            self.load_error = "RULES_FILE_INVALID"
+        else:
+            rules = data.get("rules") if isinstance(data, dict) else None
+            if isinstance(rules, list) and rules and all(isinstance(r, dict) for r in rules):
+                return rules
+            self.load_error = "RULES_FILE_INVALID"
+        logger.error("Catalogo de regras indisponivel: %s.", self.load_error)
+        return []
 
     def _extract_validity_date(
         self, text: str, document_type: Optional[str] = None
@@ -195,6 +185,11 @@ class RulesEngine:
         ele, a avaliacao recebe um orcamento proprio de LLM_EVALUATION_BUDGET_SECONDS.
         `on_rule_evaluated` e chamado apos cada regra (marco de atividade para o watchdog).
         """
+        if self.load_error is not None:
+            return self.not_evaluable(
+                f"Catalogo de regras indisponivel ({self.load_error}); "
+                "avaliacao nao executada e laudo encaminhado para revisao manual."
+            )
         full_text = extracted_data.get("full_text", "")
         if budget is None:
             budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS)
@@ -231,7 +226,16 @@ class RulesEngine:
             if result.get("status") == "COMPLIANT":
                 compliant_count += 1
             if budget.observer is not None:
-                self._observe_rule(budget.observer, rule, result, full_text)
+                try:
+                    self._observe_rule(budget.observer, rule, result, full_text)
+                except Exception as exc:
+                    # Telemetria nao pode interromper a avaliacao do documento.
+                    logger.warning(
+                        "Emissor de eventos do harness falhou na regra %s (%s); avaliacao segue.",
+                        rule.get("id"),
+                        type(exc).__name__,
+                        exc_info=True,
+                    )
             if on_rule_evaluated is not None:
                 on_rule_evaluated()
 
@@ -264,10 +268,12 @@ class RulesEngine:
                 metrics={"result": result["status"]},
             )
             grounded, related = _deterministic_grounding(result, full_text)
+            valid = grounded and related
             observer.emit(
                 "VALIDATE",
-                "SUCCEEDED",
+                "SUCCEEDED" if valid else "FAILED",
                 rule_id=rule_id,
+                message_code=None if valid else "GROUNDING_FAILED",
                 metrics={"grounded": grounded, "related": related},
             )
             return
@@ -284,11 +290,21 @@ class RulesEngine:
                 metrics={"grounded": False, "related": False},
             )
             return
+        # SUCCEEDED somente com a proposta confirmada pelo Checker e fundamentada.
+        verified = evidence.get("is_verified") is True and grounded and related
+        if verified:
+            observer.emit(
+                "VALIDATE",
+                "SUCCEEDED",
+                rule_id=rule_id,
+                metrics={"grounded": True, "related": True},
+            )
+            return
         observer.emit(
             "VALIDATE",
-            "SUCCEEDED" if grounded and related else "FAILED",
+            "FAILED",
             rule_id=rule_id,
-            message_code=None if grounded and related else "GROUNDING_FAILED",
+            message_code="CHECKER_REJECTED" if grounded and related else "GROUNDING_FAILED",
             metrics={"grounded": grounded, "related": related},
         )
 
@@ -344,7 +360,7 @@ class RulesEngine:
         kw_norm = self._normalize(keyword)
         if not kw_norm:
             return False
-        pattern = re.compile(r"(?<!\w)" + re.escape(kw_norm) + r"(?!\w)")
+        pattern = term_regex(kw_norm)
         starts_with_negation = kw_norm.startswith(("NAO ", "SEM "))
         for match in pattern.finditer(text_norm):
             if starts_with_negation:
@@ -385,9 +401,7 @@ class RulesEngine:
         if not term_norm:
             return None
 
-        pattern = (
-            re.compile(r"(?<!\w)" + re.escape(term_norm) + r"(?!\w)") if check_negation else None
-        )
+        pattern = term_regex(term_norm) if check_negation else None
         starts_with_neg = term_norm.startswith(("NAO ", "SEM "))
 
         for page_num, page_text in sources:

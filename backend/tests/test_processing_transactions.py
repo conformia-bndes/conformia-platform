@@ -15,6 +15,13 @@ from app.db.models.document import Document
 from app.services import processing_lifecycle as lifecycle
 from app.services.compliance_service import evaluation_input, run_evaluation
 from tests.processing_harness import FAKE_TEXT, REAL_LLM_CLASS, WorkerLost
+from tests.verify_auth import VERIFY_HEADERS, install_verify_analyst
+
+
+@pytest.fixture(autouse=True)
+def _verify_analyst(monkeypatch):
+    install_verify_analyst(monkeypatch)
+
 
 pytest_plugins = ["tests.processing_harness"]
 
@@ -245,7 +252,7 @@ def test_verify_endpoint_holds_no_transaction_during_llm(client, db_session, mon
 
     monkeypatch.setattr(llm_client_module, "LLMClient", lambda *a, **k: ProbeLLM())
 
-    response = client.post("/api/v1/compliance/verify/doc-verify-tx")
+    response = client.post("/api/v1/compliance/verify/doc-verify-tx", headers=VERIFY_HEADERS)
 
     assert response.status_code == 200
     assert observed
@@ -286,7 +293,7 @@ def test_verify_endpoint_returns_409_when_document_changes_during_evaluation(
 
     monkeypatch.setattr(llm_client_module, "LLMClient", lambda *a, **k: ReprocessingLLM())
 
-    response = client.post("/api/v1/compliance/verify/doc-verify-race")
+    response = client.post("/api/v1/compliance/verify/doc-verify-race", headers=VERIFY_HEADERS)
 
     assert response.status_code == 409
     assert db_session.query(ComplianceCheck).filter_by(document_id="doc-verify-race").count() == 0

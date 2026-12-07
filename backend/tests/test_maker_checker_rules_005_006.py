@@ -82,6 +82,8 @@ def _checker(validation="APPROVED"):
             "validation": validation,
             "critique": "ok",
             "hallucination_detected": False,
+            "evidence_supports_assessment": True,
+            "independent_assessment": "COMPLIANT",
             "confidence": 0.95,
         }
     )

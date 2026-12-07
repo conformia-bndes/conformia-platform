@@ -60,8 +60,20 @@ def _maker(assessment="COMPLIANT", citation="NADA CONSTA A RESPEITO DO REU", con
     )
 
 
-def _checker(validation="APPROVED", hallucination=False, confidence=0.95):
-    payload = {"validation": validation, "critique": "ok", "confidence": confidence}
+def _checker(
+    validation="APPROVED",
+    hallucination=False,
+    confidence=0.95,
+    independent="COMPLIANT",
+):
+    # Contrato completo do Checker: sem os dois campos a aprovacao e negada (fail-closed).
+    payload = {
+        "validation": validation,
+        "critique": "ok",
+        "confidence": confidence,
+        "evidence_supports_assessment": True,
+        "independent_assessment": independent,
+    }
     if hallucination is not None:
         payload["hallucination_detected"] = hallucination
     return json.dumps(payload)
@@ -366,7 +378,7 @@ def test_165_2_impediment_after_3000_chars_is_evaluated_and_never_compliant():
         _maker(citation="NADA CONSTA"),
         _checker(),
         _maker(assessment="NON_COMPLIANT", citation="CONSTA DECRETACAO DE FALENCIA"),
-        _checker(),
+        _checker(independent="NON_COMPLIANT"),
     )
     res = MakerCheckerValidator(client=client).evaluate_rule(RULE, long_doc)
     assert res["status"] != "COMPLIANT"

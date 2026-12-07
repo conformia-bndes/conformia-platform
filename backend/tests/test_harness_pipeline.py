@@ -28,6 +28,13 @@ from app.main import app
 from app.services import harness_events
 from app.services.rules_engine import RulesEngine
 from tests.processing_harness import FAKE_TEXT, utc_naive_now
+from tests.verify_auth import VERIFY_HEADERS, install_verify_analyst
+
+
+@pytest.fixture(autouse=True)
+def _verify_analyst(monkeypatch):
+    install_verify_analyst(monkeypatch)
+
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CND_SAMPLE = os.path.join(REPO_ROOT, "docs", "samples", "cnd_federal_valida.pdf")
@@ -428,7 +435,7 @@ def test_manual_verification_records_verify_run_with_persist_after_commit(pipeli
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as client:
-            response = client.post("/api/v1/compliance/verify/doc-verify-1")
+            response = client.post("/api/v1/compliance/verify/doc-verify-1", headers=VERIFY_HEADERS)
     finally:
         app.dependency_overrides.clear()
 
