@@ -64,6 +64,26 @@ test.describe('autenticacao por chave pessoal', () => {
     expect(page.url()).not.toContain(secret);
   });
 
+  test('dialogo de identificacao prende o foco, fecha com Esc e devolve o foco ao gatilho', async ({ page }) => {
+    await page.goto('/#upload');
+    const trigger = page.getByRole('button', { name: /Informar Chave|Chave de sess.o ativa|Analista:/ }).first();
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: /Identificação do Analista/ });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Chave Pessoal')).toBeFocused();
+
+    // Tab repetido nunca deixa o foco sair do dialogo enquanto ele estiver aberto.
+    for (let step = 0; step < 8; step += 1) {
+      await page.keyboard.press('Tab');
+      const insideDialog = await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')));
+      expect(insideDialog).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   test('chave pessoal de analista e aceita e a sessao mostra o usuario identificado', async ({ page }) => {
     const maker = requireSecretEnv('E2E_MAKER_KEY');
     const { userId } = splitApiKey(maker);
