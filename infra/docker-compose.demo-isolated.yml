@@ -1,0 +1,9 @@
+# Isola os volumes da demonstracao local dos volumes de desenvolvimento (conformia_*_data).
+# Uso: docker compose -p conformia-demo --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.demo-isolated.yml up -d --wait
+volumes:
+  postgres_data:
+    name: conformia_demo_postgres_data
+  redis_data:
+    name: conformia_demo_redis_data
+  minio_data:
+    name: conformia_demo_minio_data
