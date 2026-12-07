@@ -138,10 +138,13 @@ jobs:
       # publicados depois do ultimo build.
       - name: Scan de vulnerabilidades da imagem (Trivy)
         run: |
-          mkdir -p ~/.cache/trivy
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.cache/trivy:/root/.cache/trivy \
+          mkdir -p ~/.cache/trivy "$RUNNER_TEMP/trivy"
+          trap 'rm -f "$RUNNER_TEMP/trivy/image.tar"' EXIT
+          # O Trivy le um tarball exportado: o socket do Docker nao entra no contenedor do scanner.
+          docker save scan/backend:ci -o "$RUNNER_TEMP/trivy/image.tar"
+          docker run --rm -v "$RUNNER_TEMP/trivy:/work:ro" -v ~/.cache/trivy:/root/.cache/trivy \
             aquasec/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
-            image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 scan/backend:ci
+            image --input /work/image.tar --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
 
   # Matriz: o produto roda em Python 3.11; a 3.12 antecipa a compatibilidade com o ambiente
   # de desenvolvimento. Cobertura e relatorios saem so da 3.11.
@@ -153,7 +156,7 @@ jobs:
     # PostgreSQL descartavel (so para este job) para os testes de migration em banco real.
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
         env:
           POSTGRES_USER: migracao
           POSTGRES_PASSWORD: migracao-descartavel

@@ -12,6 +12,7 @@ Uso, a partir da raiz do repositorio (somente biblioteca padrao):
 Codigos de saida:
     0  OK: todas as verificacoes passam e a prontidao geral e OPERATIONAL
     1  BLOQUEADO: Docker, portas, .env ou prontidao impedem a demonstracao
+                  (inclui DEBUG ou ALLOW_ANONYMOUS_ACCESS ligados no .env)
     2  DEGRADADO: a stack responde, mas algum componente esta DEGRADED ou NOT_VERIFIED
 
 O relatorio Markdown fica em reports/demo-readiness/evidence/preflight-<UTC>.md (pasta ignorada
@@ -58,6 +59,9 @@ PORT_KEYS = {
     "minio-console": ("MINIO_CONSOLE_PORT", 9001),
 }
 MIN_ANALYSTS = 2
+# Valores aceitos pelo pydantic para bool verdadeiro; ligados bloqueiam a demonstracao.
+UNSAFE_FLAGS = ("DEBUG", "ALLOW_ANONYMOUS_ACCESS")
+TRUTHY_VALUES = frozenset({"1", "t", "true", "y", "yes", "on"})
 BEAT_WAIT_SECONDS = 65
 
 PASS, DEGRADED, BLOCKED = "PASS", "DEGRADED", "BLOCKED"
@@ -205,6 +209,13 @@ def check_env(values: Optional[Dict[str, str]]) -> List[Check]:
         else:
             state, status = "presente", PASS
         checks.append(Check(f"env {key}", status, state))
+    for key in UNSAFE_FLAGS:
+        if key not in values:
+            checks.append(Check(f"env {key}", PASS, "ausente (padrao do codigo: desligado)"))
+        elif values[key].strip().lower() in TRUTHY_VALUES:
+            checks.append(Check(f"env {key}", BLOCKED, "ligado: a demonstracao exige desligado"))
+        else:
+            checks.append(Check(f"env {key}", PASS, "desligado"))
     analysts = analyst_ids(values.get("API_USERS", ""))
     if len(analysts) >= MIN_ANALYSTS:
         checks.append(Check("analistas", PASS, f"{len(analysts)} analistas distintos em API_USERS"))

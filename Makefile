@@ -136,7 +136,14 @@ resilience:
 scan:
 	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.backend --target runtime -t scan/backend:local .
 	docker build -q --build-arg UPGRADE_STAMP=$(UPGRADE_STAMP) -f infra/Dockerfile.frontend --target production -t scan/frontend:local .
-	for image in scan/backend:local scan/frontend:local; do docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $$image; done
+	# Sem socket do Docker: a imagem e exportada para tarball e o Trivy le o arquivo.
+	mkdir -p scan-tmp
+	for image in scan/backend:local scan/frontend:local; do \
+		tar_name=$$(echo $$image | tr '/:' '__').tar; \
+		docker save -o scan-tmp/$$tar_name $$image && \
+		docker run --rm -v "$$(pwd)/scan-tmp:/work" aquasec/trivy image --input /work/$$tar_name --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 || exit 1; \
+	done
+	rm -rf scan-tmp
 
 eval-baseline:
 	mkdir -p reports

@@ -12,6 +12,8 @@ Uso, a partir da raiz do repositorio:
 Regras:
 - Cada CHANGE_ME de .env.example recebe um segredo aleatorio. Um .env existente nunca e
   sobrescrito sem --force; sem --force so as chaves ausentes sao acrescentadas.
+- DEBUG=False e ALLOW_ANONYMOUS_ACCESS=false sao gravados em todo .env gerado ou atualizado,
+  mesmo que o modelo ou o .env existente os tragam ligados. ENVIRONMENT nao e alterado.
 - Os analistas demo.analista1 e demo.analista2 (ANALISTA, distintos) ficam em API_USERS. O .env
   guarda apenas o hash PBKDF2-HMAC-SHA256 com sal proprio, no formato aceito pelo servidor.
 - A chave em texto ("<user_id>:<segredo>") vai para <user_id>.key num diretorio FORA do
@@ -40,6 +42,8 @@ ENV_PATH = REPO_ROOT / ".env"
 EXAMPLE_PATH = REPO_ROOT / ".env.example"
 DEMO_ANALYSTS = ("demo.analista1", "demo.analista2")
 PBKDF2_ITERATIONS = 200_000
+# Valores seguros da demonstracao: prevalecem sobre o modelo e sobre um .env existente.
+DEMO_SAFE_FLAGS = {"DEBUG": "False", "ALLOW_ANONYMOUS_ACCESS": "false"}
 PLACEHOLDER = "CHANGE_ME"
 ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 USER_ID = re.compile(r"^[a-z0-9._-]{3,64}$")
@@ -213,6 +217,28 @@ def build_env(existing: Optional[List[str]], force: bool, changed: List[str]) ->
     return lines
 
 
+def enforce_safe_flags(lines: List[str], changed: List[str]) -> List[str]:
+    """Grava os valores seguros em toda ocorrencia da chave e acrescenta as ausentes."""
+    out: List[str] = []
+    seen = set()
+    for raw in lines:
+        match = ASSIGNMENT.match(raw.rstrip("\r"))
+        if match and match.group(1) in DEMO_SAFE_FLAGS:
+            key = match.group(1)
+            seen.add(key)
+            rendered = f"{key}={DEMO_SAFE_FLAGS[key]}"
+            if raw.rstrip("\r") != rendered:
+                changed.append(key)
+            out.append(rendered)
+        else:
+            out.append(raw)
+    for key, value in DEMO_SAFE_FLAGS.items():
+        if key not in seen:
+            out.append(f"{key}={value}")
+            changed.append(key)
+    return out
+
+
 def write_env(lines: List[str]) -> None:
     fd, tmp_name = tempfile.mkstemp(dir=ENV_PATH.parent, prefix=".env.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
@@ -250,6 +276,7 @@ def run(force: bool, rotate: bool) -> int:
         existing = ENV_PATH.read_text(encoding="utf-8").splitlines()
 
     lines = build_env(existing, force, changed)
+    lines = enforce_safe_flags(lines, changed)
     assignments = read_assignments(lines)
     users = load_users(assignments)
     rotate_now = rotate or force or existing is None

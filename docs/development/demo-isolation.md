@@ -21,12 +21,12 @@ os volumes de desenvolvimento.
 
 | Servico | Conteiner | Porta do host | Bind | Projeto |
 | --- | --- | --- | --- | --- |
-| backend API | `conformia-backend` | 8000 | 0.0.0.0 | conformia-demo |
-| frontend | `conformia-frontend` | 5173 | 0.0.0.0 | conformia-demo |
-| PostgreSQL | `conformia-postgres` | 5432 | 0.0.0.0 | conformia-demo |
-| Redis | `conformia-redis` | 6380 | 0.0.0.0 | conformia-demo |
-| MinIO API | `conformia-minio` | 9000 | 0.0.0.0 | conformia-demo |
-| MinIO console | `conformia-minio` | 9001 | 0.0.0.0 | conformia-demo |
+| backend API | `conformia-backend` | 8000 | 127.0.0.1 | conformia-demo |
+| frontend | `conformia-frontend` | 5173 | 127.0.0.1 | conformia-demo |
+| PostgreSQL | `conformia-postgres` | 5432 | 127.0.0.1 | conformia-demo |
+| Redis | `conformia-redis` | 6380 | 127.0.0.1 | conformia-demo |
+| MinIO API | `conformia-minio` | 9000 | 127.0.0.1 | conformia-demo |
+| MinIO console | `conformia-minio` | 9001 | 127.0.0.1 | conformia-demo |
 | backend release112 | `conformia-release112-backend` | 38000 | 127.0.0.1 | conformia-release112 |
 | frontend release112 | `conformia-release112-frontend` | 38080 | 127.0.0.1 | conformia-release112 |
 
@@ -82,8 +82,11 @@ docker network ls --filter name=conformia
 
 ## Pontos de atencao
 
-- As portas da demo estao publicadas em `0.0.0.0`, entao ficam acessiveis pela rede local. O
-  release112 publica somente em `127.0.0.1`. Restringir a demo a `127.0.0.1` exige alterar as
-  portas no override e recriar os conteineres. Essa decisao cabe ao dono da demonstracao.
+- As portas da demo sao publicadas somente em `127.0.0.1`, pelo override
+  `docker-compose.demo-isolated.yml` (`!override`), e os conteineres em execucao confirmam
+  esse bind (`docker ps`, 2026-12-07). Expor a demo na rede local exige alterar o override de
+  forma explicita e recriar os conteineres; essa decisao cabe ao dono da demonstracao.
+- O perfil de desenvolvimento (`docker-compose.yml` sem override) ainda publica em `0.0.0.0`.
+  Ele nao e usado pela demo; ver `devops.md`, secao "Bindings por perfil".
 - Os volumes da demo nao sao copias do desenvolvimento: uma migracao pendente no banco da demo
   aparece como `UNAVAILABLE` no componente `database` da prontidao (ver o runbook).

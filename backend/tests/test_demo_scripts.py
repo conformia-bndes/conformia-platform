@@ -5,6 +5,7 @@ de .env e lido: os testes usam segredos descartaveis gerados na propria execucao
 """
 
 import json
+import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -167,6 +168,32 @@ def test_force_regenerates_all_secrets(demo_env_paths):
     assert first["SECRET_KEY"] != second["SECRET_KEY"]
 
 
+def test_prepare_writes_safe_flags_even_when_template_enables_them(demo_env_paths, capsys):
+    env_path, _ = demo_env_paths
+    example = env_path.parent / ".env.example"
+    example.write_text(
+        example.read_text(encoding="utf-8") + "DEBUG=True\nALLOW_ANONYMOUS_ACCESS=true\n",
+        encoding="utf-8",
+    )
+    assert demo_env.run(force=False, rotate=False) == 0
+    values = demo_env.read_assignments(env_path.read_text(encoding="utf-8").splitlines())
+    assert values["DEBUG"] == "False"
+    assert values["ALLOW_ANONYMOUS_ACCESS"] == "false"
+    assert "ALLOW_ANONYMOUS_ACCESS" in capsys.readouterr().out
+
+
+def test_prepare_overrides_unsafe_flags_in_existing_env_and_keeps_other_values(demo_env_paths):
+    env_path, _ = demo_env_paths
+    env_path.write_text(
+        "DEBUG=true\nALLOW_ANONYMOUS_ACCESS=true\nSECRET_KEY=mantido\n", encoding="utf-8"
+    )
+    assert demo_env.run(force=False, rotate=False) == 0
+    values = demo_env.read_assignments(env_path.read_text(encoding="utf-8").splitlines())
+    assert values["DEBUG"] == "False"
+    assert values["ALLOW_ANONYMOUS_ACCESS"] == "false"
+    assert values["SECRET_KEY"] == "mantido"
+
+
 # --- demo_preflight.py ------------------------------------------------------------------
 
 LISTING = (
@@ -260,6 +287,90 @@ def test_env_placeholders_and_missing_keys_are_blocked_without_values():
     assert "env API_KEY" in blocked
     assert "analistas" in blocked
     assert all("CHANGE_ME" not in c.detail for c in checks)
+
+
+def _preflight_env_text(overrides):
+    """Monta um .env descartavel com segredos gerados na execucao (nunca o .env real)."""
+    values = {
+        "ENVIRONMENT": "production",
+        "SECRET_KEY": secrets.token_hex(16),
+        "API_KEY": secrets.token_hex(16),
+        "POSTGRES_PASSWORD": secrets.token_hex(16),
+        "REDIS_PASSWORD": secrets.token_hex(16),
+        "MINIO_ROOT_USER": "minio-teste",
+        "MINIO_ROOT_PASSWORD": secrets.token_hex(16),
+        "DEBUG": "False",
+        "ALLOW_ANONYMOUS_ACCESS": "false",
+        "API_USERS": json.dumps(
+            [
+                {"user_id": "demo.analista1", "role": "ANALISTA"},
+                {"user_id": "demo.analista2", "role": "ANALISTA"},
+            ]
+        ),
+    }
+    values.update(overrides)
+    return "\n".join(f"{key}={value}" for key, value in values.items()) + "\n"
+
+
+def _preflight_fake_run(args, **kwargs):
+    stdout = "26.1\n" if args[:2] == ["docker", "info"] else ""
+    return subprocess.CompletedProcess(args=args, returncode=0, stdout=stdout, stderr="")
+
+
+def _preflight_fetch(url, api_key):
+    return 200, json.dumps({"status": "OPERATIONAL", "components": {}})
+
+
+def _gather_with_env(tmp_path, overrides):
+    env_text = _preflight_env_text(overrides)
+    env_file = tmp_path / ".env"
+    env_file.write_text(env_text, encoding="utf-8")
+    report = demo_preflight.Report()
+    demo_preflight.gather(
+        report,
+        run=_preflight_fake_run,
+        env_path=env_file,
+        before_up=True,
+        wait_beat=False,
+        fetch=_preflight_fetch,
+        listening=lambda port: False,
+        sleep=lambda seconds: None,
+    )
+    return report, env_text
+
+
+FLAG_CASES = [
+    ("DEBUG", "true"),
+    ("DEBUG", "True"),
+    ("ALLOW_ANONYMOUS_ACCESS", "true"),
+    ("ALLOW_ANONYMOUS_ACCESS", "1"),
+]
+
+
+@pytest.mark.parametrize(("key", "value"), FLAG_CASES)
+def test_preflight_blocks_when_debug_or_anonymous_access_is_on(tmp_path, key, value):
+    report, _ = _gather_with_env(tmp_path, {key: value})
+    blocked = {c.name for c in report.checks if c.status == demo_preflight.BLOCKED}
+    assert f"env {key}" in blocked
+    assert report.exit_code == 1
+
+
+def test_preflight_report_never_contains_secret_values(tmp_path):
+    report, env_text = _gather_with_env(tmp_path, {"ALLOW_ANONYMOUS_ACCESS": "true"})
+    text = " ".join(f"{c.name} {c.detail}" for c in report.checks)
+    secret_keys = ("SECRET_KEY", "API_KEY", "POSTGRES_PASSWORD", "REDIS_PASSWORD")
+    for line in env_text.splitlines():
+        key, _, value = line.partition("=")
+        if key in secret_keys:
+            assert value not in text
+
+
+def test_preflight_passes_when_debug_and_anonymous_access_are_off(tmp_path):
+    report, _ = _gather_with_env(tmp_path, {})
+    statuses = {c.name: c.status for c in report.checks}
+    assert statuses["env DEBUG"] == demo_preflight.PASS
+    assert statuses["env ALLOW_ANONYMOUS_ACCESS"] == demo_preflight.PASS
+    assert report.exit_code == 0
 
 
 def test_env_absent_is_blocked():
