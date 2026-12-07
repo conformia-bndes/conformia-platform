@@ -13,6 +13,7 @@ import {
   KeyRound,
   ChevronLeft,
   ChevronRight,
+  Workflow,
 } from 'lucide-react';
 import { DocumentPage } from '../services/api';
 import { PollingSnapshot } from '../services/polling';
@@ -24,6 +25,12 @@ import {
   presentStatus,
   TONE_CLASSES,
 } from '../services/presentation';
+import { HarnessRunPanel } from './HarnessRunPanel';
+
+export interface HarnessDocumentRef {
+  id: string;
+  name: string;
+}
 
 interface DocumentUploadTabProps {
   page: DocumentPage | null;
@@ -33,6 +40,12 @@ interface DocumentUploadTabProps {
   verifyingId: string | null;
   selectedDocumentId?: string | null;
   apiKeyLabel: string | null;
+  /** Documento cuja execucao do pipeline esta em acompanhamento (nulo = painel fechado). */
+  harnessDocument: HarnessDocumentRef | null;
+  /** Identidade da sessao: trocar a chave remonta o painel e descarta a execucao anterior. */
+  harnessIdentity: number;
+  onOpenHarness: (document: HarnessDocumentRef) => void;
+  onCloseHarness: () => void;
   pollingState?: PollingSnapshot | null;
   activeFilter: DocumentFilter;
   searchQuery: string;
@@ -68,6 +81,10 @@ export function DocumentUploadTab({
   verifyingId,
   selectedDocumentId,
   apiKeyLabel,
+  harnessDocument,
+  harnessIdentity,
+  onOpenHarness,
+  onCloseHarness,
   pollingState,
   activeFilter,
   searchQuery,
@@ -168,6 +185,15 @@ export function DocumentUploadTab({
             </div>
           </div>
         </div>
+      )}
+
+      {apiKeyLabel && harnessDocument && (
+        <HarnessRunPanel
+          key={`${harnessIdentity}:${harnessDocument.id}`}
+          documentId={harnessDocument.id}
+          documentName={harnessDocument.name}
+          onClose={onCloseHarness}
+        />
       )}
 
       {/* Lista de Documentos Ingeridos */}
@@ -436,7 +462,19 @@ export function DocumentUploadTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center sm:shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      {apiKeyLabel && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenHarness({ id: doc.id, name: doc.original_filename })}
+                          aria-label={`Acompanhar execução de ${doc.original_filename}`}
+                          aria-pressed={harnessDocument?.id === doc.id}
+                          className="min-h-11 sm:min-h-0 justify-center px-3 py-2 rounded text-xs font-semibold text-bndes-ink-secondary bg-white hover:bg-bndes-blue-tint border border-bndes-border-strong flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        >
+                          <Workflow className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Execução</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onVerifyCompliance(doc.id, doc.original_filename)}

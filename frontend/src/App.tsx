@@ -30,7 +30,7 @@ import { createDocumentPoller, PollingSnapshot } from './services/polling';
 import { MODULES, tabFromHash, type ActiveTab } from './services/navigation';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
-import { DocumentUploadTab } from './components/DocumentUploadTab';
+import { DocumentUploadTab, type HarnessDocumentRef } from './components/DocumentUploadTab';
 import { ApiKeyModal } from './components/ApiKeyModal';
 import { ModulePanel } from './components/ModulePanel';
 
@@ -81,6 +81,8 @@ export default function App() {
     previousReport.current = reportId;
   }, [activeReport, activeTab]);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  // Documento cuja execução do harness é acompanhada no painel de Documentos.
+  const [harnessDocument, setHarnessDocument] = useState<HarnessDocumentRef | null>(null);
 
   // Estado da lista preservado ao navegar para a página de Resultado da Avaliação
   const [activeFilter, setActiveFilter] = useState<DocumentFilter>('ALL');
@@ -215,6 +217,7 @@ export default function App() {
     setAuditError(null);
     setVerifyingId(null);
     setActiveReport(null);
+    setHarnessDocument(null);
     setApiKey(newKey);
     setSessionKey(newKey);
     setCredentialRevision((value) => value + 1);
@@ -393,7 +396,8 @@ export default function App() {
     try {
       setUploading(true);
       showToast('info', 'Enviando documento para a fila de processamento OCR/IDP...');
-      await apiService.uploadDocument(file);
+      const uploaded = await apiService.uploadDocument(file);
+      setHarnessDocument({ id: uploaded.id, name: uploaded.original_filename });
       setPollingResetCount((prev) => prev + 1);
       await loadDocuments();
       showToast(
@@ -431,7 +435,10 @@ export default function App() {
         if (!isAxiosError(error) || error.response?.status !== 404) throw error;
         report = await apiService.verifyCompliance(docId);
       }
-      if (seq === latestVerifySeqRef.current) openReportView(report);
+      if (seq === latestVerifySeqRef.current) {
+        setHarnessDocument({ id: docId, name: filename });
+        openReportView(report);
+      }
     } catch (error) {
       if (seq !== latestVerifySeqRef.current) return;
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
@@ -609,6 +616,10 @@ export default function App() {
                 uploading={uploading}
                 verifyingId={verifyingId}
                 apiKeyLabel={getApiKeyLabel(sessionKey)}
+                harnessDocument={harnessDocument}
+                harnessIdentity={credentialRevision}
+                onOpenHarness={setHarnessDocument}
+                onCloseHarness={() => setHarnessDocument(null)}
                 pollingState={hasProcessingDocs ? pollingState : null}
                 activeFilter={activeFilter}
                 searchQuery={searchQuery}
