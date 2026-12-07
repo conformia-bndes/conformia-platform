@@ -131,9 +131,11 @@ describe('review presentation helpers', () => {
       is_verified: true,
       final_confidence: 0.9,
       status: 'COMPLIANT',
+      reasoning: 'texto livre do modelo',
     });
     expect(entries.map((entry) => entry.key)).toEqual(['matched_keywords']);
     expect(JSON.stringify(entries)).not.toContain('APPROVED');
+    expect(JSON.stringify(entries)).not.toContain('texto livre do modelo');
   });
 
   it('formats rule evidence in Portuguese without [object Object]', () => {

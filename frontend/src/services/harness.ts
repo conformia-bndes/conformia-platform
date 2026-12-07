@@ -602,10 +602,13 @@ export function buildMakerCheckerView(check: MakerCheckerInput): MakerCheckerRul
       reasons.push('Avaliação independente do Checker divergiu da do Maker');
     }
     if (reasons.length === 0) reasons.push('Proposta não atendeu aos critérios de aprovação automática');
-  } else if (check.status !== 'NOT_APPLICABLE' && evidence.is_verified === true) {
-    reasons.push('Citação literal localizada no documento');
-    reasons.push('Citação pertinente ao critério da regra');
-    reasons.push('Avaliação aprovada pelo Checker');
+  } else if (check.status === 'COMPLIANT' || check.status === 'NON_COMPLIANT') {
+    reasons.push(check.status === 'COMPLIANT' ? 'Critério atendido' : 'Critério não atendido');
+    if (evidence.is_verified === true) {
+      reasons.push('Citação literal localizada no documento');
+      reasons.push('Citação pertinente ao critério da regra');
+      reasons.push('Avaliação aprovada pelo Checker');
+    }
   }
 
   const citation = typeof maker?.extracted_value === 'string' && maker.extracted_value.trim()

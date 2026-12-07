@@ -320,6 +320,7 @@ const MAKER_CHECKER_PANEL_KEYS: ReadonlySet<string> = new Set([
   'is_verified',
   'final_confidence',
   'chunks_evaluated',
+  'reasoning',
   'error',
   'status',
 ]);

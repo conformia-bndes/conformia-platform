@@ -30,8 +30,12 @@ test.describe('laudo de conformidade', () => {
     for (const ruleId of EXPECTED_RULE_IDS) {
       await expect(page.getByText(ruleId, { exact: false }).first()).toBeVisible();
     }
-    // Cada regra traz justificativa textual (fundamentacao ou encaminhamento manual).
-    await expect(page.getByText(/Regra aplicavel a tipologia|Avaliacao Maker-Checker|Todos os criterios deterministicos/)).toHaveCount(6);
+    // Cada regra traz justificativa calculada pelo sistema (criterio atendido/nao atendido ou motivo do encaminhamento).
+    // O texto livre do modelo nao e exibido.
+    const justifications = page.locator('#report-checks-list').getByText(
+      /Regra aplicavel a tipologia|Todos os criterios deterministicos|Critério atendido|Critério não atendido|Avaliação semântica não executada|Proposta não atendeu aos critérios/,
+    );
+    await expect(justifications).toHaveCount(6);
     await expect(page.getByRole('button', { name: /Evidências e Campos Extraídos por Página/ })).toBeVisible();
   });
 

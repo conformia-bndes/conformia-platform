@@ -348,6 +348,22 @@ describe('Maker-Checker por regra', () => {
     expect(view.decision.manual).toBe(true);
     expect(view.decision.reasons).toEqual(['Proposta não atendeu aos critérios de aprovação automática']);
   });
+
+  it('decisao final informa se o criterio foi atendido ou nao, sem texto livre do modelo', () => {
+    const verified = {
+      maker_output: { assessment: 'NON_COMPLIANT', extracted_value: 'Restrição vigente', confidence: 0.7, reasoning: 'texto do modelo' },
+      checker_output: { validation: 'APPROVED', independent_assessment: 'NON_COMPLIANT', hallucination_detected: false, confidence: 0.8 },
+      evidence_grounded: true,
+      evidence_related: true,
+      is_verified: true,
+    };
+    const rejected = buildMakerCheckerView({ ...base, status: 'NON_COMPLIANT', evidence: verified });
+    expect(rejected.decision.reasons[0]).toBe('Critério não atendido');
+    expect(JSON.stringify(rejected)).not.toContain('texto do modelo');
+
+    const compliant = buildMakerCheckerView({ ...base, status: 'COMPLIANT', evidence: { ...verified, maker_output: { ...verified.maker_output, assessment: 'COMPLIANT' } } });
+    expect(compliant.decision.reasons[0]).toBe('Critério atendido');
+  });
 });
 
 describe('painel Maker-Checker no laudo', () => {

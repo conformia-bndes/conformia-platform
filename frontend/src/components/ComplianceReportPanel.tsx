@@ -26,7 +26,7 @@ import {
   TONE_CLASSES,
 } from '../services/presentation';
 import { createDocumentPoller } from '../services/polling';
-import { evaluationKindOfCheck } from '../services/harness';
+import { buildMakerCheckerView, evaluationKindOfCheck } from '../services/harness';
 import { PageEvidencesSection } from './PageEvidencesSection';
 import { HumanReviewPanel } from './HumanReviewPanel';
 import { EvaluationKindBadge } from './EvaluationKindBadge';
@@ -400,7 +400,16 @@ export function ComplianceReportPanel({
                   </span>
                   <EvaluationKindBadge kind={evaluationKindOfCheck(c.checker_type)} />
                 </div>
-                <p className="text-xs text-bndes-ink-secondary">{c.findings}</p>
+                {/* Hibrido: findings carrega o texto livre do Maker; a linha mostra so a justificativa calculada. */}
+                {c.checker_type === 'MAKER_CHECKER' ? (
+                  buildMakerCheckerView(c).decision.reasons.length > 0 && (
+                    <p className="text-xs text-bndes-ink-secondary">
+                      {buildMakerCheckerView(c).decision.reasons.join('. ')}
+                    </p>
+                  )
+                ) : (
+                  <p className="text-xs text-bndes-ink-secondary">{c.findings}</p>
+                )}
                 {renderRuleEvidenceSummary(c.evidence, c.status, handleOpenPdfPage)}
               </div>
               <div className="flex items-center space-x-2 shrink-0">
