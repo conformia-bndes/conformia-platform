@@ -89,7 +89,7 @@ export function AuditTrailTab({ auditLogs, loadingAudit, loadError, onRefreshAud
                             type="button"
                             onClick={() => toggleExpand(log.id)}
                             aria-expanded={isExpanded}
-                            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded border border-bndes-border bg-bndes-surface-muted hover:bg-bndes-blue-tint text-bndes-blue font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                            className="inline-flex min-h-11 sm:min-h-0 items-center space-x-1 px-2.5 py-1 rounded border border-bndes-border bg-bndes-surface-muted hover:bg-bndes-blue-tint text-bndes-blue font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                           >
                             <span>{isExpanded ? 'Ocultar' : 'Ver detalhes'}</span>
                             <ChevronDown className="audit-chevron w-3.5 h-3.5" aria-hidden="true" />

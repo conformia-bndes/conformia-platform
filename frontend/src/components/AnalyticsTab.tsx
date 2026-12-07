@@ -84,7 +84,7 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
   const data = result?.key === requestKey ? result.data : null;
   const error = result?.key === requestKey ? result.error : null;
   const today = new Date().toISOString().slice(0, 10);
-  const selectClass = 'block w-full rounded border border-bndes-border bg-white px-2 py-2 text-sm';
+  const selectClass = 'block min-h-11 sm:min-h-0 w-full rounded border border-bndes-border bg-white px-2 py-2 text-sm';
 
   return (
     <section aria-labelledby="analytics-heading" className="space-y-6">

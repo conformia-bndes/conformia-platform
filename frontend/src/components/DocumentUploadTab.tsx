@@ -180,7 +180,7 @@ export function DocumentUploadTab({
           <button
             type="button"
             onClick={onRefreshDocuments}
-            className="p-2 text-bndes-ink-secondary hover:text-bndes-blue rounded hover:bg-bndes-blue-tint transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+            className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-2 text-bndes-ink-secondary hover:text-bndes-blue rounded hover:bg-bndes-blue-tint transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
             title="Atualizar lista"
             aria-label="Atualizar lista de documentos"
           >
@@ -255,7 +255,7 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-pressed={isActive}
-                  className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+                  className={`inline-flex min-h-11 sm:min-h-0 items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
                     isActive
                       ? isHighlighted
                         ? 'bg-bndes-ochre text-white border-bndes-ochre'
@@ -297,7 +297,7 @@ export function DocumentUploadTab({
                 }}
                 placeholder="Buscar por nome do arquivo..."
                 aria-label="Buscar documentos por nome do arquivo"
-                className="w-full pl-9 pr-8 py-1.5 text-xs bg-bndes-bg border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 text-bndes-ink"
+                className="w-full min-h-11 sm:min-h-0 pl-9 pr-8 py-1.5 text-xs bg-bndes-bg border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 text-bndes-ink"
               />
               {searchQuery && (
                 <button
@@ -324,7 +324,7 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-label="Ordenar documentos por data"
-                  className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
                 >
                   <option value="newest">Mais recentes</option>
                   <option value="oldest">Mais antigos</option>
@@ -340,7 +340,7 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-label="Quantidade de documentos por página"
-                  className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
                 >
                   <option value={10}>10</option>
                   <option value={20}>20</option>
@@ -446,7 +446,7 @@ export function DocumentUploadTab({
                             ? 'Executar ou abrir laudo de conformidade'
                             : 'Aguarde a conclusão do processamento para verificar a conformidade'
                         }
-                        className="w-full sm:w-auto justify-center px-4 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        className="w-full sm:w-auto min-h-11 sm:min-h-0 justify-center px-4 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                       >
                         {verifyingId === doc.id ? (
                           <>
@@ -479,7 +479,7 @@ export function DocumentUploadTab({
                   onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                   disabled={currentPage <= 1}
                   aria-label="Página anterior"
-                  className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Anterior</span>
@@ -496,7 +496,7 @@ export function DocumentUploadTab({
                   }
                   disabled={currentPage >= totalPages}
                   aria-label="Próxima página"
-                  className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
                   <span>Próxima</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

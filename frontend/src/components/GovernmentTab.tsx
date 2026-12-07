@@ -68,7 +68,7 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
   }
 
   const requiresConsent = source === 'rfb' && modes?.rfb === 'live';
-  const field = 'w-full rounded-md border border-bndes-border bg-white px-3 py-2';
+  const field = 'w-full min-h-11 sm:min-h-0 rounded-md border border-bndes-border bg-white px-3 py-2';
   return (
     <section aria-labelledby="government-title" className="max-w-3xl space-y-5">
       <h1 id="government-title" className="text-2xl font-semibold text-bndes-blue">Fontes governamentais</h1>
@@ -107,7 +107,7 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
               Autorizo a possível emissão de uma nova certidão pela Receita Federal.
             </label>}
             <button type="submit" disabled={busy || !modes[source] || modes[source] === 'disabled' || (requiresConsent && !authorizeIssuance)}
-              className="rounded-md bg-bndes-blue px-3 py-2 text-white disabled:opacity-50">
+              className="min-h-11 sm:min-h-0 rounded-md bg-bndes-blue px-3 py-2 text-white disabled:opacity-50">
               {busy ? 'Consultando…' : 'Consultar fonte'}
             </button>
           </fieldset>

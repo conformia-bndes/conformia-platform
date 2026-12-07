@@ -15,8 +15,8 @@ type Page = { kind: 'alerts'; rows: Alert[]; unknown: number }
   | { kind: 'deliveries'; rows: Delivery[] };
 const base = '/api/v1/portfolio';
 const step = 20;
-const input = 'rounded border border-bndes-border-strong px-3 py-2 text-bndes-ink';
-const button = 'rounded border border-bndes-border-strong px-3 py-2 text-sm font-semibold disabled:opacity-50';
+const input = 'min-h-11 sm:min-h-0 rounded border border-bndes-border-strong px-3 py-2 text-bndes-ink';
+const button = 'min-h-11 sm:min-h-0 rounded border border-bndes-border-strong px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const tabs: [View, string][] = [['alerts','Vencimentos'], ['operations','Operações'],
   ['revalidations','Revalidações'], ['deliveries','Envios']];
 const states: Record<string, string> = { PENDING: 'Aguardando envio', SENDING: 'Enviando',

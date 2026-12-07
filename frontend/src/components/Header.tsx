@@ -77,7 +77,7 @@ export function Header({
                     ? `Chave de sessão ativa (${apiKeyLabel}). Clique para alterar ou remover.`
                     : 'Informar chave pessoal (X-API-Key) para operações autenticadas'
                 }
-                className={`flex items-center space-x-2 px-3.5 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+                className={`flex min-h-11 sm:min-h-0 items-center space-x-2 px-3.5 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
                   apiKeyLabel
                     ? 'bg-bndes-green-tint border-bndes-green-border text-bndes-green-ink hover:bg-[#D8EFE2]'
                     : 'bg-bndes-surface-muted border-bndes-border-strong text-bndes-blue hover:bg-bndes-blue-tint hover:border-bndes-blue'
@@ -115,7 +115,7 @@ export function Header({
                   onClick={onRefreshHealth}
                   title="Atualizar Status"
                   aria-label="Atualizar status da API"
-                  className="opacity-75 hover:opacity-100 transition-opacity ml-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center opacity-75 hover:opacity-100 transition-opacity ml-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${healthLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
                 </button>
@@ -156,7 +156,7 @@ export function Header({
                   onTabChange(next);
                   document.getElementById(`tab-${next}`)?.focus();
                 }}
-                className={`py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px]
+                className={`min-h-11 sm:min-h-0 py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px]
                   sm:text-sm flex items-center justify-center gap-2 leading-tight transition-colors
                   cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                     activeTab === id
