@@ -22,7 +22,10 @@ VALID = {
 
 
 def _settings(**overrides):
-    return Settings(_env_file=None, **{**VALID, **overrides})
+    # None explicito isola o teste de DATABASE_URL e REDIS_URL do ambiente (o CI define ambas):
+    # os validadores tratam None como nao informado e montam a URL a partir dos campos.
+    isolated = {"DATABASE_URL": None, "REDIS_URL": None}
+    return Settings(_env_file=None, **{**isolated, **VALID, **overrides})
 
 
 # S8: CORS
