@@ -435,6 +435,59 @@ def test_worker_task_reexecution_is_idempotent(db_session, monkeypatch, tmp_path
     assert len(eval_audits) == 1
 
 
+def test_soft_time_limit_marks_failed_without_retry(db_session, monkeypatch, tmp_path):
+    """Estouro do soft limit falha o documento com EXTRACTION_FAILED e nao reexecuta a tarefa."""
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    from app.core.celery_app import process_document_task
+    from app.idp.extractor import DocumentExtractor
+    from tests.conftest import TestingSessionLocal
+
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
+
+    doc_id = "doc-soft-time-limit"
+    filename = f"{doc_id}_licenca.pdf"
+    doc = Document(
+        id=doc_id,
+        filename=filename,
+        original_filename="licenca.pdf",
+        content_type="application/pdf",
+        file_size=128,
+        storage_path=f"s3://documents/{filename}",
+        status="PROCESSING",
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    monkeypatch.setattr(
+        "app.core.storage.storage_service.download_file",
+        lambda obj, dest: open(dest, "wb").write(b"%PDF-1.4\n"),
+    )
+    monkeypatch.setattr(
+        DocumentExtractor,
+        "extract",
+        lambda self, fp, document_id=None: (_ for _ in ()).throw(SoftTimeLimitExceeded()),
+    )
+    retry_calls = []
+    monkeypatch.setattr(
+        process_document_task,
+        "retry",
+        lambda *a, **kw: retry_calls.append((a, kw)),
+    )
+
+    res = process_document_task.run(doc_id)
+    assert res["status"] == "EXTRACTION_FAILED"
+    assert retry_calls == []
+
+    db_session.expire_all()
+    stored = db_session.get(Document, doc_id)
+    assert stored.status == "EXTRACTION_FAILED"
+    assert stored.extracted_metadata["error_detail"]["details"]["error_class"] == (
+        "SoftTimeLimitExceeded"
+    )
+
+
 def test_deterministic_extraction_error_does_not_retry(db_session, monkeypatch, tmp_path):
     """Issue #173 (criterio 2): erro deterministico nao dispara retry e marca EXTRACTION_FAILED."""
     from app.core.celery_app import process_document_task

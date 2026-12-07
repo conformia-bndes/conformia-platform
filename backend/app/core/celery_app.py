@@ -7,7 +7,7 @@ from time import perf_counter
 from pathlib import Path
 from typing import Optional, Tuple
 from celery import Celery
-from celery.exceptions import MaxRetriesExceededError
+from celery.exceptions import MaxRetriesExceededError, SoftTimeLimitExceeded
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -122,7 +122,9 @@ celery.conf.update(
     task_track_started=True,
     task_acks_late=True,
     task_reject_on_worker_lost=True,
-    task_time_limit=600,  # 10 minutos máximo por documento
+    # Soft limit avisa a tarefa para falhar com EXTRACTION_FAILED antes do corte duro.
+    task_soft_time_limit=540,
+    task_time_limit=600,  # 10 minutos máximo por documento (rede de seguranca)
     worker_concurrency=settings.CELERY_CONCURRENCY,
     # Com o Redis fora do ar, o publicador reconectava indefinidamente e o upload travava por
     # minutos. Falhar rapido deixa a API responder 503; o worker continua reconectando ao
@@ -200,7 +202,14 @@ def process_document_task(
     from app.services.review_service import ReviewConflict
     from app.core.storage import discard_local_copy, storage_service
 
-    deterministic_errors = (ExtractionError, ValueError, FileNotFoundError, ReviewConflict)
+    # Estouro de tempo nao e reexecutado: repetir o mesmo documento estouraria de novo.
+    deterministic_errors = (
+        ExtractionError,
+        ValueError,
+        FileNotFoundError,
+        ReviewConflict,
+        SoftTimeLimitExceeded,
+    )
     db = SessionLocal()
     safe_file_path: Optional[str] = None
     try:
