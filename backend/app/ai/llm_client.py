@@ -67,6 +67,29 @@ class LLMUnavailableError(RuntimeError):
     """O provedor de LLM nao esta configurado ou nao respondeu de forma utilizavel."""
 
 
+def _post_within_deadline(
+    url: str, headers: Dict[str, str], payload: Dict[str, Any], deadline: float
+) -> Tuple[int, bytes]:
+    """
+    Envia a requisicao e le o corpo em blocos, abortando ao ultrapassar o prazo total.
+
+    O timeout do httpx e por operacao (cada leitura): um provedor que envia bytes
+    esporadicamente nunca o dispara. A checagem por bloco limita o tempo total.
+    """
+    import httpx
+
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise LLMUnavailableError("Prazo total da chamada LLM esgotado.")
+    with httpx.stream("POST", url, headers=headers, json=payload, timeout=remaining) as response:
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            if time.monotonic() >= deadline:
+                raise LLMUnavailableError("Prazo total da chamada LLM esgotado durante a leitura.")
+            body.extend(chunk)
+        return response.status_code, bytes(body)
+
+
 class LLMClient:
     """
     Abstração agnóstica de provedores de LLM.
@@ -86,8 +109,6 @@ class LLMClient:
 
         try:
             # Integração padrão com OpenAI / provedores compatíveis
-            import httpx
-
             headers = {
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
@@ -107,24 +128,27 @@ class LLMClient:
             }
             url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
 
+            # LLM_TIMEOUT_SECONDS e o orcamento total da chamada, incluindo retries e esperas.
+            deadline = time.monotonic() + settings.LLM_TIMEOUT_SECONDS
             for attempt in range(settings.LLM_MAX_RETRIES + 1):
-                response = httpx.post(
-                    url, headers=headers, json=payload, timeout=settings.LLM_TIMEOUT_SECONDS
-                )
-                if (
-                    response.status_code in RETRYABLE_STATUS_CODES
-                    and attempt < settings.LLM_MAX_RETRIES
-                ):
+                status, raw_body = _post_within_deadline(url, headers, payload, deadline)
+                if status in RETRYABLE_STATUS_CODES and attempt < settings.LLM_MAX_RETRIES:
                     delay = min(MAX_BACKOFF_SECONDS, 2.0 * (2**attempt))
-                    logger.warning(
-                        f"LLM respondeu {response.status_code}; nova tentativa em {delay:.0f}s."
-                    )
+                    if time.monotonic() + delay >= deadline:
+                        raise LLMUnavailableError(
+                            f"Prazo total esgotado antes de nova tentativa (HTTP {status})."
+                        )
+                    logger.warning(f"LLM respondeu {status}; nova tentativa em {delay:.0f}s.")
                     time.sleep(delay)
                     continue
-                response.raise_for_status()
+                if status >= 400:
+                    raise LLMUnavailableError(f"Provedor LLM respondeu HTTP {status}.")
                 break
-            data = response.json()
+            data = json.loads(raw_body)
             return data["choices"][0]["message"]["content"]
+        except LLMUnavailableError as e:
+            logger.warning(f"Falha na chamada LLM externa: {e}")
+            raise
         except Exception as e:
             # O tipo da excecao basta para diagnostico; a mensagem pode ecoar a requisicao.
             logger.warning(f"Falha na chamada LLM externa: {type(e).__name__}.")
