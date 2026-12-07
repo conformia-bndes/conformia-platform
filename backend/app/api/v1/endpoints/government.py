@@ -1,5 +1,6 @@
 """Authorized, explicit lookup using the company already linked to a document."""
 
+import logging
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -16,6 +17,7 @@ from app.schemas.error import HTTPErrorResponse
 from app.services import government_connectors
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 cnpj_format = TypeAdapter(Annotated[str, StringConstraints(pattern=r"^[0-9]{14}$")])
 
 
@@ -45,6 +47,12 @@ def query_document(
     actor: Principal = Depends(require_role("ANALISTA", "ADMIN")),
 ) -> government_connectors.LookupResult:
     response.headers["Cache-Control"] = "no-store"
+    # Emissao de nova CND e decisao restrita ao ADMIN, independentemente do modo do conector.
+    if authorize_issuance and actor.role != "ADMIN":
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Somente ADMIN pode autorizar a emissao de nova CND.",
+        )
     doc = db.get(Document, str(document_id))
     if doc is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Documento nao encontrado.")
@@ -80,7 +88,13 @@ def query_document(
         cnpj = ""
 
     request_id = str(uuid4())
-    details = {"source": source, "mode": mode, "request_id": request_id}
+    details = {
+        "source": source,
+        "mode": mode,
+        "request_id": request_id,
+        "authorize_issuance": authorize_issuance,
+        "actor_role": actor.role,
+    }
     environment = government_connectors.provider_environment(source, mode)
     if environment is not None:
         details["provider_environment"] = environment
@@ -94,7 +108,38 @@ def query_document(
         )
     )
     db.commit()
-    result = government_connectors.lookup(source, cnpj, cpf)
+    try:
+        result = government_connectors.lookup(source, cnpj, cpf)
+    except Exception as exc:
+        # Falha inesperada do conector: a trilha fecha com RESULT (nunca REQUESTED orfao) e o
+        # cliente recebe erro tipado, sem laudo e sem detalhes internos.
+        # O log leva apenas o request_id gerado no servidor (correlaciona com a trilha de
+        # auditoria), nunca o valor de source vindo da requisicao.
+        logger.warning(
+            "Consulta governamental falhou: request_id=%s failure_type=%s",
+            request_id,
+            type(exc).__name__,
+        )
+        db.add(
+            AuditLog(
+                entity_type="DOCUMENT",
+                entity_id=doc.id,
+                performed_by=actor.user_id,
+                action="GOVERNMENT_LOOKUP_RESULT",
+                details={
+                    "source": source,
+                    "mode": mode,
+                    "observation": "not_available",
+                    "error": "connector_unavailable",
+                    "request_id": request_id,
+                },
+            )
+        )
+        db.commit()
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Consulta indisponivel no momento. Tente novamente em instantes.",
+        ) from exc
     db.add(
         AuditLog(
             entity_type="DOCUMENT",

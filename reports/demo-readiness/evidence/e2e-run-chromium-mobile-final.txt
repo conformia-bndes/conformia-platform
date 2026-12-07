@@ -1,0 +1,51 @@
+
+Running 44 tests using 1 worker
+
+  ok  1 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias (4.9s)
+  ok  2 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Checklist de Regras sem violacoes criticas ou serias (2.3s)
+  ok  3 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias (2.4s)
+  ok  4 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Fontes oficiais sem violacoes criticas ou serias (2.0s)
+  ok  5 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Indicadores sem violacoes criticas ou serias (2.1s)
+  ok  6 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Trilha de Auditoria sem violacoes criticas ou serias (2.8s)
+  ok  7 [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real (1.4s)
+  ok  8 [chromium] › e2e\audit.spec.ts:22:3 › trilha de auditoria › registro de auditoria exige identificacao do analista na interface (1.5s)
+  ok  9 [chromium] › e2e\auth.spec.ts:10:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio (2.6s)
+  ok 10 [chromium] › e2e\auth.spec.ts:62:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado (1.3s)
+  ok 11 [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis (1.6s)
+  ok 12 [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel (1.3s)
+  ok 13 [chromium] › e2e\navigation.spec.ts:36:3 › navegacao entre modulos › historico do navegador restaura o modulo anterior (833ms)
+  ok 14 [chromium] › e2e\report.spec.ts:11:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado (3.9s)
+  ok 15 [chromium] › e2e\report.spec.ts:38:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento (4.5s)
+  ok 16 [chromium] › e2e\review.spec.ts:15:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma (6.6s)
+  ok 17 [chromium] › e2e\upload.spec.ts:27:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal (3.5s)
+  ok 18 [chromium] › e2e\upload.spec.ts:47:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio (1.2s)
+  ok 19 [chromium] › e2e\upload.spec.ts:57:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara (1.1s)
+  ok 20 [chromium] › e2e\upload.spec.ts:70:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio (1.5s)
+  ok 21 [chromium] › e2e\upload.spec.ts:83:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status (1.9s)
+  ok 22 [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px (5.5s)
+  -  23 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
+  -  24 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Checklist de Regras sem violacoes criticas ou serias
+  -  25 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
+  -  26 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Fontes oficiais sem violacoes criticas ou serias
+  -  27 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Indicadores sem violacoes criticas ou serias
+  -  28 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Trilha de Auditoria sem violacoes criticas ou serias
+  ok 29 [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real (1.2s)
+  ok 30 [mobile] › e2e\audit.spec.ts:22:3 › trilha de auditoria › registro de auditoria exige identificacao do analista na interface (997ms)
+  ok 31 [mobile] › e2e\auth.spec.ts:10:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio (1.9s)
+  ok 32 [mobile] › e2e\auth.spec.ts:62:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado (1.0s)
+  ok 33 [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis (1.2s)
+  ok 34 [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel (1.2s)
+  ok 35 [mobile] › e2e\navigation.spec.ts:36:3 › navegacao entre modulos › historico do navegador restaura o modulo anterior (798ms)
+  ok 36 [mobile] › e2e\report.spec.ts:11:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado (3.7s)
+  ok 37 [mobile] › e2e\report.spec.ts:38:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento (4.6s)
+  ok 38 [mobile] › e2e\review.spec.ts:15:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma (5.9s)
+  ok 39 [mobile] › e2e\upload.spec.ts:27:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal (3.4s)
+  ok 40 [mobile] › e2e\upload.spec.ts:47:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio (1.0s)
+  ok 41 [mobile] › e2e\upload.spec.ts:57:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara (860ms)
+  ok 42 [mobile] › e2e\upload.spec.ts:70:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio (1.1s)
+  ok 43 [mobile] › e2e\upload.spec.ts:83:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status (1.8s)
+  -  44 [mobile] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
+
+  7 skipped
+  37 passed (1.6m)
+exit 0

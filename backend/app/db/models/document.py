@@ -23,6 +23,8 @@ class Document(Base):
     file_size = Column(Integer, nullable=False)
     storage_path = Column(String(500), nullable=False)
     status = Column(String(50), nullable=False, default="PENDING", index=True)
+    # Tentativa vigente do processamento/avaliacao: token das gravacoes condicionais.
+    processing_attempt = Column(Integer, nullable=False, default=0, server_default="0")
 
     # Metadados e texto extraído pelo pipeline IDP
     extracted_text = Column(Text, nullable=True)

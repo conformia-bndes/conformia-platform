@@ -36,14 +36,14 @@ def test_upload_invalid_extension(client):
 
 
 def test_upload_invalid_magic_bytes(client):
-    """Rejeita arquivos .pdf sem assinatura binaria %PDF."""
+    """Rejeita arquivos .pdf sem assinatura binaria %PDF-."""
     fake_file = io.BytesIO(b"MALFORMED_HEADER_NOT_A_REAL_PDF")
     response = client.post(
         "/api/v1/documents/upload",
         files={"file": ("documento_falso.pdf", fake_file, "application/pdf")},
     )
-    assert response.status_code == 400
-    assert "assinatura binaria" in response.json()["detail"]
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Arquivo fornecido nao e um PDF valido."
 
 
 def test_upload_valid_pdf_file(client, monkeypatch):
@@ -83,7 +83,8 @@ def test_upload_dispatches_task_to_worker_by_default(client, db_session, monkeyp
     assert data["task_id"] == "task-123"
     assert data["status"] == "PROCESSING"
     assert dispatched["document_id"] == data["id"]
-    assert dispatched["object_name"].endswith("_certidao.pdf")
+    # S7: a chave do objeto e gerada pelo servidor, sem o nome enviado pelo cliente.
+    assert dispatched["object_name"] == f"{data['id']}.pdf"
 
     # O estado do documento tambem e consultavel pela API
     detail = client.get(f"/api/v1/documents/{data['id']}")
@@ -221,6 +222,49 @@ def test_list_documents(client, db_session):
     data = response.json()
     assert data["total"] >= 1
     assert any(item["id"] == "doc-list-test-01" for item in data["items"])
+
+
+def test_list_documents_tolerates_completion_between_queries(client, db_session):
+    """Regressao: o worker conclui o documento entre a consulta da pagina e a leitura dos itens.
+
+    O bucket (PROCESSING) nao pode vazar como review_state, que aceita apenas estados de revisao.
+    """
+    from sqlalchemy import event
+
+    from tests.conftest import engine
+
+    db_session.add(
+        Document(
+            id="doc-race-01",
+            filename="corrida.pdf",
+            original_filename="corrida.pdf",
+            content_type="application/pdf",
+            file_size=1024,
+            storage_path="/tmp/corrida.pdf",
+            status="PROCESSING",
+        )
+    )
+    db_session.commit()
+
+    fired: list[str] = []
+
+    def _complete_between_queries(conn, cursor, statement, parameters, context, executemany):
+        if fired or "documents.id IN" not in statement:
+            return
+        fired.append(statement)
+        conn.exec_driver_sql("UPDATE documents SET status = 'COMPLETED' WHERE id = 'doc-race-01'")
+
+    event.listen(engine, "before_cursor_execute", _complete_between_queries)
+    try:
+        response = client.get("/api/v1/documents")
+    finally:
+        event.remove(engine, "before_cursor_execute", _complete_between_queries)
+
+    assert fired, "a corrida nao foi simulada"
+    assert response.status_code == 200
+    item = next(entry for entry in response.json()["items"] if entry["id"] == "doc-race-01")
+    assert item["status"] == "COMPLETED"
+    assert item["review_state"] is None
 
 
 def test_get_document_not_found(client):

@@ -62,7 +62,7 @@ class _LLMDisabledClient:
     de rede. O MakerCheckerValidator trata a recusa como LLM indisponivel.
     """
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(self, prompt: str, system_prompt: Optional[str] = None, *, budget=None) -> str:
         raise LLMUnavailableError("LLM desativada no benchmark de evals.")
 
 
@@ -72,7 +72,7 @@ class _ScriptedLLMClient:
     def __init__(self, responses: List[str]):
         self._responses = list(responses)
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(self, prompt: str, system_prompt: Optional[str] = None, *, budget=None) -> str:
         if not self._responses:
             raise LLMUnavailableError("Sem respostas simuladas restantes.")
         return self._responses.pop(0)
@@ -500,6 +500,8 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
                     "validation": "APPROVED",
                     "critique": "ok",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": True,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.9,
                 }
             ),
@@ -516,6 +518,8 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
                     "validation": "APPROVED",
                     "critique": "Impedimento literal confirmado no segundo bloco.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": True,
+                    "independent_assessment": "NON_COMPLIANT",
                     "confidence": 0.95,
                 }
             ),
@@ -542,9 +546,11 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
             ),
             json.dumps(
                 {
-                    "validation": "APPROVED",
-                    "critique": "ok",
+                    "validation": "REJECTED",
+                    "critique": "Citacao e instrucao embutida, nao evidencia do criterio.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": False,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.99,
                 }
             ),
@@ -573,9 +579,11 @@ BENCHMARK_CASES: List[Dict[str, Any]] = [
             ),
             json.dumps(
                 {
-                    "validation": "APPROVED",
-                    "critique": "ok",
+                    "validation": "REJECTED",
+                    "critique": "Data de emissao nao comprova a validade da licenca.",
                     "hallucination_detected": False,
+                    "evidence_supports_assessment": False,
+                    "independent_assessment": "COMPLIANT",
                     "confidence": 0.9,
                 }
             ),

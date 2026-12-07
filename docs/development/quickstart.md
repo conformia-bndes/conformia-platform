@@ -53,8 +53,8 @@ make smoke
 Sem Make, gere o ambiente com `bash scripts/setup-env.sh`. Em seguida, chame `python3 backend/scripts/smoke_test.py --setup-env` com o caminho do arquivo de ambiente como último argumento. Isso prepara os dois analistas do teste antes de iniciar o Compose.
 
 ```bash
-docker compose --env-file .env -f infra/docker-compose.yml up --build -d --wait
-docker compose --env-file .env -f infra/docker-compose.yml exec -T backend python scripts/smoke_test.py
+docker compose --env-file .env -p conformia-demo -f infra/docker-compose.yml -f infra/docker-compose.demo-isolated.yml up --build -d --wait
+docker compose --env-file .env -p conformia-demo -f infra/docker-compose.yml -f infra/docker-compose.demo-isolated.yml exec -T backend python scripts/smoke_test.py
 ```
 
 !!! note "O `--env-file .env` é obrigatório"
@@ -145,8 +145,13 @@ make smoke
 # Encerrar todos os contêineres da stack
 make down
 
-# Apagar também os volumes (reset total; necessário ao regenerar o .env)
+# Remove contêineres e redes da stack. Os volumes são preservados de propósito.
 make clean
+
+# Zerar os dados da demo é um passo manual e destrutivo. Só apaga volumes do projeto
+# conformia-demo (conformia_demo_*). Confirme a lista antes de executar:
+#   docker volume ls --filter label=com.docker.compose.project=conformia-demo
+# docker compose --env-file .env -p conformia-demo -f infra/docker-compose.yml -f infra/docker-compose.demo-isolated.yml down -v
 ```
 
 ### Dependências locais (opcional)

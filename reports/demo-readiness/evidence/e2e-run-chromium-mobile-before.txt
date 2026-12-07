@@ -1,0 +1,1046 @@
+
+Running 44 tests using 1 worker
+
+  x   1 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias (3.6s)
+  ok  2 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Checklist de Regras sem violacoes criticas ou serias (1.8s)
+  x   3 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias (1.9s)
+  ok  4 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Fontes oficiais sem violacoes criticas ou serias (1.9s)
+  ok  5 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Indicadores sem violacoes criticas ou serias (1.8s)
+  ok  6 [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Trilha de Auditoria sem violacoes criticas ou serias (7.3s)
+  x   7 [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real (281ms)
+  ok  8 [chromium] › e2e\audit.spec.ts:22:3 › trilha de auditoria › registro de auditoria exige identificacao do analista na interface (950ms)
+  x   9 [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio (16.1s)
+  x  10 [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado (1.2s)
+  x  11 [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis (1.4s)
+  x  12 [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel (1.0s)
+  ok 13 [chromium] › e2e\navigation.spec.ts:36:3 › navegacao entre modulos › historico do navegador restaura o modulo anterior (758ms)
+  x  14 [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado (205ms)
+  x  15 [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento (234ms)
+  x  16 [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma (85ms)
+  x  17 [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal (15.9s)
+  ok 18 [chromium] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio (1.2s)
+  ok 19 [chromium] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara (2.7s)
+  x  20 [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio (1.2s)
+  x  21 [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status (16.4s)
+  x  22 [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px (3.6s)
+  -  23 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
+  -  24 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Checklist de Regras sem violacoes criticas ou serias
+  -  25 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
+  -  26 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Fontes oficiais sem violacoes criticas ou serias
+  -  27 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Indicadores sem violacoes criticas ou serias
+  -  28 [mobile] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Trilha de Auditoria sem violacoes criticas ou serias
+  x  29 [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real (238ms)
+  ok 30 [mobile] › e2e\audit.spec.ts:22:3 › trilha de auditoria › registro de auditoria exige identificacao do analista na interface (813ms)
+  x  31 [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio (15.9s)
+  x  32 [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado (1.2s)
+  x  33 [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis (1.6s)
+  x  34 [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel (1.6s)
+  ok 35 [mobile] › e2e\navigation.spec.ts:36:3 › navegacao entre modulos › historico do navegador restaura o modulo anterior (888ms)
+  x  36 [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado (294ms)
+  x  37 [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento (372ms)
+  x  38 [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma (143ms)
+  x  39 [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal (16.1s)
+  x  40 [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio (1.1s)
+  x  41 [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara (1.1s)
+  x  42 [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio (929ms)
+  x  43 [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status (16.2s)
+  -  44 [mobile] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
+
+
+  1) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\a11y-acessibilidade-basica-41c50-iolacoes-criticas-ou-serias-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\a11y-acessibilidade-basica-41c50-iolacoes-criticas-ou-serias-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y-acessibilidade-basica-41c50-iolacoes-criticas-ou-serias-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y-acessibilidade-basica-41c50-iolacoes-criticas-ou-serias-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/expiring?skip=0&limit=20&active_only=true' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents/expiring: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\a11y-acessibilidade-basica-1722b-iolacoes-criticas-ou-serias-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\a11y-acessibilidade-basica-1722b-iolacoes-criticas-ou-serias-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\a11y-acessibilidade-basica-1722b-iolacoes-criticas-ou-serias-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\a11y-acessibilidade-basica-1722b-iolacoes-criticas-ou-serias-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\audit.spec.ts:10:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+
+    TimeoutError: locator.click: Timeout 15000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Informar Chave' }).first()
+
+
+      35 |
+      36 |     // Formato invalido e bloqueado na propria interface, sem chamada de rede.
+    > 37 |     await page.getByRole('button', { name: 'Informar Chave' }).first().click();
+         |                                                                        ^
+      38 |     const dialog = page.getByRole('dialog', { name: /Identificação do Analista/ });
+      39 |     await dialog.getByLabel('Chave Pessoal').fill('sem-separador');
+      40 |     await dialog.getByRole('button', { name: 'Aplicar na Sessão' }).click();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\auth.spec.ts:37:72
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\report.spec.ts:13:17
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\report.spec.ts:40:17
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\review.spec.ts:20:17
+
+    Error Context: test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first()
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first() with timeout 15000ms
+      - waiting for getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first()
+
+
+      34 |     await expect(page.getByRole('status').filter({ hasText: /Documento recebido/ }).or(
+      35 |       page.getByRole('alert').filter({ hasText: /Documento recebido/ }),
+    > 36 |     ).first()).toBeVisible();
+         |                ^
+      37 |
+      38 |     const row = documentRowFor(page, fileName);
+      39 |     await expect(row).toBeVisible();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\upload.spec.ts:36:16
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/upload' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em POST localhost:8000/api/v1/documents/upload: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('div.p-5').filter({ has: getByText('e2e-reload-1796609644339.pdf', { exact: true }) }).first()
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('div.p-5').filter({ has: getByText('e2e-reload-1796609644339.pdf', { exact: true }) }).first() with timeout 15000ms
+      - waiting for locator('div.p-5').filter({ has: getByText('e2e-reload-1796609644339.pdf', { exact: true }) }).first()
+
+
+      88 |     });
+      89 |     const row = documentRowFor(page, fileName);
+    > 90 |     await expect(row).toBeVisible();
+         |                       ^
+      91 |     await expect(row).toContainText(/Processando OCR\/IDP|Na Fila/);
+      92 |
+      93 |     await page.reload();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\upload.spec.ts:90:23
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/upload' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em POST localhost:8000/api/v1/documents/upload: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\visual-audit-auditoria-vis-c2de4-s-em-390-768-1366-e-1920-px-chromium\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\visual-audit-auditoria-vis-c2de4-s-em-390-768-1366-e-1920-px-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\visual-audit-auditoria-vis-c2de4-s-em-390-768-1366-e-1920-px-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\visual-audit-auditoria-vis-c2de4-s-em-390-768-1366-e-1920-px-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  15) [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\audit.spec.ts:10:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\audit-trilha-de-auditoria--f5a0e-ados-apos-uma-operacao-real-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  16) [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+
+    TimeoutError: locator.click: Timeout 15000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Informar Chave' }).first()
+
+
+      35 |
+      36 |     // Formato invalido e bloqueado na propria interface, sem chamada de rede.
+    > 37 |     await page.getByRole('button', { name: 'Informar Chave' }).first().click();
+         |                                                                        ^
+      38 |     const dialog = page.getByRole('dialog', { name: /Identificação do Analista/ });
+      39 |     await dialog.getByLabel('Chave Pessoal').fill('sem-separador');
+      40 |     await dialog.getByRole('button', { name: 'Aplicar na Sessão' }).click();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\auth.spec.ts:37:72
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\auth-autenticacao-por-chav-0ba5a-chave-valida-libera-o-envio-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17) [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\auth-autenticacao-por-chav-8cbf8-stra-o-usuario-identificado-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  18) [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\navigation-navegacao-entre-dd025-la-URL-e-sem-erros-visiveis-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  19) [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\navigation-navegacao-entre-2a4d5-a-modulo-tem-nome-acessivel-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  20) [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\report.spec.ts:13:17
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\report-laudo-de-conformida-b7b4b--de-um-documento-processado-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  21) [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\report.spec.ts:40:17
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\report-laudo-de-conformida-ac498-inal-na-pagina-do-documento-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  22) [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+
+    Error: Upload via API falhou com HTTP 500
+
+       at support\api.ts:34
+
+      32 |   });
+      33 |   if (!response.ok()) {
+    > 34 |     throw new Error(`Upload via API falhou com HTTP ${response.status()}`);
+         |           ^
+      35 |   }
+      36 |   return (await response.json()) as UploadedDocument;
+      37 | }
+        at uploadPdfByApi (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\api.ts:34:11)
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\review.spec.ts:20:17
+
+    Error Context: test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-mobile\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\review-revisao-humana-make-28ded-a-segundo-analista-confirma-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  23) [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first()
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first() with timeout 15000ms
+      - waiting for getByRole('status').filter({ hasText: /Documento recebido/ }).or(getByRole('alert').filter({ hasText: /Documento recebido/ })).first()
+
+
+      34 |     await expect(page.getByRole('status').filter({ hasText: /Documento recebido/ }).or(
+      35 |       page.getByRole('alert').filter({ hasText: /Documento recebido/ }),
+    > 36 |     ).first()).toBeVisible();
+         |                ^
+      37 |
+      38 |     const row = documentRowFor(page, fileName);
+      39 |     await expect(row).toBeVisible();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\upload.spec.ts:36:16
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/upload' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em POST localhost:8000/api/v1/documents/upload: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-f423a-ompanha-ate-estado-terminal-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  24) [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-6f096-ostram-erro-claro-sem-envio-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-6f096-ostram-erro-claro-sem-envio-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-6f096-ostram-erro-claro-sem-envio-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-6f096-ostram-erro-claro-sem-envio-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  25) [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-da707-pela-API-com-mensagem-clara-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-da707-pela-API-com-mensagem-clara-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-da707-pela-API-com-mensagem-clara-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-da707-pela-API-com-mensagem-clara-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  26) [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-b8be7-B-e-recusado-antes-do-envio-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  27) [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('div.p-5').filter({ has: getByText('e2e-reload-1796609716198.pdf', { exact: true }) }).first()
+    Expected: visible
+    Timeout: 15000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('div.p-5').filter({ has: getByText('e2e-reload-1796609716198.pdf', { exact: true }) }).first() with timeout 15000ms
+      - waiting for locator('div.p-5').filter({ has: getByText('e2e-reload-1796609716198.pdf', { exact: true }) }).first()
+
+
+      88 |     });
+      89 |     const row = documentRowFor(page, fileName);
+    > 90 |     await expect(row).toBeVisible();
+         |                       ^
+      91 |     await expect(row).toContainText(/Processando OCR\/IDP|Na Fila/);
+      92 |
+      93 |     await page.reload();
+        at <home>\Documents\conformia-demo-readiness\frontend\e2e\upload.spec.ts:90:23
+
+    Error: Erros inesperados no navegador/rede:
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents/upload' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em POST localhost:8000/api/v1/documents/upload: net::ERR_FAILED
+    - console.error: Access to XMLHttpRequest at 'http://localhost:8000/api/v1/documents?skip=0&limit=10&filter_by=ALL&search=&order=newest' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+    - falha de rede em GET localhost:8000/api/v1/documents: net::ERR_FAILED
+
+       at support\guards.ts:47
+
+      45 |   assertClean(): void {
+      46 |     if (this.problems.length > 0) {
+    > 47 |       throw new Error(`Erros inesperados no navegador/rede:\n- ${this.problems.join('\n- ')}`);
+         |             ^
+      48 |     }
+      49 |   }
+      50 |
+        at BrowserGuard.assertClean (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\guards.ts:47:13)
+        at Object.guard (<home>\Documents\conformia-demo-readiness\frontend\e2e\support\fixtures.ts:16:11)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-mobile\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-mobile\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-mobile\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\upload-ingestao-documental-24459--a-lista-e-conclui-o-status-mobile\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  27 failed
+    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Ingestão Documental sem violacoes criticas ou serias
+    [chromium] › e2e\a11y.spec.ts:15:5 › acessibilidade basica (axe) › modulo Alertas e carteira sem violacoes criticas ou serias
+    [chromium] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+    [chromium] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+    [chromium] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+    [chromium] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+    [chromium] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+    [chromium] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+    [chromium] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+    [chromium] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+    [chromium] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+    [chromium] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+    [chromium] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
+    [chromium] › e2e\visual-audit.spec.ts:75:3 › auditoria visual inicial › captura todos os modulos em 390, 768, 1366 e 1920 px
+    [mobile] › e2e\audit.spec.ts:7:3 › trilha de auditoria › lista eventos registrados apos uma operacao real
+    [mobile] › e2e\auth.spec.ts:9:3 › autenticacao por chave pessoal › chave invalida gera erro sem vazar detalhes; chave valida libera o envio
+    [mobile] › e2e\auth.spec.ts:55:3 › autenticacao por chave pessoal › chave pessoal de analista e aceita e a sessao mostra o usuario identificado
+    [mobile] › e2e\navigation.spec.ts:7:3 › navegacao entre modulos › cada um dos 6 modulos abre pelo menu, pela URL e sem erros visiveis
+    [mobile] › e2e\navigation.spec.ts:19:3 › navegacao entre modulos › todo botao visivel em cada modulo tem nome acessivel
+    [mobile] › e2e\report.spec.ts:10:3 › laudo de conformidade › laudo exibe status, regras e justificativas de um documento processado
+    [mobile] › e2e\report.spec.ts:37:3 › laudo de conformidade › visualizador abre o PDF original na pagina do documento
+    [mobile] › e2e\review.spec.ts:14:3 › revisao humana maker-checker › analista nao confirma a propria proposta; segundo analista confirma
+    [mobile] › e2e\upload.spec.ts:26:3 › ingestao documental › PDF valido e recebido e o status acompanha ate estado terminal
+    [mobile] › e2e\upload.spec.ts:46:3 › ingestao documental › tipo de arquivo invalido e arquivo vazio mostram erro claro sem envio
+    [mobile] › e2e\upload.spec.ts:56:3 › ingestao documental › PDF com assinatura invalida e rejeitado pela API com mensagem clara
+    [mobile] › e2e\upload.spec.ts:69:3 › ingestao documental › arquivo acima de 50 MB e recusado antes do envio
+    [mobile] › e2e\upload.spec.ts:82:3 › ingestao documental › recarregar durante o processamento restaura a lista e conclui o status
+  7 skipped
+  10 passed (2.6m)
+exit 1

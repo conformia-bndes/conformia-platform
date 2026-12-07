@@ -12,24 +12,34 @@ A API do Conform.IA BNDES segue padrões RESTful, com comunicação via JSON e d
 
 ### `GET /api/v1/health`
 
-Retorna o diagnóstico operacional de todos os serviços da infraestrutura.
+Endpoint público de sondagem. Retorna apenas o estado geral e o estado de cada dependência
+(`healthy` ou `degraded`). Não expõe versão, ambiente nem política de acesso.
 
 **Resposta de Sucesso (`200 OK`):**
 
 ```json
 {
   "status": "healthy",
-  "app_name": "Conform.IA BNDES Platform",
-  "version": "0.1.0",
-  "environment": "development",
-  "timestamp": "2026-09-27T03:47:03.250864",
   "services": {
     "database": "healthy",
     "redis": "healthy",
-    "minio": "ready"
+    "minio": "healthy"
   }
 }
 ```
+
+**Mudança de contrato (S4):** os campos `app_name`, `version`, `environment`,
+`allow_anonymous_access` e `timestamp` deixaram de existir nesta rota pública.
+
+### `GET /api/v1/health/details`
+
+Diagnóstico de configuração. Exige chave pessoal de perfil **ADMIN** (`X-API-Key`).
+
+- `401` sem chave, com chave inválida ou com chave de serviço.
+- `403` para perfis `ANALISTA` e `AUDITOR`.
+
+**Resposta de Sucesso (`200 OK`):** os campos de `/health` mais `app_name`, `version`,
+`environment`, `allow_anonymous_access` e `timestamp`.
 
 ---
 
@@ -37,9 +47,12 @@ Retorna o diagnóstico operacional de todos os serviços da infraestrutura.
 
 ### `POST /api/v1/documents/upload`
 
-Valida a extensão e a assinatura binária do PDF, guarda o original no MinIO e envia a extração ao worker Celery.
+Valida a extensão e a estrutura do PDF, guarda o original no MinIO e envia a extração ao worker Celery.
 
-- Envie o campo `file` como `multipart/form-data`. O limite é de 50 MiB e, por padrão, 50 páginas (`MAX_PDF_PAGES`).
+- Envie o campo `file` como `multipart/form-data`. O limite é de 50 MiB e, por padrão, 50 páginas (`MAX_PDF_PAGES`). O corpo total da requisição é limitado por `MAX_REQUEST_BODY_BYTES` (padrão 52 MiB), com `413` acima desse valor.
+- O PDF precisa conter `%PDF-` nos primeiros 1024 bytes e `%%EOF` nos últimos 1024 bytes. Caso contrário, `415` com a mensagem fixa `Arquivo fornecido nao e um PDF valido.`
+- `Content-Type` aceito: `application/pdf`, `application/x-pdf` ou `application/octet-stream`. Outro valor retorna `422`. O nome do arquivo tem no máximo 255 caracteres (`422` acima disso).
+- A chave do objeto no MinIO é `<id>.pdf`, gerada pelo servidor. O nome enviado pelo cliente fica apenas em `original_filename`.
 - O parâmetro de consulta `async_process` assume `true`. Use `false` apenas para depuração fora de produção. Em produção, essa opção retorna HTTP `400`.
 - Consulte `GET /api/v1/documents/tasks/{task_id}` para acompanhar a fila e `GET /api/v1/documents/{id}` para obter o documento processado.
 
@@ -203,6 +216,7 @@ Retorna estrutura detalhada do erro para análise e rastreabilidade:
 ### `POST /api/v1/compliance/verify/{document_id}`
 
 Executa a avaliação automatizada das regras do checklist BNDES contra o documento ingerido.
+Exige chave pessoal de ANALISTA ou ADMIN; a chave de serviço (`API_KEY`) retorna `401`, pois o laudo precisa de autor humano.
 Somente as regras da tipologia detectada (`document_type`) são avaliadas; as demais ficam
 `NOT_APPLICABLE`. Tipologia não identificada resulta em `MANUAL_REVIEW_REQUIRED` sem regras
 avaliadas. O laudo vigente é substituído e cada execução é registrada na trilha de auditoria.
@@ -360,7 +374,7 @@ convênio e `RFB_CND_AUTHORIZED_USERS` como um objeto JSON que associa o ID
 pessoal de cada analista ao CPF homologado. Guarde esse mapeamento no
 gerenciador de segredos. A API valida o vínculo e envia o CPF somente no
 cabeçalho oficial da RFB. Uma solicitação pode emitir nova CND e exige
-`authorize_issuance=true` a cada envio. O status 7 retoma uma vez a consulta
+`authorize_issuance=true` a cada envio. Somente ADMIN pode enviar essa flag: ANALISTA recebe `403`. A flag e o perfil do ator ficam na trilha de auditoria (`GOVERNMENT_LOOKUP_REQUESTED`). Falha inesperada do conector retorna `503` com mensagem fixa, e a trilha registra `GOVERNMENT_LOOKUP_RESULT` com `error: connector_unavailable`. O status 7 retoma uma vez a consulta
 com a mesma chave do provedor, sem repetir a solicitação inicial. A CGU consulta
 CEIS e CNEP. Caixa, TST e Juntas aparecem indisponíveis no modo real até a
 implementação de seus contratos conveniados. O status de cada consulta e seu

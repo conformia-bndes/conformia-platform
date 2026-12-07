@@ -16,6 +16,11 @@ gen() { LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c 32; }
 
 fill_secrets() {
   local line="$1"
+  # Comentarios e linhas sem CHAVE=valor ficam intactos: so valores recebem segredo.
+  if [[ ! "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+    printf '%s\n' "$line"
+    return
+  fi
   while [[ "$line" == *CHANGE_ME* ]]; do
     line="${line/CHANGE_ME/$(gen)}"
   done

@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios';
+import { isAxiosError, type AxiosError } from 'axios';
 import type { DocumentItem, ReviewDecision, ReviewState } from './api';
 
 export type CheckStatus = 'COMPLIANT' | 'NON_COMPLIANT' | 'MANUAL_REVIEW_REQUIRED' | 'NOT_APPLICABLE';
@@ -32,19 +32,54 @@ export const TONE_CLASSES: Record<StatusTone, string> = {
   neutral: 'bg-bndes-surface-muted text-bndes-ink-secondary border border-bndes-border',
 };
 
-/** Mensagem legível para o analista a partir de uma falha de chamada à API. */
-export function describeApiError(error: unknown, fallback: string): string {
-  if (isAxiosError(error)) {
-    const detail: unknown = error.response?.data?.detail;
-    if (typeof detail === 'string' && detail.trim()) {
-      return detail;
-    }
-    if (!error.response) {
-      return `${fallback} A API não respondeu; verifique se o backend está em execução.`;
-    }
-    return `${fallback} (HTTP ${error.response.status})`;
+/** Detalhe voltado ao analista enviado pelo backend em erros 4xx (nunca em 5xx). */
+function backendDetail(error: AxiosError): string | null {
+  const data: unknown = error.response?.data;
+  if (typeof data !== 'object' || data === null || !('detail' in data)) {
+    return null;
   }
-  return fallback;
+  const detail = data.detail;
+  return typeof detail === 'string' && detail.trim() ? detail : null;
+}
+
+/**
+ * Mensagem legível para o analista a partir de uma falha de chamada à API.
+ * Distingue tempo esgotado, falha de conexão (inclui bloqueio CORS, que o navegador não
+ * diferencia), não autorizado, limite de requisições, erro do servidor e erro do cliente.
+ * Corpo de erro 5xx e stack trace nunca são exibidos.
+ */
+export function describeApiError(error: unknown, fallback: string): string {
+  if (!isAxiosError(error)) {
+    return fallback;
+  }
+
+  if (error.code === 'ETIMEDOUT' || (error.code === 'ECONNABORTED' && /timeout/i.test(error.message))) {
+    return `${fallback} A requisição excedeu o tempo limite. Aguarde e tente novamente.`;
+  }
+
+  const status = error.response?.status;
+  if (status === undefined) {
+    return `${fallback} Não foi possível conectar à API: verifique se o backend está em execução e se o navegador tem acesso a ele (rede ou origem bloqueada por CORS).`;
+  }
+
+  if (status >= 500) {
+    return `${fallback} O servidor não concluiu a operação (HTTP ${status}). Tente novamente em instantes; se persistir, informe este código ao suporte.`;
+  }
+
+  const detail = backendDetail(error);
+  if (detail) {
+    return detail;
+  }
+  if (status === 401) {
+    return `${fallback} Chave pessoal ausente ou inválida. Informe sua chave de analista novamente.`;
+  }
+  if (status === 403) {
+    return `${fallback} Seu perfil de analista não permite esta operação.`;
+  }
+  if (status === 429) {
+    return `${fallback} Muitas requisições em sequência. Aguarde alguns instantes e tente novamente.`;
+  }
+  return `${fallback} (HTTP ${status})`;
 }
 
 const REVIEW_STATE_PRESENTATION: Record<ReviewState, StatusPresentation> = {
@@ -272,6 +307,24 @@ export function extractRuleCitations(
   return citations;
 }
 
+/**
+ * Chaves do Maker-Checker exibidas no painel proprio (MakerCheckerPanel) e nunca como chips:
+ * as saidas do Maker e do Checker sao JSON bruto e nao entram na interface como texto.
+ */
+const MAKER_CHECKER_PANEL_KEYS: ReadonlySet<string> = new Set([
+  'citations',
+  'maker_output',
+  'checker_output',
+  'evidence_grounded',
+  'evidence_related',
+  'is_verified',
+  'final_confidence',
+  'chunks_evaluated',
+  'reasoning',
+  'error',
+  'status',
+]);
+
 /** Formata o dicionário de evidência por regra para exibição legível sem [object Object]. */
 export function formatRuleEvidenceEntries(
   evidence: Record<string, unknown> | null | undefined,
@@ -280,7 +333,7 @@ export function formatRuleEvidenceEntries(
 
   return Object.entries(evidence)
     .filter(([key, value]) => {
-      if (key === 'citations') return false;
+      if (MAKER_CHECKER_PANEL_KEYS.has(key)) return false;
       if (value === null || value === undefined) return false;
       if (Array.isArray(value) && value.length === 0) return false;
       return true;

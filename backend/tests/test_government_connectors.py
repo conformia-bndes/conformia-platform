@@ -18,7 +18,7 @@ def test_cgu_checks_both_registries_and_returns_only_an_observation(caplog):
     def handler(request):
         paths.append(request.url.path)
         assert request.url.params["pagina"] == "1"
-        assert request.headers["chave-api-dados"] == "fixture-only"
+        assert request.headers["chave-api-dados"] == "fixture-only-0123456789abcdef0123456789abcdef"
         return httpx.Response(
             200,
             json=(
@@ -30,7 +30,10 @@ def test_cgu_checks_both_registries_and_returns_only_an_observation(caplog):
 
     cnpj = "12345678000190"
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        assert CguConnector(client, "fixture-only").lookup(cnpj) == "records_reported"
+        assert (
+            CguConnector(client, "fixture-only-0123456789abcdef0123456789abcdef").lookup(cnpj)
+            == "records_reported"
+        )
     assert paths == ["/api-de-dados/ceis", "/api-de-dados/cnep"]
     assert cnpj not in caplog.text
 
@@ -44,7 +47,9 @@ def test_unavailable_cgu_is_never_an_empty_result(monkeypatch):
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(SourceUnavailable):
-            CguConnector(client, "fixture-only").lookup("12345678000190")
+            CguConnector(client, "fixture-only-0123456789abcdef0123456789abcdef").lookup(
+                "12345678000190"
+            )
 
 
 def test_rfb_does_not_retry_a_post_that_may_issue_a_certificate():
@@ -52,7 +57,9 @@ def test_rfb_does_not_retry_a_post_that_may_issue_a_certificate():
 
     def handler(request):
         if request.url.path.endswith("jwt-token"):
-            return httpx.Response(200, json={"access_token": "fixture-only"})
+            return httpx.Response(
+                200, json={"access_token": "fixture-only-0123456789abcdef0123456789abcdef"}
+            )
         calls.append(request)
         assert json.loads(request.content)["GerarCertidaoPdf"] is False
         assert request.headers["x-cpf-usuario"] == "11144477735"
@@ -70,7 +77,9 @@ def test_rfb_resumes_pending_query_with_same_key_and_matches_company(monkeypatch
 
     def handler(request):
         if request.url.path.endswith("jwt-token"):
-            return httpx.Response(200, json={"access_token": "fixture-only"})
+            return httpx.Response(
+                200, json={"access_token": "fixture-only-0123456789abcdef0123456789abcdef"}
+            )
         data = json.loads(request.content)
         requests.append(data)
         if "Chave" not in data:
@@ -102,7 +111,9 @@ def test_cgu_refuses_records_from_another_company():
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(SourceUnavailable):
-            CguConnector(client, "fixture-only").lookup("12345678000190")
+            CguConnector(client, "fixture-only-0123456789abcdef0123456789abcdef").lookup(
+                "12345678000190"
+            )
 
 
 @pytest.mark.parametrize(
@@ -116,18 +127,24 @@ def test_cgu_refuses_records_from_another_company():
 def test_lookup_records_provider_environment_in_response_and_audit(
     client, db_session, monkeypatch, mode, environment, expected_observation
 ):
-    key = "fixture-only"
-    user_id = "analista.fixture"
+    key = "fixture-only-0123456789abcdef0123456789abcdef"
+    user_id = "admin.fixture"
     monkeypatch.setattr(
         settings,
         "API_USERS",
-        [ApiUser(user_id=user_id, role="ANALISTA", key_hash=hash_api_key(key))],
+        [ApiUser(user_id=user_id, role="ADMIN", key_hash=hash_api_key(key))],
     )
     monkeypatch.setattr(settings, "GOVERNMENT_CONNECTOR_MODE", mode)
     if environment is not None:
         monkeypatch.setattr(settings, "RFB_CND_ENVIRONMENT", environment)
-    monkeypatch.setattr(settings, "RFB_CND_CLIENT_ID", SecretStr("fixture-only"))
-    monkeypatch.setattr(settings, "RFB_CND_CLIENT_SECRET", SecretStr("fixture-only"))
+    monkeypatch.setattr(
+        settings, "RFB_CND_CLIENT_ID", SecretStr("fixture-only-0123456789abcdef0123456789abcdef")
+    )
+    monkeypatch.setattr(
+        settings,
+        "RFB_CND_CLIENT_SECRET",
+        SecretStr("fixture-only-0123456789abcdef0123456789abcdef"),
+    )
     monkeypatch.setattr(settings, "RFB_CND_OAUTH_HOST", "production")
     monkeypatch.setattr(settings, "RFB_CND_PATH", "certidao")
     monkeypatch.setattr(
@@ -178,6 +195,8 @@ def test_lookup_records_provider_environment_in_response_and_audit(
         "source": "rfb",
         "mode": mode,
         "request_id": requested["request_id"],
+        "authorize_issuance": True,
+        "actor_role": "ADMIN",
         **expected,
     }
     assert actions["GOVERNMENT_LOOKUP_RESULT"] == {**result, "request_id": requested["request_id"]}

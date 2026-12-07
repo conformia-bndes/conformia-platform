@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -11,5 +12,9 @@ export default defineConfig({
     watch: {
       usePolling: true,
     },
+  },
+  test: {
+    // Specs Playwright (e2e/) rodam pelo "npm run e2e", nao pelo Vitest.
+    exclude: ['e2e/**', '**/node_modules/**', '**/dist/**'],
   },
 });

@@ -233,7 +233,7 @@ def test_fifth_upload_request_times_out_when_four_slots_are_occupied(client, mon
         started = time.monotonic()
         response = client.post(
             "/api/v1/documents/upload",
-            files={"file": ("documento.pdf", b"%PDF-1.4\nconteudo", "application/pdf")},
+            files={"file": ("documento.pdf", b"%PDF-1.4\nconteudo\n%%EOF\n", "application/pdf")},
         )
         elapsed = time.monotonic() - started
 
@@ -273,7 +273,7 @@ def test_slow_minio_returns_503_within_deadline(client, monkeypatch, tmp_path, c
     started = time.monotonic()
     response = client.post(
         "/api/v1/documents/upload",
-        files={"file": ("slow.pdf", b"%PDF-1.4\nconteudo", "application/pdf")},
+        files={"file": ("slow.pdf", b"%PDF-1.4\nconteudo\n%%EOF\n", "application/pdf")},
     )
     elapsed = time.monotonic() - started
 
@@ -313,7 +313,7 @@ def test_slow_redis_returns_503_and_marks_document_failed(
     started = time.monotonic()
     response = client.post(
         "/api/v1/documents/upload",
-        files={"file": ("slow.pdf", b"%PDF-1.4\nconteudo", "application/pdf")},
+        files={"file": ("slow.pdf", b"%PDF-1.4\nconteudo\n%%EOF\n", "application/pdf")},
     )
     elapsed = time.monotonic() - started
 

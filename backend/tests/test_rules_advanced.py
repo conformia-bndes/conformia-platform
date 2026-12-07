@@ -175,7 +175,7 @@ class _FakeMakerChecker:
         self.status = status
         self.calls = 0
 
-    def evaluate_rule(self, rule, full_text):
+    def evaluate_rule(self, rule, full_text, budget=None):
         self.calls += 1
         return {"status": self.status, "final_confidence": 0.5, "reasoning": "teste"}
 

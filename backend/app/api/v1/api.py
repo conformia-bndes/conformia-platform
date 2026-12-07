@@ -4,8 +4,10 @@ from app.api.v1.endpoints import (
     compliance,
     documents,
     government,
+    harness,
     health,
     portfolio,
+    readiness,
     reviews,
 )
 from app.core.security import verify_api_key
@@ -37,6 +39,14 @@ api_router.include_router(
 )
 
 api_router.include_router(health.router, prefix="/health", tags=["Saude & Diagnosticos"])
+
+api_router.include_router(
+    readiness.router,
+    prefix="/readiness",
+    tags=["Prontidao operacional"],
+    responses=PROTECTED_RESPONSES,
+)
+
 api_router.include_router(
     portfolio.router,
     prefix="/portfolio",
@@ -49,6 +59,14 @@ api_router.include_router(
     documents.router,
     prefix="/documents",
     tags=["Documentos & Ingestao IDP"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
+
+api_router.include_router(
+    harness.router,
+    prefix="/documents",
+    tags=["Harness observavel"],
     dependencies=[Depends(verify_api_key)],
     responses=PROTECTED_RESPONSES,
 )
