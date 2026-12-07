@@ -254,8 +254,8 @@ def test_hybrid_maker_checker_records_retry_then_success(pipeline, monkeypatch):
         ("RETRYING", "LLM_HTTP_429"),
         ("SUCCEEDED", None),
     ]
-    assert maker[1][4] == {"http_status": 429, "attempt": 1}
-    assert maker[2][4]["attempt"] == 2
+    assert maker[1][4] == {"http_status": 429, "http_attempt": 1}
+    assert maker[2][4]["http_attempts"] == 2
     assert maker[2][5] is not None
     checker = [e for e in events if e[0] == "CHECKER"]
     assert [e[1] for e in checker] == ["STARTED", "SUCCEEDED"]

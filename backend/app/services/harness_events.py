@@ -47,7 +47,6 @@ CODE_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{0,59}$")
 
 ALLOWED_METRIC_KEYS = frozenset(
     {
-        "attempt",
         "bytes",
         "chunks_evaluated",
         "document_type",
@@ -62,6 +61,8 @@ ALLOWED_METRIC_KEYS = frozenset(
         "related",
         "result",
         "approved",
+        "http_attempt",
+        "http_attempts",
     }
 )
 
@@ -440,7 +441,7 @@ class HarnessRecorder:
             chunk_index=context.chunk_index,
             chunk_total=context.chunk_total,
             message_code=http_message_code(http_status),
-            metrics={"http_status": http_status, "attempt": attempt},
+            metrics={"http_status": http_status, "http_attempt": attempt},
         )
 
     def stage_finished(
@@ -455,7 +456,7 @@ class HarnessRecorder:
         if context is None:
             return
         elapsed_ms = (time.monotonic() - context.started) * 1000
-        final_metrics: Dict[str, Any] = {"attempt": context.retries + 1}
+        final_metrics: Dict[str, Any] = {"http_attempts": context.retries + 1}
         if context.last_http_status is not None:
             final_metrics["http_status"] = context.last_http_status
         if metrics:

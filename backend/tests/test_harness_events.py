@@ -204,9 +204,11 @@ def test_stage_retry_flow_records_started_retrying_and_succeeded(harness_db):
         ("MAKER", "SUCCEEDED"),
     ]
     assert events[1].message_code == "LLM_HTTP_429"
-    assert events[1].metrics == {"http_status": 429, "attempt": 1}
+    assert events[1].metrics == {"http_status": 429, "http_attempt": 1}
     final = events[2]
-    assert final.metrics == {"attempt": 2, "http_status": 429, "parsed": True}
+    assert final.metrics == {"http_attempts": 2, "http_status": 429, "parsed": True}
+    # Campo de topo = tentativa do processamento (2); tentativas HTTP ficam em metrics.
+    assert events[1].attempt == events[2].attempt == 2
     assert final.duration_ms is not None and final.duration_ms >= 0
     assert final.attempt == 2
     assert (final.chunk_index, final.chunk_total) == (1, 2)
