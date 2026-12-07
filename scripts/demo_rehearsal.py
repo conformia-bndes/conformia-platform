@@ -296,8 +296,10 @@ def summarize_harness(
             "total_ms": sum(durations),
             "max_ms": max(durations, default=0),
         }
+    # Cadeia real exige sucesso em cada estagio: uma chamada FAILED (ex.: 429) nao conta.
     real = {
-        stage: any(e.get("stage") == stage for e in llm_calls) for stage in LLM_STAGES
+        stage: any(e.get("stage") == stage and e.get("status") == "SUCCEEDED" for e in llm_calls)
+        for stage in LLM_STAGES
     }
     chain = "real" if all(real.values()) else ("parcial" if any(real.values()) else "ausente")
     failures = [
@@ -947,8 +949,12 @@ class Rehearsal:
             }
         uploaded = [d for d in self.docs if d.doc_id]
         if self.audit_pages_error is not None:
-            self.check("C12", "trilha de auditoria registra o ensaio", FAIL,
-                       f"HTTP {self.audit_pages_error} ao ler a trilha")
+            self.check(
+                "C12",
+                "trilha de auditoria registra o ensaio",
+                FAIL,
+                f"HTTP {self.audit_pages_error} ao ler a trilha",
+            )
             return
         missing = [d.name for d in uploaded if not d.audit or d.audit["entries"] == 0]
         self.check(
