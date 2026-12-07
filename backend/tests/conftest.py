@@ -44,8 +44,10 @@ def _no_network(monkeypatch):
     """
     from app.core import storage as storage_module
     from app.api.v1.endpoints import health as health_module
+    from app.api.v1.endpoints import readiness as readiness_module
 
     bucket = storage_module.storage_service.bucket_name
+    readiness_store: dict = {}
 
     monkeypatch.setattr(storage_module.storage_service, "ping", lambda: True)
     monkeypatch.setattr(
@@ -64,6 +66,18 @@ def _no_network(monkeypatch):
         health_module,
         "_redis_client",
         lambda: SimpleNamespace(ping=lambda: True),
+    )
+    # Prontidao sem broker, Redis nem tesseract reais: workers ausentes e Redis em memoria.
+    monkeypatch.setattr(readiness_module, "_inspect_workers", lambda: None)
+    monkeypatch.setattr(
+        readiness_module,
+        "_redis_client",
+        lambda: SimpleNamespace(
+            ping=lambda: True,
+            get=readiness_store.get,
+            set=lambda key, value, ex=None: readiness_store.__setitem__(key, value),
+            close=lambda: None,
+        ),
     )
 
 

@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     government,
     health,
     portfolio,
+    readiness,
     reviews,
 )
 from app.core.security import verify_api_key
@@ -37,6 +38,14 @@ api_router.include_router(
 )
 
 api_router.include_router(health.router, prefix="/health", tags=["Saude & Diagnosticos"])
+
+api_router.include_router(
+    readiness.router,
+    prefix="/readiness",
+    tags=["Prontidao operacional"],
+    responses=PROTECTED_RESPONSES,
+)
+
 api_router.include_router(
     portfolio.router,
     prefix="/portfolio",
