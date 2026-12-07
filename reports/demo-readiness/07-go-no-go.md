@@ -22,7 +22,7 @@ devolve 429. Nao e um GO limpo: o criterio "P0/P1/P2 pendentes = 0" nao foi aten
 
 | Criterio do objetivo | Estado | Referencia |
 |---|---|---|
-| P0/P1/P2 pendentes = 0 | **NAO atendido.** 3 P0 pendentes, 1 P0 bloqueado, outros P1 e P2 abertos | `02-backlog.md` |
+| P0/P1/P2 pendentes = 0 | **NAO atendido.** P0 abertos: apenas N-07 (bloqueado externamente). P1 e P2 seguem abertos | `02-backlog.md` |
 | Falhas criticas = 0 | Atendido nos gates e no E2E final (47 passed, 0 failed) | `04-validation-report.md` |
 | Falsos positivos = 0 | Atendido nos evals. Nao ha FP observado nos ensaios | `04` secao 1 e 3 |
 | Erros de console = 0 | Atendido: 0 erros, 0 warnings, 0 HTTP >= 400 em 49 estados | `04` secao 2 |
@@ -35,13 +35,18 @@ devolve 429. Nao e um GO limpo: o criterio "P0/P1/P2 pendentes = 0" nao foi aten
 
 ### Pendencias P0 abertas
 
-- **L-04.** Soft time limit pode ser embrulhado em `LLM_UNAVAILABLE` e virar MANUAL silencioso.
-  Nao foi observado falso COMPLIANT nos ensaios. O caminho de erro, porem, nao esta fechado.
-- **L-05.** Matriz adversarial do deadline incompleta. Ha cobertura parcial.
-- **L-14.** `evidence_grounded=false` na licenca ambiental, sem diagnostico formal. No ensaio 2, a
-  citacao foi localizada (C08 1/1). A causa raiz nao foi documentada.
+- **L-04 e L-05: fechados** com testes de regressao e mutacao (`02-backlog.md`, secao 4.1 de
+  `04-validation-report.md`). A hipotese de MANUAL silencioso por soft limit nao foi reproduzida.
+- **L-14: corrigido em parte.** A causa comprovada e o marcador de pagina do extrator no texto de
+  ancoragem, corrigida. A classe tipografica (travessao, aspas, ordinal) segue como residual
+  fail-closed. A citacao exata do ensaio original nao foi registrada.
 - **N-07 (bloqueado).** Token exposto em comentario do `.env`. A origem nao foi identificada. A
   rotacao depende do dono.
+
+### Risco novo desta rodada
+
+- **E2E de upload intermitente.** Uma execucao completa falhou em `upload.spec.ts:27` por 180 s
+  em "Processando OCR/IDP". A reexecucao isolada passou. A causa nao foi determinada.
 
 ### Bloqueio externo
 
@@ -71,7 +76,7 @@ devolve 429. Nao e um GO limpo: o criterio "P0/P1/P2 pendentes = 0" nao foi aten
 ## Antes de qualquer uso alem da demo local
 
 Os itens abaixo nao estao fechados e nao devem ser assumidos como prontos:
-L-04, L-05, L-14, N-07, N-08, N-12, N-13, N-05 e N-06, alem dos residuais de backend em N-11
+N-07, N-08, N-12, N-13, N-05 e N-06, alem dos residuais de backend em N-11 e do residual tipografico de L-14
 (Y7, Y9, S3, X3, X1, H2).
 
 ## Assinatura

@@ -141,6 +141,32 @@ O relatorio do ensaio 1 nao traz a tabela de etapas, e os tempos por etapa nao f
 | Trivy | NAO EXECUTADO localmente (N-13) |
 | `nginx -t` | NAO EXECUTADO localmente (N-13) |
 
+## 4.1 Rodada de fechamento de L-04, L-05 e L-14
+
+| Verificacao | Comando | Resultado |
+|---|---|---|
+| L-04: teste de passagem de SoftTimeLimitExceeded | `pytest backend/tests/test_llm_budget.py` | PASS, incluindo o teste novo na espera do transporte |
+| L-04: mutacao (sinal removido da fronteira `_call_llm`) | mesmos testes | 2 FAIL (`DID NOT RAISE`); arquivo revertido e conferido com `git diff` |
+| L-05: matriz de prazo | `pytest backend/tests/test_llm_deadline.py` | 23 PASS em 26,5 s (9 existentes + 14 novos) |
+| L-05: mutacao (join sem limite de prazo) | `pytest ... -k "stall or checker-delayed_headers or checker-hold_headers"` | 3 FAIL: 3,82 a 3,95 s contra limite de 2,0 s; revertido |
+| L-14: antes e depois no PDF real | script de medicao sobre o texto extraido de `licenca_ambiental_revisao_manual.pdf` | citacao que atravessa a quebra de pagina: False para True; demais linhas medidas inalteradas |
+| L-14: regressao de ancoragem e regras | `pytest` em `test_maker_checker_hardening`, `test_maker_checker`, `test_maker_checker_rules_005_006`, `test_rules_hardening` | exit 0 |
+| L-14: mutacao (correcao revertida) | `pytest ... -k page_break` | 2 FAIL; revertido |
+| Suite completa do backend | `pytest backend/tests/` | exit 0. A contagem nao foi capturada pela saida. 31 SKIPPED: migracoes e harness exigem `MIGRATION_TEST_DATABASE_URL`, nao definida nesta execucao (a linha de base tinha 2 skipped). Esses modulos nao foram exercitados nesta rodada |
+| black e flake8 nos 6 arquivos alterados | `black --check`, `flake8 --max-line-length=100` | limpos |
+| Rebuild de backend, worker e beat | `docker compose ... up -d --no-deps --build --wait backend worker celery-beat` (sem `-v`) | healthy |
+| E2E chromium + mobile | `npx playwright test --project=chromium --project=mobile` | 46 passed, 1 failed, 7 skipped |
+| E2E: reexecucao do spec de upload (chromium) | `npx playwright test e2e/upload.spec.ts --project=chromium` | 5 passed em 9,0 s |
+
+**Falha intermitente de E2E.** Na execucao completa, `upload.spec.ts:27` (PDF valido) ficou em
+"Processando OCR/IDP..." por 180 s. O worker concluiu documentos no mesmo intervalo (log com
+`Processamento concluido ... COMPLIANT`). Na reexecucao isolada, o spec passou. A causa nao foi
+determinada: a lista da UI nao refletiu o estado final dentro do timeout. Relacionado ao N-03
+(estado transitorio do upload). Nao reproduzido sob o mesmo codigo.
+
+**Ensaio com IA real apos as correcoes:** NAO EXECUTADO nesta rodada. O ensaio 2 e anterior a
+correcao de L-14.
+
 ## 5. Lacunas de validacao
 
 - Migrations em PostgreSQL real: a suite usa o driver da aplicacao com banco efemero. Nao foram
