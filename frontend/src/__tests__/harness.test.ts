@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MakerCheckerPanel } from '../components/MakerCheckerPanel';
 import {
   applyLatestResponse,
   buildMakerCheckerView,
@@ -344,5 +347,44 @@ describe('Maker-Checker por regra', () => {
     expect(view.maker.confidence).toBeNull();
     expect(view.decision.manual).toBe(true);
     expect(view.decision.reasons).toEqual(['Proposta não atendeu aos critérios de aprovação automática']);
+  });
+});
+
+describe('painel Maker-Checker no laudo', () => {
+  it('IA indisponivel mostra o encaminhamento e o codigo traduzido, sem JSON nem raciocinio do modelo', () => {
+    const html = renderToStaticMarkup(createElement(MakerCheckerPanel, {
+      checks: [{
+        rule_id: 'RULE-7',
+        rule_title: 'Regra com IA',
+        category: 'FISCAL',
+        status: 'MANUAL_REVIEW_REQUIRED',
+        confidence_score: 0,
+        checker_type: 'MAKER_CHECKER',
+        findings: 'Avaliacao Maker-Checker: texto de raciocinio',
+        evidence: { maker_output: null, checker_output: null, error: 'LLM_TIMEOUT', is_verified: false },
+      }],
+    }));
+    expect(html).toContain('Avaliação semântica indisponível — encaminhada para revisão manual: Tempo limite da chamada à IA');
+    expect(html).toContain('Avaliação híbrida com IA');
+    expect(html).toContain('Decisão final do Harness');
+    expect(html).not.toContain('maker_output');
+    expect(html).not.toContain('checker_output');
+    expect(html).not.toContain('raciocinio');
+  });
+
+  it('nao renderiza nada quando nenhuma regra e hibrida', () => {
+    const html = renderToStaticMarkup(createElement(MakerCheckerPanel, {
+      checks: [{
+        rule_id: 'RULE-1',
+        rule_title: 'Regra determinística',
+        category: 'FISCAL',
+        status: 'COMPLIANT',
+        confidence_score: 1,
+        checker_type: 'DETERMINISTIC',
+        findings: '',
+        evidence: null,
+      }],
+    }));
+    expect(html).toBe('');
   });
 });

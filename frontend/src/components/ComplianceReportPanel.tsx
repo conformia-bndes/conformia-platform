@@ -26,8 +26,11 @@ import {
   TONE_CLASSES,
 } from '../services/presentation';
 import { createDocumentPoller } from '../services/polling';
+import { evaluationKindOfCheck } from '../services/harness';
 import { PageEvidencesSection } from './PageEvidencesSection';
 import { HumanReviewPanel } from './HumanReviewPanel';
+import { EvaluationKindBadge } from './EvaluationKindBadge';
+import { MakerCheckerPanel } from './MakerCheckerPanel';
 
 const LazyPdfViewerPanel = lazy(() =>
   import('./PdfViewerPanel').then((mod) => ({ default: mod.PdfViewerPanel })),
@@ -395,6 +398,7 @@ export function ComplianceReportPanel({
                   <span className="text-[10px] px-2 py-0.5 rounded bg-bndes-surface-muted border border-bndes-border font-semibold text-bndes-ink-secondary uppercase">
                     {c.category}
                   </span>
+                  <EvaluationKindBadge kind={evaluationKindOfCheck(c.checker_type)} />
                 </div>
                 <p className="text-xs text-bndes-ink-secondary">{c.findings}</p>
                 {renderRuleEvidenceSummary(c.evidence, c.status, handleOpenPdfPage)}
@@ -421,6 +425,8 @@ export function ComplianceReportPanel({
             ))}
           </div>
         )}
+
+        <MakerCheckerPanel checks={report.checks} />
       </div>
 
       {/* Evidências e Campos Extraídos por Página */}

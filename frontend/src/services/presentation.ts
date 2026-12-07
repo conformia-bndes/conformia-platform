@@ -307,6 +307,23 @@ export function extractRuleCitations(
   return citations;
 }
 
+/**
+ * Chaves do Maker-Checker exibidas no painel proprio (MakerCheckerPanel) e nunca como chips:
+ * as saidas do Maker e do Checker sao JSON bruto e nao entram na interface como texto.
+ */
+const MAKER_CHECKER_PANEL_KEYS: ReadonlySet<string> = new Set([
+  'citations',
+  'maker_output',
+  'checker_output',
+  'evidence_grounded',
+  'evidence_related',
+  'is_verified',
+  'final_confidence',
+  'chunks_evaluated',
+  'error',
+  'status',
+]);
+
 /** Formata o dicionário de evidência por regra para exibição legível sem [object Object]. */
 export function formatRuleEvidenceEntries(
   evidence: Record<string, unknown> | null | undefined,
@@ -315,7 +332,7 @@ export function formatRuleEvidenceEntries(
 
   return Object.entries(evidence)
     .filter(([key, value]) => {
-      if (key === 'citations') return false;
+      if (MAKER_CHECKER_PANEL_KEYS.has(key)) return false;
       if (value === null || value === undefined) return false;
       if (Array.isArray(value) && value.length === 0) return false;
       return true;

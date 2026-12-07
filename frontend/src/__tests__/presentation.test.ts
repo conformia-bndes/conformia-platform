@@ -121,6 +121,21 @@ describe('review presentation helpers', () => {
     expect(presentDocumentStatus('EXTRACTION_FAILED').tone).toBe('danger');
   });
 
+  it('nao exibe saidas JSON do Maker-Checker como chips (ficam no painel proprio)', () => {
+    const entries = formatRuleEvidenceEntries({
+      matched_keywords: ['RFB'],
+      maker_output: { assessment: 'COMPLIANT', extracted_value: 'RFB', confidence: 0.9 },
+      checker_output: { validation: 'APPROVED', critique: 'ok' },
+      evidence_grounded: true,
+      evidence_related: true,
+      is_verified: true,
+      final_confidence: 0.9,
+      status: 'COMPLIANT',
+    });
+    expect(entries.map((entry) => entry.key)).toEqual(['matched_keywords']);
+    expect(JSON.stringify(entries)).not.toContain('APPROVED');
+  });
+
   it('formats rule evidence in Portuguese without [object Object]', () => {
     const entries = formatRuleEvidenceEntries({
       matched_keywords: ['CERTIDÃO NEGATIVA', 'RFB'],

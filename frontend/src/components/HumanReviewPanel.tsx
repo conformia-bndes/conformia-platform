@@ -14,6 +14,7 @@ import {
   ReviewDecision,
   ReviewStateResponse,
 } from '../services/api';
+import { EvaluationKindBadge } from './EvaluationKindBadge';
 import {
   describeApiError,
   presentReviewDecision,
@@ -131,6 +132,7 @@ export function HumanReviewPanel({
           <h4 className="text-sm font-bold text-bndes-blue">
             Revisão Humana (Maker-Checker / Quatro Olhos)
           </h4>
+          <EvaluationKindBadge kind="HUMAN_REVIEW" />
         </div>
 
         <div className="flex items-center space-x-2">
