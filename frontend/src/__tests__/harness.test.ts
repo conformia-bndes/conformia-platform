@@ -212,10 +212,11 @@ describe('estados de execucao', () => {
   });
 
   it('execucao com RETRYING permanece ativa e expõe a nova tentativa sem falha', () => {
-    const items = toTimelineItems([event(1, { stage: 'MAKER', status: 'RETRYING', message_code: 'LLM_HTTP_429', metrics: { attempt: 2, http_status: 429 } })]);
+    const items = toTimelineItems([event(1, { stage: 'MAKER', status: 'RETRYING', message_code: 'LLM_HTTP_429', metrics: { http_attempt: 2, http_status: 429 } })]);
     expect(isRunActive(RUN)).toBe(true);
     expect(items[0]).toMatchObject({ isRetry: true, isFailure: false, statusLabel: 'Nova tentativa' });
-    expect(items[0].metrics.map((m) => m.key)).toEqual(['attempt', 'http_status']);
+    expect(items[0].metrics.map((m) => m.key)).toEqual(['http_attempt', 'http_status']);
+    expect(items[0].metrics.map((m) => m.label)).toEqual(['Tentativa HTTP', 'HTTP']);
   });
 
   it('execucao concluida encerra o acompanhamento', () => {

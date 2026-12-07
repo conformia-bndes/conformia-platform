@@ -346,7 +346,8 @@ const METRIC_LABELS: Record<string, string> = {
   approved: 'Aprovada pelo Checker',
   result: 'Resultado',
   http_status: 'HTTP',
-  attempt: 'Tentativas HTTP',
+  http_attempt: 'Tentativa HTTP',
+  http_attempts: 'Tentativas HTTP',
 };
 
 const RESULT_CODE_LABELS: Record<string, string> = {
