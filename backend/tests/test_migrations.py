@@ -30,7 +30,7 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "011_processing_attempt"
+HEAD = "012_harness_runs"
 ALL_TABLES = BASELINE_TABLES | {
     "review_events",
     "credit_operations",
@@ -38,6 +38,8 @@ ALL_TABLES = BASELINE_TABLES | {
     "portfolio_revalidations",
     "expiry_deliveries",
     "eval_runs",
+    "harness_runs",
+    "harness_run_events",
 }
 DB_MUTATION_ERRORS = (IntegrityError, OperationalError, ProgrammingError)
 
@@ -193,6 +195,17 @@ class TestMigrations:
         _run(engine, "head", "upgrade")
         assert "review_events" in _tables(engine)
         assert _version(engine) == HEAD
+
+    def test_012_harness_runs_downgrade_and_upgrade_round_trip(self, engine):
+        """A 012 e aditiva: o downgrade remove apenas as tabelas de execucao do harness."""
+        migrate(engine)
+        assert _version(engine) == HEAD
+        _run(engine, "011_processing_attempt", "downgrade")
+        assert not ({"harness_runs", "harness_run_events"} & _tables(engine))
+        assert "documents" in _tables(engine)
+        _run(engine, "head", "upgrade")
+        assert _version(engine) == HEAD
+        assert {"harness_runs", "harness_run_events"} <= _tables(engine)
 
     def test_audit_logs_and_review_events_reject_update_and_delete(self, engine):
         """RNF03 (#167): UPDATE e DELETE falham na propria persistencia (append-only)."""
