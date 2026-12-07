@@ -17,6 +17,7 @@ from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
+from app.core.config import _with_explicit_postgres_driver
 
 from app.db import models  # noqa: F401  (registra as tabelas no metadata)
 from app.db.migrate import (
@@ -29,7 +30,7 @@ from app.db.migrate import (
 )
 from app.db.session import Base
 
-HEAD = "011_processing_attempt"
+HEAD = "010_eval_runs"
 ALL_TABLES = BASELINE_TABLES | {
     "review_events",
     "credit_operations",
@@ -72,7 +73,8 @@ def sqlite_engine(tmp_path):
 
 @pytest.fixture
 def postgres_engine():
-    engine = create_engine(POSTGRES_URL)
+    # Mesmo driver da aplicacao: sem driver explicito, SQLAlchemy 2.1 usa psycopg 3 (nao instalado).
+    engine = create_engine(_with_explicit_postgres_driver(POSTGRES_URL))
     with engine.begin() as connection:
         connection.execute(text("DROP SCHEMA public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
