@@ -53,6 +53,9 @@ pnpm-debug.log*
 frontend/dist/
 frontend/dist-ssr/
 frontend/.vite/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
 .vite/
 *.local
 
