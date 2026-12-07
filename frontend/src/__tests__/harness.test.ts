@@ -9,6 +9,7 @@ import {
   describeMessageCode,
   formatDuration,
   HarnessContractError,
+  isRunActive,
   type HarnessEvent,
   type HarnessRun,
   type LatestHarnessRunResponse,
@@ -189,6 +190,33 @@ describe('timeline', () => {
     expect(evaluationKindOfStage('VALIDATE')).toBe('ALGORITHMIC_VALIDATION');
     expect(evaluationKindOfCheck('MAKER_CHECKER')).toBe('HYBRID');
     expect(evaluationKindOfCheck('DETERMINISTIC')).toBe('DETERMINISTIC');
+  });
+});
+
+describe('estados de execucao', () => {
+  it('execucao com falha: evento FAILED traduzido e execucao fora de RUNNING para o acompanhamento', () => {
+    const failedRun: HarnessRun = { ...RUN, status: 'EXTRACTION_FAILED', finished_at: '2026-12-07T10:00:30Z' };
+    const snapshot = applyLatestResponse(EMPTY_HARNESS_SNAPSHOT, 0, response({
+      run: failedRun,
+      events: [event(1, { stage: 'EXTRACT', status: 'FAILED', message_code: 'PERSIST_ERROR' })],
+      next_after_seq: 1,
+    })).snapshot;
+    expect(isRunActive(snapshot.run)).toBe(false);
+    const [item] = toTimelineItems(snapshot.events);
+    expect(item).toMatchObject({ isFailure: true, statusLabel: 'Falhou' });
+    expect(item.message).toBe('Falha ao gravar o resultado');
+    expect(runElapsedMs(failedRun, 0)).toBe(30_000);
+  });
+
+  it('execucao com RETRYING permanece ativa e expõe a nova tentativa sem falha', () => {
+    const items = toTimelineItems([event(1, { stage: 'MAKER', status: 'RETRYING', message_code: 'LLM_HTTP_429', metrics: { attempt: 2, http_status: 429 } })]);
+    expect(isRunActive(RUN)).toBe(true);
+    expect(items[0]).toMatchObject({ isRetry: true, isFailure: false, statusLabel: 'Nova tentativa' });
+    expect(items[0].metrics.map((m) => m.key)).toEqual(['attempt', 'http_status']);
+  });
+
+  it('execucao concluida encerra o acompanhamento', () => {
+    expect(isRunActive({ ...RUN, status: 'COMPLETED' })).toBe(false);
   });
 });
 
