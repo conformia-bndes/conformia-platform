@@ -1,13 +1,14 @@
 """Celery application configuration and task queue definition."""
 
-from datetime import datetime, timezone
 import logging
 import os
+import time
 from time import perf_counter
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 from celery import Celery
 from celery.exceptions import MaxRetriesExceededError, SoftTimeLimitExceeded
+from sqlalchemy.orm import Session
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,10 @@ celery.conf.update(
         "portfolio-revalidations": {"task": "portfolio.revalidate", "schedule": 60.0},
         "portfolio-expiry": {"task": "portfolio.expiry", "schedule": 900.0},
         "portfolio-deliveries": {"task": "portfolio.deliver", "schedule": 60.0},
+        "documents-reconcile-stale-processing": {
+            "task": "documents.reconcile_stale_processing",
+            "schedule": 60.0,
+        },
     },
     task_track_started=True,
     task_acks_late=True,
@@ -149,30 +154,59 @@ celery.conf.update(
 )
 
 
-def _record_extraction_failure(db, document_id: str, exc: Exception) -> Tuple[str, str]:
-    """Registra falha definitiva no documento sem expor detalhes internos."""
-    from app.db.models.document import Document
+def _record_extraction_failure(
+    session_factory: Callable[[], Session],
+    document_id: str,
+    attempt: Optional[int],
+    exc: Exception,
+) -> Tuple[str, str]:
+    """
+    Registra falha definitiva sem expor detalhes internos. A gravacao so ocorre se a tentativa
+    ainda for a vigente: uma falha tardia nao sobrescreve um estado ja gravado pelo watchdog.
+    """
+    from datetime import datetime, timezone
+
     from app.idp.extractor import ExtractionError, GENERIC_EXTRACTION_ERROR
+    from app.services.processing_lifecycle import mark_extraction_failed
 
     public_message = str(exc) if isinstance(exc, ExtractionError) else GENERIC_EXTRACTION_ERROR
     error_code = exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
-    doc = db.query(Document).filter(Document.id == document_id).first()
-    if doc:
-        doc.status = "EXTRACTION_FAILED"
-        doc.extracted_metadata = {
-            "error": public_message,
-            "error_detail": {
-                "code": error_code,
-                "message": public_message,
-                "details": {
-                    "stage": "celery_worker_idp",
-                    "error_class": type(exc).__name__,
-                },
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+    failure_metadata = {
+        "error": public_message,
+        "error_detail": {
+            "code": error_code,
+            "message": public_message,
+            "details": {
+                "stage": "celery_worker_idp",
+                "error_class": type(exc).__name__,
             },
-        }
-        db.commit()
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+    with session_factory() as db:
+        recorded = mark_extraction_failed(db, document_id, attempt, failure_metadata)
+    if not recorded:
+        logger.warning(
+            "Falha de %s nao gravada: a tentativa nao e mais vigente (doc_id=%s).",
+            type(exc).__name__,
+            document_id,
+        )
     return error_code, public_message
+
+
+def _record_failure_or_generic(
+    session_factory: Callable[[], Session],
+    document_id: str,
+    attempt: Optional[int],
+    exc: Exception,
+) -> Tuple[str, str]:
+    from app.idp.extractor import GENERIC_EXTRACTION_ERROR
+
+    try:
+        return _record_extraction_failure(session_factory, document_id, attempt, exc)
+    except Exception:
+        logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
+        return "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
 
 
 @celery.task(
@@ -194,11 +228,14 @@ def process_document_task(
     """
     # Valida os argumentos antes de qualquer acesso a disco ou storage externo.
     _validate_and_resolve_task_paths(document_id, file_path)
+    task_started = time.monotonic()
     logger.info("Iniciando processamento IDP do documento doc_id=%s", document_id)
     from app.db.session import SessionLocal
-    from app.db.models.document import Document
-    from app.idp.extractor import DocumentExtractor, ExtractionError, GENERIC_EXTRACTION_ERROR
-    from app.services.compliance_service import evaluate_and_persist
+    from app.ai.llm_client import EvaluationBudget
+    from app.idp.extractor import DocumentExtractor, ExtractionError
+    from app.idp.parser import extract_fields_and_evidence
+    from app.services import processing_lifecycle as lifecycle
+    from app.services.compliance_service import evaluation_input, run_evaluation
     from app.services.review_service import ReviewConflict
     from app.core.storage import discard_local_copy, storage_service
 
@@ -210,33 +247,31 @@ def process_document_task(
         ReviewConflict,
         SoftTimeLimitExceeded,
     )
-    db = SessionLocal()
     safe_file_path: Optional[str] = None
+    attempt: Optional[int] = None
+    # Fases em transacoes curtas: nenhuma sessao fica aberta durante a avaliacao (LLM).
     try:
-        doc = db.query(Document).filter(Document.id == document_id).first()
-        if not doc:
+        with SessionLocal() as db:
+            claim = lifecycle.claim_for_processing(db, document_id)
+        if claim.status is None:
             logger.error(f"Documento {document_id} nao encontrado no banco de dados.")
             return {"error": "Document not found"}
-
-        if doc.status in FINAL_DOCUMENT_STATUSES:
+        if not claim.claimed:
             logger.info(
                 "Documento ja em estado final (%s); tarefa ignorada (doc_id=%s).",
-                doc.status,
+                claim.status,
                 document_id,
             )
             return {
                 "document_id": document_id,
-                "status": doc.status,
+                "status": claim.status,
                 "skipped": True,
             }
+        attempt = claim.attempt
 
         safe_file_path, safe_object_name = _validate_and_resolve_task_paths(
-            document_id, file_path, doc_filename=doc.filename
+            document_id, file_path, doc_filename=claim.filename
         )
-
-        doc.status = "PROCESSING"
-        doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        db.commit()
 
         processing_started = perf_counter()
         # Baixar do MinIO se nao existir localmente (usando apenas object_name e caminho derivados)
@@ -246,49 +281,63 @@ def process_document_task(
 
         extractor = DocumentExtractor()
         extracted_data = extractor.extract(safe_file_path, document_id=document_id)
-        doc.extracted_text = extracted_data.get("full_text")
+        extracted_text = extracted_data.get("full_text")
         doc_metadata = extracted_data.get("metadata") or {}
-
-        from app.idp.parser import extract_fields_and_evidence
-
         extraction_result = extract_fields_and_evidence(
-            text=doc.extracted_text or "",
+            text=extracted_text or "",
             pages=extracted_data.get("pages"),
         )
         doc_metadata["pages"] = extracted_data.get("pages", [])
         doc_metadata["extraction"] = extraction_result.model_dump()
-        doc.extracted_metadata = doc_metadata
+        with SessionLocal() as db:
+            lifecycle.store_extraction(db, document_id, attempt, extracted_text, doc_metadata)
 
-        # Laudo, auditoria e status COMPLETED sao gravados no mesmo commit.
-        compliance_results, _ = evaluate_and_persist(
-            db, doc, performed_by="CELERY_WORKER", processing_started=processing_started
+        data = evaluation_input(extracted_text, doc_metadata)
+        budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS, started_at=task_started)
+
+        def record_rule_activity() -> None:
+            with SessionLocal() as db:
+                lifecycle.record_activity(db, document_id, attempt)
+
+        evaluation = run_evaluation(
+            data,
+            budget=budget,
+            on_rule_evaluated=record_rule_activity,
         )
-
-        doc.status = "COMPLETED"
-        db.commit()
+        with SessionLocal() as db:
+            lifecycle.commit_evaluation(
+                db,
+                document_id,
+                attempt,
+                evaluation,
+                data.document_type,
+                performed_by="CELERY_WORKER",
+                processing_started=processing_started,
+            )
 
         logger.info(
             f"Processamento concluido para {document_id}. "
-            f"Status: {compliance_results.get('overall_status')}"
+            f"Status: {evaluation.get('overall_status')}"
         )
         return {
             "document_id": document_id,
             "status": "COMPLETED",
-            "compliance_summary": compliance_results,
+            "compliance_summary": evaluation,
         }
+    except lifecycle.StaleAttemptError as exc:
+        # Outra execucao ou o watchdog assumiu o documento: nada e gravado por esta tentativa.
+        logger.warning("Tentativa obsoleta ignorada (doc_id=%s): %s", document_id, exc)
+        return {"document_id": document_id, "status": "SUPERSEDED", "skipped": True}
     except Exception as exc:
-        db.rollback()
         logger.error(f"Erro ao processar documento {document_id}: {str(exc)}", exc_info=True)
         is_deterministic = isinstance(exc, deterministic_errors)
         retries = int(getattr(getattr(self, "request", None), "retries", 0) or 0)
         max_retries = int(getattr(self, "max_retries", 3) or 0)
 
         if is_deterministic or retries >= max_retries:
-            try:
-                error_code, public_message = _record_extraction_failure(db, document_id, exc)
-            except Exception:
-                logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
-                error_code, public_message = "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
+            error_code, public_message = _record_failure_or_generic(
+                SessionLocal, document_id, attempt, exc
+            )
             return {
                 "document_id": document_id,
                 "status": "EXTRACTION_FAILED",
@@ -296,25 +345,14 @@ def process_document_task(
                 "error": public_message,
             }
 
-        # Falha transitoria com tentativas restantes: mantem PROCESSING para nao ser
-        # bloqueada pelo guard de status final quando o retry executar.
-        try:
-            doc = db.query(Document).filter(Document.id == document_id).first()
-            if doc and doc.status not in FINAL_DOCUMENT_STATUSES:
-                doc.status = "PROCESSING"
-                doc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-                db.commit()
-        except Exception:
-            logger.exception(f"Falha ao manter status PROCESSING antes do retry para {document_id}")
-
+        # Falha transitoria com tentativas restantes: o documento segue em PROCESSING e a
+        # nova execucao abre outra tentativa (claim) ao comecar.
         try:
             self.retry(exc=exc, countdown=10, max_retries=max_retries)
         except MaxRetriesExceededError:
-            try:
-                error_code, public_message = _record_extraction_failure(db, document_id, exc)
-            except Exception:
-                logger.exception(f"Falha ao registrar EXTRACTION_FAILED para {document_id}")
-                error_code, public_message = "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
+            error_code, public_message = _record_failure_or_generic(
+                SessionLocal, document_id, attempt, exc
+            )
             return {
                 "document_id": document_id,
                 "status": "EXTRACTION_FAILED",
@@ -324,4 +362,15 @@ def process_document_task(
     finally:
         if safe_file_path:
             discard_local_copy(safe_file_path, document_id)
-        db.close()
+
+
+@celery.task(name="documents.reconcile_stale_processing")
+def reconcile_stale_processing_task() -> int:
+    """Watchdog: encerra documentos presos em PROCESSING sem atividade pelo prazo configurado."""
+    from app.db.session import SessionLocal
+    from app.services.document_recovery import reconcile_stale_processing
+
+    recovered = reconcile_stale_processing(SessionLocal)
+    if recovered:
+        logger.warning("Watchdog encerrou %s documento(s) presos em PROCESSING.", recovered)
+    return recovered

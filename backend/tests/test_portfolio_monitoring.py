@@ -100,6 +100,7 @@ def test_daily_snapshot_is_independent_from_human_review(client, db_session):
 
 
 def test_beat_registers_all_tasks_and_semantics_have_zero_llm_quota():
+    from app.core.celery_app import reconcile_stale_processing_task
     from app.services import portfolio_tasks
 
     scheduled = {s["task"] for s in celery.conf.beat_schedule.values()}
@@ -107,6 +108,7 @@ def test_beat_registers_all_tasks_and_semantics_have_zero_llm_quota():
         portfolio_tasks.deliver.name,
         portfolio_tasks.expiry.name,
         portfolio_tasks.revalidate.name,
+        reconcile_stale_processing_task.name,
     }
     assert ScheduledChecker().evaluate_rule({}, "texto")["status"] == "MANUAL_REVIEW_REQUIRED"
 
