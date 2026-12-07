@@ -15,6 +15,7 @@ import {
   ReviewStateResponse,
 } from '../services/api';
 import { EvaluationKindBadge } from './EvaluationKindBadge';
+import { FormField } from './ui/FormField';
 import {
   describeApiError,
   presentReviewDecision,
@@ -246,25 +247,22 @@ export function HumanReviewPanel({
                 </p>
               )}
 
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label htmlFor="review-justification" className="text-xs font-semibold text-bndes-ink">
-                    Justificativa Técnica (mínimo 20 caracteres)
-                  </label>
-                  <span className="text-[11px] text-bndes-ink-muted">
-                    {justification.trim().length}/4000
-                  </span>
-                </div>
-                <textarea
-                  id="review-justification"
-                  rows={3}
-                  value={justification}
-                  onChange={(e) => setJustification(e.target.value)}
-                  disabled={!apiKeyLabel || submitting}
-                  placeholder="Descreva os fundamentos normativos e as evidências observadas..."
-                  className="w-full px-3 py-2 text-xs bg-white border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 disabled:bg-bndes-surface-muted"
-                />
-              </div>
+              <FormField
+                label="Justificativa Técnica (mínimo 20 caracteres)"
+                meta={`${justification.trim().length}/4000`}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    rows={3}
+                    value={justification}
+                    onChange={(e) => setJustification(e.target.value)}
+                    disabled={!apiKeyLabel || submitting}
+                    placeholder="Descreva os fundamentos normativos e as evidências observadas..."
+                    className="w-full px-3 py-2 text-xs bg-white border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 disabled:bg-bndes-surface-muted"
+                  />
+                )}
+              </FormField>
 
               <div className="flex justify-end">
                 <button
@@ -304,25 +302,22 @@ export function HumanReviewPanel({
                 </div>
               )}
 
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label htmlFor="review-comment" className="text-xs font-semibold text-bndes-ink">
-                    Parecer do Revisor (mínimo 10 caracteres)
-                  </label>
-                  <span className="text-[11px] text-bndes-ink-muted">
-                    {comment.trim().length}/4000
-                  </span>
-                </div>
-                <textarea
-                  id="review-comment"
-                  rows={2}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  disabled={!apiKeyLabel || isSameActor || submitting}
-                  placeholder="Registre seu parecer ao confirmar ou devolver a proposta..."
-                  className="w-full px-3 py-2 text-xs bg-white border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 disabled:bg-bndes-surface-muted"
-                />
-              </div>
+              <FormField
+                label="Parecer do Revisor (mínimo 10 caracteres)"
+                meta={`${comment.trim().length}/4000`}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    rows={2}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    disabled={!apiKeyLabel || isSameActor || submitting}
+                    placeholder="Registre seu parecer ao confirmar ou devolver a proposta..."
+                    className="w-full px-3 py-2 text-xs bg-white border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 disabled:bg-bndes-surface-muted"
+                  />
+                )}
+              </FormField>
 
               <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
                 <button

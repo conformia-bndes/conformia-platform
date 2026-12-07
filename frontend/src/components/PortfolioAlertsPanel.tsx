@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import { describeApiError } from '../services/presentation';
 import { ErrorState } from './ui/ErrorState';
+import { FormField } from './ui/FormField';
 import { LoadingState } from './ui/LoadingState';
 
 type View = 'alerts' | 'operations' | 'revalidations' | 'deliveries';
@@ -111,10 +112,14 @@ export function PortfolioAlertsPanel() {
     {page?.kind === 'operations' && <>
       {caps.administer && <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
         <legend className="font-semibold">Administrar operação</legend>
-        <label className="grid gap-1">Referência da operação<input className={input} maxLength={64} value={ref} onChange={e=>setRef(e.target.value.trim())}/></label>
+        <FormField label="Referência da operação">
+          {(control) => <input {...control} className={input} maxLength={64} value={ref} onChange={e=>setRef(e.target.value.trim())}/>}
+        </FormField>
         {[true,false].map(active=><button key={String(active)} className={button} disabled={!ref}
           onClick={()=>void mutate(async()=>{ await apiClient.put(base+'/operations/'+encodeURIComponent(ref),{active}); return active ? 'Operação ativa.' : 'Operação inativa.'; })}>{active ? 'Cadastrar ou ativar' : 'Desativar'}</button>)}
-        <label className="grid gap-1">ID do documento<input className={input} value={doc} onChange={e=>setDoc(e.target.value.trim())}/></label>
+        <FormField label="ID do documento">
+          {(control) => <input {...control} className={input} value={doc} onChange={e=>setDoc(e.target.value.trim())}/>}
+        </FormField>
         {(['put','delete'] as const).map(method=><button key={method} className={button} disabled={!doc || !ref}
           onClick={()=>void mutate(async()=>{await apiClient[method](base+'/operations/'+encodeURIComponent(ref)+'/documents/'+encodeURIComponent(doc)); return method==='put'?'Documento vinculado.':'Vínculo removido.';})}>{method==='put'?'Vincular':'Desvincular'}</button>)}
       </fieldset>}

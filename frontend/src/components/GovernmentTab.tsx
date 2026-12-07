@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import { describeApiError } from '../services/presentation';
 import { ErrorState } from './ui/ErrorState';
+import { FormField } from './ui/FormField';
 import { LoadingState } from './ui/LoadingState';
 
 const SOURCES = {
@@ -81,26 +82,28 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
         <form className="space-y-4 rounded-lg bg-white p-4 shadow-(--shadow-bndes-card) sm:p-6"
           onSubmit={(event) => { event.preventDefault(); void consult(); }}>
           <fieldset disabled={busy} className="space-y-4">
-            <label className="grid gap-1 text-sm font-medium">
-              Fonte
-              <select className={field} value={source} onChange={(event) => {
-                const selected = Object.keys(SOURCES).find((key) => key === event.target.value);
-                if (selected) setSource(selected as Source);
-                setAuthorizeIssuance(false);
-                setResult(undefined);
-              }}>
-                {(Object.entries(SOURCES) as [Source, string][]).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label} · {modes[id] === 'sandbox' ? 'demonstração' : modes[id] === 'live' ? 'habilitada' : 'indisponível'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              ID do documento processado
-              <input className={field} value={documentId} required maxLength={36}
-                onChange={(event) => { setDocumentId(event.target.value); setAuthorizeIssuance(false); setResult(undefined); }} />
-            </label>
+            <FormField label="Fonte">
+              {(control) => (
+                <select {...control} className={field} value={source} onChange={(event) => {
+                  const selected = Object.keys(SOURCES).find((key) => key === event.target.value);
+                  if (selected) setSource(selected as Source);
+                  setAuthorizeIssuance(false);
+                  setResult(undefined);
+                }}>
+                  {(Object.entries(SOURCES) as [Source, string][]).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label} · {modes[id] === 'sandbox' ? 'demonstração' : modes[id] === 'live' ? 'habilitada' : 'indisponível'}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
+            <FormField label="ID do documento processado">
+              {(control) => (
+                <input {...control} className={field} value={documentId} required maxLength={36}
+                  onChange={(event) => { setDocumentId(event.target.value); setAuthorizeIssuance(false); setResult(undefined); }} />
+              )}
+            </FormField>
             {requiresConsent && <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={authorizeIssuance}
                 onChange={(event) => setAuthorizeIssuance(event.target.checked)} />

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import { describeApiError } from '../services/presentation';
+import { DataTable } from './ui/DataTable';
 import { ErrorState } from './ui/ErrorState';
+import { FormField } from './ui/FormField';
 import { LoadingState } from './ui/LoadingState';
 
 const TYPES = [
@@ -94,39 +96,43 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
         </h1>
       </header>
       <div className="grid grid-cols-2 gap-3 rounded-lg bg-white p-4 shadow-(--shadow-bndes-card) md:grid-cols-4">
-        <label className="min-w-0 text-sm font-medium">
-          Início (UTC)
-          <input type="date" className={selectClass} value={filters.start}
-            max={filters.end || today} onChange={(event) => {
-              setFilters({ ...filters, start: event.target.value });
-            }} />
-        </label>
-        <label className="min-w-0 text-sm font-medium">
-          Fim (UTC)
-          <input type="date" className={selectClass} value={filters.end}
-            min={filters.start || undefined} max={today} onChange={(event) => {
-              setFilters({ ...filters, end: event.target.value });
-            }} />
-        </label>
-        <label className="min-w-0 text-sm font-medium">
-          Tipologia
-          <select className={selectClass} value={filters.document_type} onChange={(event) => {
-            setFilters({ ...filters, document_type: event.target.value });
-          }}>
-            <option value="">Todas</option>
-            {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label className="min-w-0 text-sm font-medium">
-          Origem da avaliação
-          <select className={selectClass} value={filters.origin} onChange={(event) => {
-            setFilters({ ...filters, origin: event.target.value });
-          }}>
-            <option value="">Todas</option>
-            <option value="real_anonymized">Real anonimizada</option>
-            <option value="synthetic">Sintética</option>
-          </select>
-        </label>
+        <FormField label="Início (UTC)">
+          {(control) => (
+            <input {...control} type="date" className={selectClass} value={filters.start}
+              max={filters.end || today} onChange={(event) => {
+                setFilters({ ...filters, start: event.target.value });
+              }} />
+          )}
+        </FormField>
+        <FormField label="Fim (UTC)">
+          {(control) => (
+            <input {...control} type="date" className={selectClass} value={filters.end}
+              min={filters.start || undefined} max={today} onChange={(event) => {
+                setFilters({ ...filters, end: event.target.value });
+              }} />
+          )}
+        </FormField>
+        <FormField label="Tipologia">
+          {(control) => (
+            <select {...control} className={selectClass} value={filters.document_type} onChange={(event) => {
+              setFilters({ ...filters, document_type: event.target.value });
+            }}>
+              <option value="">Todas</option>
+              {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          )}
+        </FormField>
+        <FormField label="Origem da avaliação">
+          {(control) => (
+            <select {...control} className={selectClass} value={filters.origin} onChange={(event) => {
+              setFilters({ ...filters, origin: event.target.value });
+            }}>
+              <option value="">Todas</option>
+              <option value="real_anonymized">Real anonimizada</option>
+              <option value="synthetic">Sintética</option>
+            </select>
+          )}
+        </FormField>
       </div>
 
       {!data && !error && <LoadingState label="Carregando indicadores…" rows={3} />}
@@ -159,50 +165,41 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
           </section>
           <section aria-labelledby="evaluations-heading" className="space-y-3">
             <h2 id="evaluations-heading" className="text-lg font-semibold">Avaliações com gabarito</h2>
-            {data.evaluations.length === 0 ? (
-              <p className="rounded-lg bg-white p-4">Nenhuma avaliação registrada para estes filtros.</p>
-            ) : (
-              <div tabIndex={0} role="region" aria-labelledby="evaluations-heading" className="overflow-x-auto rounded-lg bg-white shadow-(--shadow-bndes-card)">
-                <table className="w-full min-w-[48rem] text-left text-sm">
-                  <thead className="bg-bndes-blue text-white">
-                    <tr>
-                      {['Execução (UTC)', 'Acervo e tipologia', 'Acurácia', 'Recall de campos', 'CER', 'Falsos positivos'].map((label) =>
-                        <th key={label} scope="col" className="px-3 py-2 font-semibold">{label}</th>,
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.evaluations.map((item) => (
-                      <tr key={item.run_id + item.counts.document_type} className="border-b border-bndes-border">
-                        <td className="px-3 py-2">
-                          <time dateTime={item.executed_at}>{dateTime.format(new Date(item.executed_at))}</time>
-                          <div className="text-xs text-bndes-ink/75">SHA {item.app_commit.slice(0, 8)}</div>
-                        </td>
-                        <th scope="row" className="px-3 py-2">
-                          {TYPES.find(([value]) => value === item.counts.document_type)?.[1] ?? item.counts.document_type}
-                          <div className="text-xs font-normal text-bndes-ink/75">
-                            {item.origin === 'synthetic' ? 'Sintético' : 'Real anonimizado'}
-                          </div>
-                        </th>
-                        <td className="px-3 py-2">
-                          {formatPercent(item.accuracy)}
-                          <div className="text-xs text-bndes-ink/75">{item.counts.documents} documentos</div>
-                        </td>
-                        <td className="px-3 py-2">
-                          {formatPercent(item.recall)}
-                          <div className="text-xs text-bndes-ink/75">{item.counts.fields_expected} campos</div>
-                        </td>
-                        <td className="px-3 py-2">
-                          {formatPercent(item.character_error_rate)}
-                          <div className="text-xs text-bndes-ink/75">{item.counts.reference_characters} caracteres</div>
-                        </td>
-                        <td className="px-3 py-2 tabular-nums">{item.counts.false_positives}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <DataTable
+              caption="Avaliações com gabarito"
+              columns={['Execução (UTC)', 'Acervo e tipologia', 'Acurácia', 'Recall de campos', 'CER', 'Falsos positivos']}
+              status={data.evaluations.length === 0
+                ? { kind: 'empty', message: 'Nenhuma avaliação registrada para estes filtros.' }
+                : { kind: 'ready' }}
+            >
+              {data.evaluations.map((item) => (
+                <tr key={item.run_id + item.counts.document_type}>
+                  <td className="px-4 py-3 align-top">
+                    <time dateTime={item.executed_at}>{dateTime.format(new Date(item.executed_at))}</time>
+                    <div className="text-xs text-bndes-ink/75">SHA {item.app_commit.slice(0, 8)}</div>
+                  </td>
+                  <th scope="row" className="px-4 py-3 text-left align-top font-medium text-bndes-ink">
+                    {TYPES.find(([value]) => value === item.counts.document_type)?.[1] ?? item.counts.document_type}
+                    <div className="text-xs font-normal text-bndes-ink/75">
+                      {item.origin === 'synthetic' ? 'Sintético' : 'Real anonimizado'}
+                    </div>
+                  </th>
+                  <td className="px-4 py-3 align-top">
+                    {formatPercent(item.accuracy)}
+                    <div className="text-xs text-bndes-ink/75">{item.counts.documents} documentos</div>
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    {formatPercent(item.recall)}
+                    <div className="text-xs text-bndes-ink/75">{item.counts.fields_expected} campos</div>
+                  </td>
+                  <td className="px-4 py-3 align-top">
+                    {formatPercent(item.character_error_rate)}
+                    <div className="text-xs text-bndes-ink/75">{item.counts.reference_characters} caracteres</div>
+                  </td>
+                  <td className="px-4 py-3 align-top tabular-nums">{item.counts.false_positives}</td>
+                </tr>
+              ))}
+            </DataTable>
             {data.history_truncated && <p role="status">Refine o período ou a tipologia para ver os resultados anteriores.</p>}
           </section>
         </>
