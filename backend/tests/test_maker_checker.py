@@ -169,6 +169,22 @@ def test_generate_requests_json_object_and_uses_configured_timeout(monkeypatch):
     assert captured["timeout"] == 45.0
 
 
+def test_reasoning_effort_is_sent_only_when_configured(monkeypatch):
+    bodies = []
+
+    def fake_post(url, **kwargs):
+        bodies.append(kwargs["json"])
+        return _ok_response()
+
+    _patch_post(monkeypatch, fake_post)
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", None)
+    LLMClient(api_key="test-key").generate("prompt")
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "none")
+    LLMClient(api_key="test-key").generate("prompt")
+    assert "reasoning_effort" not in bodies[0]
+    assert bodies[1]["reasoning_effort"] == "none"
+
+
 def test_generate_retries_on_rate_limit_and_then_succeeds(monkeypatch):
     responses = [_status_response(429), _status_response(503), _ok_response("pronto")]
     sleeps = []

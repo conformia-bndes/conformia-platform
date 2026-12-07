@@ -267,6 +267,8 @@ class LLMClient:
                 # suportam o parametro (modelos gratuitos do OpenRouter) o ignoram.
                 "response_format": {"type": "json_object"},
             }
+            if settings.LLM_REASONING_EFFORT:
+                payload["reasoning_effort"] = settings.LLM_REASONING_EFFORT
             url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
 
             # LLM_TIMEOUT_SECONDS limita a chamada, incluindo retries e esperas; o orcamento

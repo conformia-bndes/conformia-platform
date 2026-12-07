@@ -246,6 +246,12 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=300)
     LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
     LLM_TEMPERATURE: float = 0.0
+    # Esforco de raciocinio enviado ao endpoint compativel com OpenAI. Ausente (None) nao envia o
+    # campo, preservando o comportamento de provedores externos. "none" desliga o raciocinio em
+    # modelos como qwen3.5 no Ollama, cuja saida sem isso vem vazia com o limite consumido.
+    LLM_REASONING_EFFORT: Union[str, None] = Field(
+        default=None, pattern=r"^(none|minimal|low|medium|high)$"
+    )
     # Orcamento unico, por documento, de TODAS as chamadas LLM (Maker, Checker, regras HYBRID),
     # contado desde o inicio do processamento. Ver docs/development/llm-budget.md.
     LLM_EVALUATION_BUDGET_SECONDS: float = Field(default=420.0, gt=0)

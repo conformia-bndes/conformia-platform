@@ -187,6 +187,21 @@ def test_default_time_budget_order_is_accepted():
     )
 
 
+def test_reasoning_effort_defaults_to_unset():
+    assert _settings().LLM_REASONING_EFFORT is None
+
+
+@pytest.mark.parametrize("value", ["none", "minimal", "low", "medium", "high"])
+def test_reasoning_effort_accepts_known_values(value):
+    assert _settings(LLM_REASONING_EFFORT=value).LLM_REASONING_EFFORT == value
+
+
+@pytest.mark.parametrize("value", ["", "off", "NONE", "max"])
+def test_reasoning_effort_rejects_unknown_values(value):
+    with pytest.raises(ValidationError):
+        _settings(LLM_REASONING_EFFORT=value)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
