@@ -12,6 +12,7 @@ import httpx
 from celery.exceptions import SoftTimeLimitExceeded
 
 from app.core.config import settings
+from app.idp.extractor import PAGE_BREAK_SEPARATOR
 
 logger = logging.getLogger(__name__)
 
@@ -365,7 +366,10 @@ def is_grounded_in_document(citation: Any, document_text: str) -> bool:
     citation_norm = _normalize_for_match(citation)
     if len(citation_norm.replace(" ", "")) < MIN_GROUNDED_CITATION_CHARS:
         return False
-    return citation_norm in _normalize_for_match(document_text)
+    # O separador entre paginas e artefato da extracao: uma citacao que atravessa a quebra de
+    # pagina e literal no documento e nao pode falhar por causa dele.
+    document_norm = _normalize_for_match(document_text.replace(PAGE_BREAK_SEPARATOR, "\n"))
+    return citation_norm in document_norm
 
 
 def _is_valid_assessment(value: Any) -> bool:

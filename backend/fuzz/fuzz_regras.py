@@ -47,6 +47,7 @@ from app.ai.llm_client import (  # noqa: E402
     _normalize_for_match,
     is_grounded_in_document,
 )
+from app.idp.extractor import PAGE_BREAK_SEPARATOR  # noqa: E402
 from app.services.rules_engine import (  # noqa: E402
     VALIDITY_REQUIRED_CATEGORIES,
     RulesEngine,
@@ -103,7 +104,9 @@ def check(
         assert applicable and all(status == "COMPLIANT" for status in applicable), statuses
 
     if is_grounded_in_document(citation, text):
-        assert _normalize_for_match(citation) in _normalize_for_match(text), citation
+        # Mesma forma usada pela ancoragem: o separador de pagina nao e conteudo.
+        grounding_text = text.replace(PAGE_BREAK_SEPARATOR, "\n")
+        assert _normalize_for_match(citation) in _normalize_for_match(grounding_text), citation
 
     start, end = slice_bounds
     excerpt = text[start:end]

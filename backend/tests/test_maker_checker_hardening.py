@@ -102,6 +102,26 @@ def test_accented_literal_citation_is_grounded_regardless_of_accent_form():
     assert is_grounded_in_document("certidao de falencia", "Certidão de Falência emitida") is True
 
 
+def test_citation_spanning_page_break_is_grounded():
+    """Regressao (L-14): o separador de pagina e artefato da extracao, nao conteudo.
+
+    Uma citacao literal que atravessa a quebra de pagina precisa ser fundamentada.
+    """
+    from app.idp.extractor import PAGE_BREAK_SEPARATOR
+
+    document = "Pagina 1 de 2 - documento ficticio." + PAGE_BREAK_SEPARATOR
+    document += "CONDICIONANTES AMBIENTAIS\n1. Manter monitoramento."
+    assert is_grounded_in_document("documento ficticio. CONDICIONANTES AMBIENTAIS", document)
+
+
+def test_page_break_marker_text_is_not_document_content():
+    from app.idp.extractor import PAGE_BREAK_SEPARATOR
+
+    document = "Pagina 1 de 2 - documento ficticio." + PAGE_BREAK_SEPARATOR + "FIM."
+    assert is_grounded_in_document("QUEBRA DE PAGINA", document) is False
+    assert is_grounded_in_document("documento ficticio. ASSINATURA", document) is False
+
+
 @pytest.mark.parametrize("citation", ["", "   ", "AB", "a b c", "...!!!", None])
 def test_empty_or_too_short_citation_is_not_grounded(citation):
     assert is_grounded_in_document(citation, DOCUMENT) is False

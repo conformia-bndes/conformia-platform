@@ -12,6 +12,9 @@ from pypdf import PdfReader
 logger = logging.getLogger(__name__)
 
 GENERIC_EXTRACTION_ERROR = "Falha ao extrair conteudo do documento."
+# Separador inserido entre paginas no texto completo. E artefato da extracao, nao conteudo do
+# documento: a ancoragem de citacoes o remove antes de comparar (ver llm_client).
+PAGE_BREAK_SEPARATOR = "\n\n--- [QUEBRA DE PÁGINA] ---\n\n"
 
 
 class ExtractionError(RuntimeError):
@@ -137,7 +140,7 @@ class DocumentExtractor:
                     )
                     full_text_list.append(page_text.strip())
 
-            full_text = "\n\n--- [QUEBRA DE PÁGINA] ---\n\n".join(full_text_list)
+            full_text = PAGE_BREAK_SEPARATOR.join(full_text_list)
             page_errors = [p["error"] for p in extracted_pages if p["error"]]
 
             if extracted_pages and len(page_errors) == len(extracted_pages):
