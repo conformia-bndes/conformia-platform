@@ -12,7 +12,12 @@ import time
 
 import pytest
 
-from app.ai.llm_client import LLMClient, LLMUnavailableError
+from app.ai.llm_client import (
+    EvaluationBudget,
+    LLMClient,
+    LLMUnavailableError,
+    MakerCheckerValidator,
+)
 from app.core.config import settings
 
 # Folga para jitter do escalonador e para o join/abandono da thread de transporte.
@@ -259,3 +264,77 @@ def test_server_error_retries_stop_at_budget(loopback_llm, monkeypatch):
     error, elapsed = _timed_generate(LLMClient(api_key="test-key"))
     assert isinstance(error, LLMUnavailableError)
     _assert_within_budget(elapsed)
+
+
+# Matriz do Maker-Checker: falhas reais de transporte em cada etapa, sob um orcamento
+# compartilhado de BUDGET_SECONDS. Toda falha deve terminar em revisao manual, dentro do prazo.
+MAKER_RULE = {
+    "id": "RULE-BNDES-004",
+    "title": "Certidao Negativa de Falencia",
+    "required_keywords": ["FALENCIA", "NADA CONSTA"],
+}
+MAKER_DOCUMENT = "TRIBUNAL DE JUSTICA - CERTIDAO DE FALENCIA - NADA CONSTA A RESPEITO DO REU."
+TRANSPORT_FAULTS = [
+    ("hold_headers",),
+    ("trickle",),
+    ("delayed_headers_then_stall", BUDGET_SECONDS * 0.9),
+    ("reset",),
+    ("partial_close",),
+    ("status", 503),
+]
+
+
+def _maker_json():
+    return json.dumps(
+        {
+            "assessment": "COMPLIANT",
+            "extracted_value": "NADA CONSTA A RESPEITO DO REU",
+            "confidence": 0.9,
+            "reasoning": "Trecho literal confirma ausencia de falencia.",
+        }
+    )
+
+
+def _timed_evaluate(client, budget_seconds=BUDGET_SECONDS):
+    started = time.monotonic()
+    result = MakerCheckerValidator(client=client).evaluate_rule(
+        MAKER_RULE, MAKER_DOCUMENT, budget=EvaluationBudget(budget_seconds)
+    )
+    return result, time.monotonic() - started
+
+
+def _assert_manual_within_budget(result, elapsed):
+    assert result["status"] == "MANUAL_REVIEW_REQUIRED"
+    assert result["is_verified"] is False
+    assert result["error"]
+    _assert_within_budget(elapsed)
+
+
+@pytest.mark.parametrize("fault", TRANSPORT_FAULTS, ids=lambda f: f[0])
+def test_maker_transport_fault_stays_within_budget_and_never_compliant(loopback_llm, fault):
+    loopback_llm([fault])
+    result, elapsed = _timed_evaluate(LLMClient(api_key="test-key"))
+    _assert_manual_within_budget(result, elapsed)
+
+
+@pytest.mark.parametrize("fault", TRANSPORT_FAULTS, ids=lambda f: f"checker-{f[0]}")
+def test_checker_transport_fault_stays_within_budget_and_never_compliant(loopback_llm, fault):
+    loopback_llm([("ok", _maker_json()), fault])
+    result, elapsed = _timed_evaluate(LLMClient(api_key="test-key"))
+    _assert_manual_within_budget(result, elapsed)
+
+
+def test_slow_maker_leaves_only_remaining_budget_for_checker(loopback_llm):
+    server = loopback_llm([("delayed_ok", BUDGET_SECONDS * 0.6, _maker_json()), ("hold_headers",)])
+    result, elapsed = _timed_evaluate(LLMClient(api_key="test-key"))
+    _assert_manual_within_budget(result, elapsed)
+    assert server.served == 2, "o Checker precisa ser tentado com o orcamento restante"
+
+
+def test_rate_limit_retry_cannot_outlive_shared_budget(loopback_llm, monkeypatch):
+    """Backoff de 2 s nao cabe no restante de 2 s: a retentativa nem deve ser agendada."""
+    server = loopback_llm([("status", 429), ("status", 429), ("status", 429)])
+    monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 3)
+    result, elapsed = _timed_evaluate(LLMClient(api_key="test-key"))
+    _assert_manual_within_budget(result, elapsed)
+    assert server.served == 1
