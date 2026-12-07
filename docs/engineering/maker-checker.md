@@ -46,13 +46,17 @@ zero quando não é.
 | Situação | Resultado |
 | :-- | :-- |
 | `OPENAI_API_KEY` ausente ou erro do provedor (`LLMUnavailableError`) | `MANUAL_REVIEW_REQUIRED`, com `error: LLM_UNAVAILABLE` na evidência |
+| Orçamento de avaliação do documento esgotado antes ou durante a chamada (`LLMBudgetExhaustedError`) | `MANUAL_REVIEW_REQUIRED`, com `error: LLM_BUDGET_EXHAUSTED` na evidência; nenhuma chamada adicional é feita |
 | Resposta do Maker ou do Checker que não é JSON válido | `MANUAL_REVIEW_REQUIRED` |
 | Status proposto fora do domínio | `MANUAL_REVIEW_REQUIRED` |
 | Checker rejeita ou aponta alucinação | `MANUAL_REVIEW_REQUIRED` |
 | Citação vazia ou inexistente no documento | `MANUAL_REVIEW_REQUIRED` |
 
-Configuração: `LLM_MODEL` (padrão `gpt-4o-mini`), `LLM_TEMPERATURE` (padrão `0.0`) e
-timeout de 30 segundos por chamada.
+Configuração: `LLM_MODEL` (padrão `gpt-4o-mini`), `LLM_TEMPERATURE` (padrão `0.0`),
+`LLM_TIMEOUT_SECONDS` (padrão 30 s, teto por chamada) e `LLM_EVALUATION_BUDGET_SECONDS`
+(padrão 420 s, orçamento compartilhado por todas as chamadas de um documento). Os prazos, a ordem
+obrigatória entre eles e o comportamento de estouro estão em
+[Orçamento de tempo da avaliação LLM](../development/llm-budget.md).
 
 ---
 
