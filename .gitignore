@@ -104,4 +104,11 @@ evals/sintetico/resultados/
 *.key
 
 # Relatorios de qualidade gerados por make reports (publicados pelo CI)
-reports/
+reports/*
+# Dossie de readiness da demo: versionado, com evidencias sanitizadas
+!reports/demo-readiness/
+# Brutos que nao vao para o git (podem conter tokens, cookies, HTML completo ou volume grande)
+reports/demo-readiness/**/raw/
+reports/demo-readiness/**/*.har
+reports/demo-readiness/**/*.log
+reports/demo-readiness/**/*.sqlite
