@@ -110,11 +110,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes tab-underline {
-  from { transform: scaleX(0.3); }
-  to { transform: scaleX(1); }
-}
-
 .audit-chevron {
   transform: rotate(0deg);
 }
@@ -131,24 +126,6 @@
   /* Opacity keeps fixed PDF dialogs anchored to the viewport during navigation. */
   main > [role="tabpanel"] {
     animation: panel-enter 180ms ease-out;
-  }
-
-  @media (forced-colors: none) {
-    [role="tab"][aria-selected="true"] {
-      position: relative;
-      border-bottom-color: transparent;
-    }
-
-    [role="tab"][aria-selected="true"]::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 -3px;
-      height: 3px;
-      background: var(--color-bndes-green-2);
-      transform-origin: center;
-      animation: tab-underline 195ms var(--entry-easing);
-      pointer-events: none;
-    }
   }
 
   .detail-enter, #report-checks-list {

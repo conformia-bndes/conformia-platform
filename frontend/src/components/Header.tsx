@@ -160,7 +160,7 @@ export function Header({
                   sm:text-sm flex items-center justify-center gap-2 leading-tight transition-colors
                   cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                     activeTab === id
-                      ? 'border-bndes-green-2 bg-bndes-blue-deep/70 text-white font-semibold'
+                      ? 'border-bndes-green-2 bg-bndes-blue-deep text-white font-semibold'
                       : 'border-transparent text-white/85 hover:text-white hover:bg-bndes-blue-3/70 font-medium'
                   }`}
               >

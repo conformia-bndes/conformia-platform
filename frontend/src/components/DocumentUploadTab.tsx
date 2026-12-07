@@ -284,7 +284,7 @@ export function DocumentUploadTab({
                   className={`inline-flex min-h-11 sm:min-h-0 items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
                     isActive
                       ? isHighlighted
-                        ? 'bg-bndes-ochre text-white border-bndes-ochre'
+                        ? 'bg-bndes-ochre-ink text-white border-bndes-ochre-ink'
                         : 'bg-bndes-blue text-white border-bndes-blue'
                       : isHighlighted
                         ? 'bg-bndes-ochre-tint text-bndes-ochre-ink border-bndes-ochre-border hover:bg-[#F7E7C8]'
@@ -293,11 +293,13 @@ export function DocumentUploadTab({
                 >
                   <span>{opt.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    className={`px-1.5 py-px rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-white/20 text-white'
+                        ? isHighlighted
+                          ? 'bg-white text-bndes-ochre-ink'
+                          : 'bg-[#336EA5] text-white'
                         : isHighlighted
-                          ? 'bg-bndes-ochre text-white'
+                          ? 'bg-bndes-ochre-ink text-white'
                           : 'bg-white text-bndes-ink-secondary border border-bndes-border'
                     }`}
                   >
