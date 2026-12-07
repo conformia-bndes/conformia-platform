@@ -113,9 +113,11 @@ def query_document(
     except Exception as exc:
         # Falha inesperada do conector: a trilha fecha com RESULT (nunca REQUESTED orfao) e o
         # cliente recebe erro tipado, sem laudo e sem detalhes internos.
+        # O log leva apenas o request_id gerado no servidor (correlaciona com a trilha de
+        # auditoria), nunca o valor de source vindo da requisicao.
         logger.warning(
-            "Consulta governamental falhou: source=%s failure_type=%s",
-            source,
+            "Consulta governamental falhou: request_id=%s failure_type=%s",
+            request_id,
             type(exc).__name__,
         )
         db.add(
