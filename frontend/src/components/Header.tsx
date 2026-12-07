@@ -107,7 +107,9 @@ export function Header({
                     : healthError
                       ? 'API Offline'
                       : health?.status === 'healthy'
-                        ? `API Online (v${health.version})`
+                        ? health.version
+                          ? `API Online (v${health.version})`
+                          : 'API Online'
                         : 'API Degradada'}
                 </span>
                 <button
@@ -156,7 +158,7 @@ export function Header({
                   onTabChange(next);
                   document.getElementById(`tab-${next}`)?.focus();
                 }}
-                className={`min-h-11 sm:min-h-0 py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px]
+                className={`relative min-h-11 sm:min-h-0 py-2.5 sm:py-3.5 px-2 sm:px-4 border-b-[3px] text-[11px]
                   sm:text-sm flex items-center justify-center gap-2 leading-tight transition-colors
                   cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                     activeTab === id
@@ -166,6 +168,7 @@ export function Header({
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{label}</span>
+                {activeTab === id && <span aria-hidden="true" className="tab-indicator" />}
               </button>
             ))}
           </div>

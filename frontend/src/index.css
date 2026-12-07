@@ -110,6 +110,43 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes tab-underline {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Indicador da aba ativa (span aria-hidden dentro do botao, sem pseudo-elemento: axe nao
+   resolve o fundo do rotulo quando o ancestral tem ::after). Sem forced-colors, a borda
+   inferior fica transparente e a barra verde ocupa a area da borda. A barra cresce por
+   transform: nao altera largura, posicao nem margens dos itens. Com forced-colors, a borda
+   estatica da classe do componente continua visivel. */
+.tab-indicator {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  [role="tab"][aria-selected="true"] {
+    border-bottom-color: transparent;
+  }
+
+  .tab-indicator {
+    display: block;
+    position: absolute;
+    inset: auto 0 -3px;
+    height: 3px;
+    background: var(--color-bndes-green-2);
+    transform: scaleX(1);
+    transform-origin: center;
+    pointer-events: none;
+  }
+}
+
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .tab-indicator {
+    animation: tab-underline 180ms ease-out;
+  }
+}
+
 .audit-chevron {
   transform: rotate(0deg);
 }
