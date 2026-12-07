@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone
 import hashlib
 import logging
 import os
+import threading
 import time
 from typing import Annotated, Any, Dict, Optional
 from urllib.parse import quote
@@ -36,7 +37,6 @@ from app.services import expiry_service
 from app.services import harness_events
 from app.services.document_listing import list_document_page
 from app.services.portfolio import business_date
-from app.services.document_recovery import expire_stale_processing_documents
 from app.services.notifications import LogExpiryNotifier
 from app.schemas.document import (
     DocumentDetailResponse,
@@ -57,6 +57,52 @@ logger = logging.getLogger(__name__)
 UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/tmp/conformia_uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50 MB
+MAX_FILENAME_LENGTH = 255  # limite de original_filename em documents (String(255))
+ALLOWED_UPLOAD_CONTENT_TYPES = frozenset(
+    {"application/pdf", "application/x-pdf", "application/octet-stream"}
+)
+PDF_HEADER_WINDOW = 1024  # "%PDF-" deve aparecer nos primeiros bytes
+PDF_TRAILER_WINDOW = 1024  # "%%EOF" deve aparecer nos ultimos bytes
+INVALID_PDF_DETAIL = "Arquivo fornecido nao e um PDF valido."
+
+
+def _has_pdf_structure(content: bytes) -> bool:
+    """Cabecalho e marcador final do PDF; um prefixo "%PDF" isolado nao basta."""
+    return b"%PDF-" in content[:PDF_HEADER_WINDOW] and b"%%EOF" in content[-PDF_TRAILER_WINDOW:]
+
+
+def _normalize_upload_content_type(raw: str | None) -> str:
+    if not raw:
+        return "application/pdf"
+    media_type = raw.split(";", 1)[0].strip().lower()
+    if media_type not in ALLOWED_UPLOAD_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Tipo de conteudo nao suportado para upload de PDF.",
+        )
+    return media_type
+
+
+def _discard_stored_object_in_background(object_name: str, doc_id: str) -> None:
+    """Compensacao sem atrasar a resposta: a remocao roda em thread daemon (best-effort)."""
+    threading.Thread(
+        target=_discard_stored_object,
+        args=(object_name, doc_id),
+        name="upload-cleanup",
+        daemon=True,
+    ).start()
+
+
+def _discard_stored_object(object_name: str, doc_id: str) -> None:
+    """Compensacao: remove do MinIO o objeto cujo registro nao foi gravado (best-effort)."""
+    try:
+        storage_service.delete_file(object_name)
+    except Exception as exc:
+        logger.error(
+            "Objeto de upload orfao nao removido (doc_id=%s): failure_type=%s",
+            doc_id,
+            type(exc).__name__,
+        )
 
 
 def _log_upload_dependency_failure(dependency: str, exc: Exception, started_at: float) -> None:
@@ -223,6 +269,13 @@ def upload_document(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Apenas arquivos no formato PDF sao suportados pelo Conform.IA BNDES.",
         )
+    # Validado antes de qualquer gravacao (disco, MinIO, banco).
+    if len(file.filename) > MAX_FILENAME_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Nome do arquivo excede o limite de {MAX_FILENAME_LENGTH} caracteres.",
+        )
+    content_type = _normalize_upload_content_type(file.content_type)
 
     # Leitura limitada: nunca mais que MAX_FILE_SIZE + 1 bytes em memoria
     try:
@@ -240,10 +293,10 @@ def upload_document(
             detail=f"Arquivo excede o limite maximo de {MAX_FILE_SIZE // (1024 * 1024)}MB.",
         )
 
-    if not content.startswith(b"%PDF"):
+    if not _has_pdf_structure(content):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Arquivo fornecido nao possui assinatura binaria valida de PDF (%PDF-).",
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=INVALID_PDF_DETAIL,
         )
 
     # Contagem barata (sem renderizar) antes de disco, MinIO e fila. Se o PDF nao puder
@@ -258,9 +311,10 @@ def upload_document(
             ),
         )
 
+    # Chave do objeto e nome local geram-se no servidor: o nome do cliente nao entra no MinIO.
     doc_id = str(uuid.uuid4())
-    safe_filename = f"{doc_id}_{os.path.basename(file.filename)}"
-    destination_path = os.path.join(UPLOAD_DIR, safe_filename)
+    object_name = f"{doc_id}.pdf"
+    destination_path = os.path.join(UPLOAD_DIR, object_name)
 
     # Gravacao local para processamento imediato
     try:
@@ -282,14 +336,17 @@ def upload_document(
             storage_path = upload_operation_runner.run(
                 lambda cancellation_event: storage_service.upload_file(
                     file_data=content,
-                    object_name=safe_filename,
-                    content_type=file.content_type or "application/pdf",
+                    object_name=object_name,
+                    content_type=content_type,
                     cancellation_event=cancellation_event,
                 ),
                 deadline,
             )
         except Exception as storage_err:
             _log_upload_dependency_failure("minio", storage_err, deadline_started)
+            # Timeout pode ocorrer depois da escrita concluida: a limpeza do eventual objeto
+            # orfao roda em segundo plano para nao atrasar a resposta de erro.
+            _discard_stored_object_in_background(object_name, doc_id)
             # A copia local e descartada (finally abaixo): sem o MinIO o documento ficaria
             # sem nenhum original, entao os dois modos recusam o upload.
             raise HTTPException(
@@ -308,9 +365,9 @@ def upload_document(
         )
         doc = Document(
             id=doc_id,
-            filename=safe_filename,
+            filename=object_name,
             original_filename=file.filename,
-            content_type=file.content_type or "application/pdf",
+            content_type=content_type,
             file_size=file_size,
             storage_path=storage_path,
             status=initial_status,
@@ -336,7 +393,12 @@ def upload_document(
                 details=upload_details,
             )
         )
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            _discard_stored_object(object_name, doc_id)
+            raise
         db.refresh(doc)
 
         task_id = None
@@ -359,7 +421,7 @@ def upload_document(
                 def dispatch_task(cancellation_event):
                     if cancellation_event.is_set():
                         raise UploadDependencyTimeout
-                    return process_document_task.delay(doc.id, destination_path, safe_filename)
+                    return process_document_task.delay(doc.id, destination_path, object_name)
 
                 recorder.emit("QUEUE", "STARTED")
                 task_id = upload_operation_runner.run(dispatch_task, deadline).id
@@ -426,9 +488,7 @@ def upload_document(
             status=ProcessingStatus(doc.status),
             file_size=doc.file_size,
             sha256=file_sha256,
-            total_pages=(
-                (doc.extracted_metadata.get("total_pages") or 0) if doc.extracted_metadata else 0
-            ),
+            total_pages=total_pages or 0,
             created_at=doc.created_at,
         )
     finally:
@@ -601,8 +661,6 @@ def get_document(document_id: str, db: Session = Depends(get_db)) -> DocumentDet
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Documento nao encontrado.",
         )
-    expire_stale_processing_documents(db, [doc])
-
     return DocumentDetailResponse(
         id=doc.id,
         original_filename=doc.original_filename,
@@ -666,7 +724,6 @@ def get_document_processing_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Documento nao encontrado.",
         )
-    expire_stale_processing_documents(db, [doc])
     return build_processing_status_response(doc)
 
 

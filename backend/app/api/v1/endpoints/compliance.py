@@ -8,7 +8,7 @@ from app.core.security import (
     Principal,
     require_audit_access,
     require_read_access,
-    require_write_access,
+    require_role,
 )
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -36,7 +36,9 @@ router = APIRouter()
 def verify_document_compliance(
     document_id: str,
     db: Session = Depends(get_db),
-    principal: Principal = Depends(require_write_access),
+    # Verificacao gera laudo com autor humano: chave pessoal ANALISTA ou ADMIN; a chave de
+    # servico compartilhada nao e aceita (performed_by nao pode ser "service").
+    principal: Principal = Depends(require_role("ANALISTA", "ADMIN")),
 ):
     """
     Executa o motor de regras determinísticas e orquestração Maker-Checker no texto do documento,

@@ -1,11 +1,15 @@
 """Conform.IA BNDES Platform - FastAPI Application Entrypoint."""
 
+import json
 import logging
 from contextlib import asynccontextmanager
+from typing import Any, MutableMapping
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.upload_timeout import upload_operation_runner
@@ -33,6 +37,82 @@ async def lifespan(app: FastAPI):
         upload_operation_runner.shutdown()
 
     logger.info(f"Finalizando conexões e encerrando {settings.PROJECT_NAME}.")
+
+
+class RequestBodyLimitMiddleware:
+    """
+    Limita o corpo de cada requisicao na propria API, nao apenas no proxy. Recusa com 413
+    pelo Content-Length declarado e, para corpos sem tamanho declarado (chunked), pelos bytes
+    efetivamente recebidos. Ao estourar, a leitura do corpo e interrompida e a resposta do app
+    e substituida.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        declared = _declared_length(scope)
+        if declared is not None and declared > self.max_bytes:
+            await _send_payload_too_large(send)
+            return
+
+        state = {"received": 0, "too_large": False, "started": False}
+
+        async def limited_receive() -> Message:
+            if state["too_large"]:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            if message["type"] == "http.request":
+                state["received"] += len(message.get("body", b""))
+                if state["received"] > self.max_bytes:
+                    state["too_large"] = True
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def guarded_send(message: MutableMapping[str, Any]) -> None:
+            if state["too_large"]:
+                return
+            if message["type"] == "http.response.start":
+                state["started"] = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except Exception:
+            if not state["too_large"]:
+                raise
+        if state["too_large"] and not state["started"]:
+            await _send_payload_too_large(send)
+
+
+def _declared_length(scope: Scope) -> int | None:
+    for name, value in scope.get("headers", []):
+        if name == b"content-length":
+            try:
+                return int(value)
+            except ValueError:
+                return None
+    return None
+
+
+async def _send_payload_too_large(send: Send) -> None:
+    body = json.dumps({"detail": "Requisicao excede o limite de tamanho permitido."}).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
 
 
 _DOCS_PATHS = {
@@ -76,13 +156,17 @@ def create_app() -> FastAPI:
             )
         return await call_next(request)
 
-    # Configuração do Middleware de CORS
+    # Configuração do Middleware de CORS. A autenticacao usa o cabecalho X-API-Key (nao cookies),
+    # entao credenciais nao sao aceitas em CORS; ALLOWED_ORIGINS nunca contem "*".
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    application.add_middleware(
+        RequestBodyLimitMiddleware, max_bytes=settings.MAX_REQUEST_BODY_BYTES
     )
 
     # Banco de dados indisponivel (conexao recusada, timeout, conexao perdida): e uma falha

@@ -1,11 +1,15 @@
 """Application configuration module using pydantic-settings."""
 
 import json
+import logging
 import re
 from functools import lru_cache
 from typing import Annotated, List, Literal, Union
+from urllib.parse import quote
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 UserRole = Literal["ANALISTA", "AUDITOR", "ADMIN"]
 
@@ -63,6 +67,8 @@ class Settings(BaseSettings):
     # Opt-in para aceitar requisicoes sem chave (sondagem local, testes). A revisao humana
     # nunca aceita acesso anonimo, qualquer que seja este valor.
     ALLOW_ANONYMOUS_ACCESS: bool = False
+    # Teto do corpo de qualquer requisicao, aplicado pela propria API (nao apenas pelo proxy).
+    MAX_REQUEST_BODY_BYTES: int = Field(default=52 * 1024 * 1024, ge=1024)
     # Segredos: obrigatorios e sem valor default no codigo (definidos via .env / ambiente)
     SECRET_KEY: str
     API_KEY: str
@@ -99,16 +105,26 @@ class Settings(BaseSettings):
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        origins: List[str] | None = None
         if isinstance(v, str):
             if v.startswith("[") and v.endswith("]"):
                 try:
-                    return json.loads(v)
-                except Exception:
-                    pass
-            return [i.strip() for i in v.split(",") if i.strip()]
+                    origins = json.loads(v)
+                except json.JSONDecodeError:
+                    logger.warning(
+                        "ALLOWED_ORIGINS comeca com '[' mas nao e JSON valido; "
+                        "usando lista separada por virgulas."
+                    )
+            if origins is None:
+                origins = [i.strip() for i in v.split(",") if i.strip()]
         elif isinstance(v, list):
-            return v
-        return []
+            origins = v
+        else:
+            origins = []
+        # Autenticacao por cabecalho X-API-Key: a origem precisa ser explicita. "*" nao e aceito.
+        if any(str(origin).strip() == "*" for origin in origins):
+            raise ValueError("ALLOWED_ORIGINS nao aceita '*'; liste as origens explicitamente.")
+        return origins
 
     # Banco de Dados PostgreSQL
     POSTGRES_SERVER: str = "postgres"
@@ -132,7 +148,8 @@ class Settings(BaseSettings):
         # Extrai valores para montar a URL caso DATABASE_URL não seja passada explicitamente
         values = info.data
         user = values.get("POSTGRES_USER", "conformia_user")
-        password = values.get("POSTGRES_PASSWORD", "")
+        password = quote(values.get("POSTGRES_PASSWORD", ""), safe="")
+        user = quote(user, safe="")
         server = values.get("POSTGRES_SERVER", "postgres")
         port = values.get("POSTGRES_PORT", 5432)
         db = values.get("POSTGRES_DB", "conformia_db")
@@ -155,7 +172,7 @@ class Settings(BaseSettings):
             return v
         password = info.data.get("REDIS_PASSWORD")
         if password:
-            return f"redis://:{password}@redis:6379/0"
+            return f"redis://:{quote(password, safe='')}@redis:6379/0"
         return "redis://redis:6379/0"
 
     @field_validator("CELERY_BROKER_URL", mode="before")

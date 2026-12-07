@@ -17,9 +17,9 @@ from app.core.config import ApiUser, settings
 from app.core.security import hash_api_key
 
 READINESS_URL = f"{settings.API_V1_STR}/readiness"
-AUDITOR_KEY = "aud.readiness:segredo-auditor-readiness"
-ANALYST_KEY = "ana.readiness:segredo-analista-readiness"
-ADMIN_KEY = "adm.readiness:segredo-admin-readiness"
+AUDITOR_KEY = "aud.readiness:segredo-auditor-readiness-0123456789abcdef0123456789abcdef"
+ANALYST_KEY = "ana.readiness:segredo-analista-readiness-0123456789abcdef0123456789abcdef"
+ADMIN_KEY = "adm.readiness:segredo-admin-readiness-0123456789abcdef0123456789abcdef"
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 SECRET_MARKERS = ("test-secret-key", "test-api-key", "test-postgres-password", "test-redis-pw")
 PROVIDER_SENTINEL = "SEGREDO-TESTE-123"
@@ -563,7 +563,7 @@ def test_one_analyst_is_not_enough(monkeypatch):
             ApiUser(
                 user_id="ana.unico",
                 role="ANALISTA",
-                key_hash=hash_api_key("segredo-unico-para-teste"),
+                key_hash=hash_api_key("segredo-unico-para-teste-0123456789abcdef0123456789abcdef"),
             )
         ],
     )
@@ -575,9 +575,21 @@ def test_two_distinct_analysts_are_operational(monkeypatch):
         settings,
         "API_USERS",
         [
-            ApiUser(user_id="ana.um", role="ANALISTA", key_hash=hash_api_key("segredo-um-teste")),
-            ApiUser(user_id="ana.dois", role="ANALISTA", key_hash=hash_api_key("segredo-dois")),
-            ApiUser(user_id="aud.um", role="AUDITOR", key_hash=hash_api_key("segredo-aud-teste")),
+            ApiUser(
+                user_id="ana.um",
+                role="ANALISTA",
+                key_hash=hash_api_key("segredo-um-teste-0123456789abcdef0123456789abcdef"),
+            ),
+            ApiUser(
+                user_id="ana.dois",
+                role="ANALISTA",
+                key_hash=hash_api_key("segredo-dois-0123456789abcdef0123456789abcdef"),
+            ),
+            ApiUser(
+                user_id="aud.um",
+                role="AUDITOR",
+                key_hash=hash_api_key("segredo-aud-teste-0123456789abcdef0123456789abcdef"),
+            ),
         ],
     )
     status = readiness._check_analysts()

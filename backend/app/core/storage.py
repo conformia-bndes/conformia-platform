@@ -38,6 +38,7 @@ class StorageService:
         self.secure = settings.MINIO_USE_SSL
         self._client: Optional[Minio] = None
         self._ping_client: Optional[Minio] = None
+        self._cleanup_client: Optional[Minio] = None
         self._bucket_ready = False
 
     def _build_client(self, timeout: urllib3.Timeout, retries) -> Minio:
@@ -126,6 +127,15 @@ class StorageService:
         storage_path = f"s3://{self.bucket_name}/{object_name}"
         logger.info("Arquivo enviado ao MinIO.")
         return storage_path
+
+    def delete_file(self, object_name: str) -> None:
+        """
+        Remove um objeto usado na compensacao de upload. Usa timeout curto e sem reintentos,
+        para que a limpeza nao prolongue a resposta de erro. Excecoes sao propagadas ao chamador.
+        """
+        if self._cleanup_client is None:
+            self._cleanup_client = self._build_client(PING_TIMEOUT, False)
+        self._cleanup_client.remove_object(self.bucket_name, object_name)
 
     def download_file(self, object_name: str, destination_path: str) -> None:
         """Baixa um objeto do MinIO para um arquivo local."""

@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.core.security import Principal, require_role
 from app.db.session import get_db
+from app.schemas.error import HTTPErrorResponse
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +24,8 @@ def _redis_client():
     return redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
 
 
-@router.get("", summary="Verificação de Saúde da API e Dependências")
-def get_health(db: Session = Depends(get_db)):
-    """
-    Retorna o status operacional da plataforma, versão, ambiente e conectividade
-    com PostgreSQL e Redis.
-    """
+def _collect_service_status(db: Session) -> dict:
+    """Estado de cada dependencia, sem detalhes de configuracao."""
     db_status = "healthy"
     try:
         db.execute(text("SELECT 1"))
@@ -54,10 +52,40 @@ def get_health(db: Session = Depends(get_db)):
 
     return {
         "status": overall_status,
+        "services": {"database": db_status, "redis": redis_status, "minio": minio_status},
+    }
+
+
+@router.get("", summary="Verificação de Saúde da API e Dependências")
+def get_health(db: Session = Depends(get_db)):
+    """
+    Endpoint publico de sondagem: retorna apenas o estado geral e o estado de cada dependencia
+    (PostgreSQL, Redis, MinIO). Versao, ambiente e configuracao ficam em /health/details.
+    """
+    return _collect_service_status(db)
+
+
+@router.get(
+    "/details",
+    summary="Diagnostico Detalhado de Configuracao (ADMIN)",
+    responses={
+        401: {"model": HTTPErrorResponse, "description": "Chave de API ausente ou invalida."},
+        403: {"model": HTTPErrorResponse, "description": "Perfil sem permissao para a operacao."},
+        404: {"model": HTTPErrorResponse, "description": "Recurso nao encontrado."},
+    },
+)
+def get_health_details(
+    db: Session = Depends(get_db),
+    actor: Principal = Depends(require_role("ADMIN")),
+):
+    """
+    Estado das dependencias e configuracao operacional. Exige chave pessoal de perfil ADMIN.
+    """
+    return {
+        **_collect_service_status(db),
         "app_name": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
         "allow_anonymous_access": settings.ALLOW_ANONYMOUS_ACCESS,
         "timestamp": datetime.utcnow().isoformat(),
-        "services": {"database": db_status, "redis": redis_status, "minio": minio_status},
     }

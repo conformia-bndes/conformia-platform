@@ -167,12 +167,12 @@ REFERENCE_PDF_EXPECTED_RESULTS: Dict[str, Dict[str, Any]] = {
         "error_contains": "sem texto legivel",
     },
     "invalido": {
-        "upload_status": 400,
+        "upload_status": 415,
         "processing_status": None,
         "document_type": None,
         "rule_status": None,
         "rule_id": None,
-        "error_contains": "assinatura binaria",
+        "error_contains": "nao e um PDF valido",
     },
 }
 

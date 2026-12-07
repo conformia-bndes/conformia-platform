@@ -15,7 +15,6 @@ from app.schemas.document import (
     QueueDocument,
     ReviewQueue,
 )
-from app.services.document_recovery import expire_stale_processing_documents
 
 
 def list_document_page(
@@ -66,18 +65,15 @@ def list_document_page(
     order_columns = (catalog.c.created_at, catalog.c.id)
     if order == "newest":
         order_columns = tuple(column.desc() for column in order_columns)
-    while True:
-        rows = selected.order_by(*order_columns).offset(skip).limit(limit).all()
-        docs = {
-            d.id: d
-            for d in db.query(Document)
-            .options(lazyload(Document.compliance_checks))
-            .filter(Document.id.in_([row.id for row in rows]))
-            .all()
-        }
-        if not expire_stale_processing_documents(db, list(docs.values())):
-            break
-        # A recuperação pode mover itens entre os filtros e alterar a página.
+    # Consulta sem efeito colateral: a expiracao de PROCESSING e feita pelo watchdog.
+    rows = selected.order_by(*order_columns).offset(skip).limit(limit).all()
+    docs = {
+        d.id: d
+        for d in db.query(Document)
+        .options(lazyload(Document.compliance_checks))
+        .filter(Document.id.in_([row.id for row in rows]))
+        .all()
+    }
     counts = dict.fromkeys(get_args(DocumentFilter), 0)
     for key, count in db.query(catalog.c.bucket, func.count()).group_by(catalog.c.bucket):
         counts[key] = count

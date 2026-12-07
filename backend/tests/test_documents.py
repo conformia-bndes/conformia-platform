@@ -36,14 +36,14 @@ def test_upload_invalid_extension(client):
 
 
 def test_upload_invalid_magic_bytes(client):
-    """Rejeita arquivos .pdf sem assinatura binaria %PDF."""
+    """Rejeita arquivos .pdf sem assinatura binaria %PDF-."""
     fake_file = io.BytesIO(b"MALFORMED_HEADER_NOT_A_REAL_PDF")
     response = client.post(
         "/api/v1/documents/upload",
         files={"file": ("documento_falso.pdf", fake_file, "application/pdf")},
     )
-    assert response.status_code == 400
-    assert "assinatura binaria" in response.json()["detail"]
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Arquivo fornecido nao e um PDF valido."
 
 
 def test_upload_valid_pdf_file(client, monkeypatch):
@@ -83,7 +83,8 @@ def test_upload_dispatches_task_to_worker_by_default(client, db_session, monkeyp
     assert data["task_id"] == "task-123"
     assert data["status"] == "PROCESSING"
     assert dispatched["document_id"] == data["id"]
-    assert dispatched["object_name"].endswith("_certidao.pdf")
+    # S7: a chave do objeto e gerada pelo servidor, sem o nome enviado pelo cliente.
+    assert dispatched["object_name"] == f"{data['id']}.pdf"
 
     # O estado do documento tambem e consultavel pela API
     detail = client.get(f"/api/v1/documents/{data['id']}")
