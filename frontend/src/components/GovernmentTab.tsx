@@ -66,7 +66,7 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
   }
 
   const requiresConsent = source === 'rfb' && modes?.rfb === 'live';
-  const field = 'w-full rounded-md border border-bndes-line bg-white px-3 py-2';
+  const field = 'w-full rounded-md border border-bndes-border bg-white px-3 py-2';
   return (
     <section aria-labelledby="government-title" className="max-w-3xl space-y-5">
       <h1 id="government-title" className="text-2xl font-semibold text-bndes-blue">Fontes governamentais</h1>
@@ -112,7 +112,7 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
             </button>
           </fieldset>
           {result && (
-            <p role="status" className="rounded-md border border-bndes-line p-3">
+            <p role="status" className="rounded-md border border-bndes-border p-3">
               {SOURCES[result.source]} · {OBSERVATIONS[result.observation]}. Revisão humana necessária.
             </p>
           )}

@@ -13,8 +13,8 @@ type Page = { kind: 'alerts'; rows: Alert[]; unknown: number }
   | { kind: 'deliveries'; rows: Delivery[] };
 const base = '/api/v1/portfolio';
 const step = 20;
-const input = 'rounded border border-slate-400 px-3 py-2 text-slate-900';
-const button = 'rounded border border-slate-400 px-3 py-2 text-sm font-semibold disabled:opacity-50';
+const input = 'rounded border border-bndes-border-strong px-3 py-2 text-bndes-ink';
+const button = 'rounded border border-bndes-border-strong px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const tabs: [View, string][] = [['alerts','Vencimentos'], ['operations','Operações'],
   ['revalidations','Revalidações'], ['deliveries','Envios']];
 const states: Record<string, string> = { PENDING: 'Aguardando envio', SENDING: 'Enviando',
@@ -92,7 +92,7 @@ export function PortfolioAlertsPanel() {
     setError('');
     setSkip(next);
   }
-  return <section aria-labelledby="portfolio-title" className="space-y-4 rounded-lg border bg-white p-4 text-slate-900 sm:p-6">
+  return <section aria-labelledby="portfolio-title" className="space-y-4 rounded-lg border bg-white p-4 text-bndes-ink sm:p-6">
     <h2 id="portfolio-title" className="text-xl font-semibold">Carteira e alertas de vencimento</h2>
     <nav aria-label="Visões da carteira" className="flex flex-wrap gap-2">
       {tabs.map(([id,label]) => <button key={id} className={button} aria-pressed={view === id}

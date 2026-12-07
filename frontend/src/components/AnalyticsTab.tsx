@@ -82,7 +82,7 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
   const data = result?.key === requestKey ? result.data : null;
   const error = result?.key === requestKey ? result.error : null;
   const today = new Date().toISOString().slice(0, 10);
-  const selectClass = 'block w-full rounded border border-bndes-line bg-white px-2 py-2 text-sm';
+  const selectClass = 'block w-full rounded border border-bndes-border bg-white px-2 py-2 text-sm';
 
   return (
     <section aria-labelledby="analytics-heading" className="space-y-6">
@@ -178,7 +178,7 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
                   </thead>
                   <tbody>
                     {data.evaluations.map((item) => (
-                      <tr key={item.run_id + item.counts.document_type} className="border-b border-bndes-line">
+                      <tr key={item.run_id + item.counts.document_type} className="border-b border-bndes-border">
                         <td className="px-3 py-2">
                           <time dateTime={item.executed_at}>{dateTime.format(new Date(item.executed_at))}</time>
                           <div className="text-xs text-bndes-ink/75">SHA {item.app_commit.slice(0, 8)}</div>
