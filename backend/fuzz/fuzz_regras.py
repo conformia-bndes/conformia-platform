@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import sys
+import unicodedata
 from pathlib import Path
 from typing import List, Optional
 
@@ -111,11 +112,23 @@ def check(
 
     start, end = slice_bounds
     excerpt = text[start:end]
-    # So trechos com tamanho minimo de citacao sao exigidos como fundamentados, e trechos que
-    # tocam o marcador de pagina nao sao conteudo do documento (a ancoragem o ignora).
+    # So trechos com tamanho minimo de citacao sao exigidos como fundamentados. Ficam de fora
+    # trechos que tocam o marcador de pagina (nao sao conteudo do documento) e trechos que
+    # comecam ou terminam com marca combinante: a remocao de marcas depende do caractere anterior
+    # na string, que fora da fatia muda.
     excerpt_chars = len(_normalize_for_match(excerpt).replace(" ", ""))
-    if excerpt_chars >= MIN_GROUNDED_CITATION_CHARS and not _touches_page_break(text, start, end):
+    if (
+        excerpt_chars >= MIN_GROUNDED_CITATION_CHARS
+        and not _touches_page_break(text, start, end)
+        and not _starts_or_ends_with_combining_mark(excerpt)
+    ):
         assert is_grounded_in_document(excerpt, text), (excerpt, text)
+
+
+def _starts_or_ends_with_combining_mark(excerpt: str) -> bool:
+    if not excerpt:
+        return False
+    return unicodedata.category(excerpt[0]) == "Mn" or unicodedata.category(excerpt[-1]) == "Mn"
 
 
 def _touches_page_break(text: str, start: int, end: int) -> bool:
