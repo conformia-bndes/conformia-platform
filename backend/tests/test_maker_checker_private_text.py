@@ -31,8 +31,10 @@ CHECKER_KEYS = {
 class _ScriptedClient:
     def __init__(self, *responses):
         self._responses = list(responses)
+        self.system_prompts = []
 
     def generate(self, prompt, system_prompt=None, *, budget=None):
+        self.system_prompts.append(system_prompt or "")
         return self._responses.pop(0)
 
 
@@ -63,6 +65,17 @@ def _checker(validation="APPROVED", hallucination=False, extra=None):
 def _run(*responses):
     client = _ScriptedClient(*responses)
     return MakerCheckerValidator(client=client).evaluate_rule(RULE, DOCUMENT)
+
+
+def test_prompts_do_not_ask_the_model_for_free_text():
+    client = _ScriptedClient(_maker(), _checker())
+    MakerCheckerValidator(client=client).evaluate_rule(RULE, DOCUMENT)
+
+    maker_system, checker_system = client.system_prompts
+    assert "'reasoning'" not in maker_system
+    assert "'critique'" not in checker_system
+    assert "Nao inclua explicacoes em texto livre." in maker_system
+    assert "Nao inclua explicacoes em texto livre." in checker_system
 
 
 def test_free_text_of_maker_and_checker_never_leaves_the_validator():
