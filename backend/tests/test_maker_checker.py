@@ -150,9 +150,11 @@ def test_generate_requests_json_object_and_uses_configured_timeout(monkeypatch):
 
     _patch_post(monkeypatch, fake_post)
     monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 45.0)
+    # Relogio congelado: o prazo restante de uma chamada sem orcamento e exatamente o configurado.
+    monkeypatch.setattr("app.ai.llm_client.time.monotonic", lambda: 1000.0)
     LLMClient(api_key="test-key").generate("prompt")
     assert captured["json"]["response_format"] == {"type": "json_object"}
-    assert 44.0 < captured["timeout"] <= 45.0
+    assert captured["timeout"] == 45.0
 
 
 def test_generate_retries_on_rate_limit_and_then_succeeds(monkeypatch):
