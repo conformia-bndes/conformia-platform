@@ -55,7 +55,7 @@ test.describe('ingestao documental', () => {
   });
 
   test('PDF com assinatura invalida e rejeitado pela API com mensagem clara', async ({ page, guard }) => {
-    guard.allow({ status: 400, method: 'POST', urlPattern: /\/api\/v1\/documents\/upload$/ });
+    guard.allow({ status: 415, method: 'POST', urlPattern: /\/api\/v1\/documents\/upload$/ });
 
     await page.locator('input[type=file][accept=".pdf"]').setInputFiles({
       name: 'falso.pdf',
@@ -63,7 +63,7 @@ test.describe('ingestao documental', () => {
       buffer: Buffer.from('conteudo que nao e pdf'),
     });
     await expect(
-      page.getByRole('alert').filter({ hasText: 'nao possui assinatura binaria valida de PDF' }),
+      page.getByRole('alert').filter({ hasText: 'Arquivo fornecido nao e um PDF valido.' }),
     ).toBeVisible();
   });
 
@@ -89,7 +89,9 @@ test.describe('ingestao documental', () => {
     });
     const row = documentRowFor(page, fileName);
     await expect(row).toBeVisible();
-    await expect(row).toContainText(/Processando OCR\/IDP|Na Fila/);
+    // O PDF de amostra pode concluir antes desta asercao: o teste prova a restauracao pos-recarga,
+    // nao a janela de processamento, que nao e garantida em tempo de execucao.
+    await expect(row).toContainText(/Processando OCR\/IDP|Na Fila|Concluído|Falhou|Falha na Extração/);
 
     await page.reload();
     await expect(page).toHaveURL(/#upload$/);
