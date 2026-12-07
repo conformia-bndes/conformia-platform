@@ -104,6 +104,16 @@ def test_document_without_runs_returns_null_run(client, db_session):
     assert runs == {"runs": []}
 
 
+def test_run_timestamps_are_serialized_with_utc_offset(client, db_session):
+    """O banco guarda UTC sem fuso; a resposta precisa ser RFC 3339 com fuso (format date-time)."""
+    _add_document(db_session, "doc-com-fuso")
+    _start_run("doc-com-fuso")
+    latest = client.get(f"{BASE}/doc-com-fuso/harness/runs/latest").json()
+    assert latest["run"]["started_at"].endswith(("Z", "+00:00"))
+    runs = client.get(f"{BASE}/doc-com-fuso/harness/runs").json()
+    assert runs["runs"][0]["started_at"].endswith(("Z", "+00:00"))
+
+
 def test_latest_run_returns_events_in_sequence_order(client, db_session):
     _add_document(db_session, "doc-ordem")
     run_id = _start_run("doc-ordem")

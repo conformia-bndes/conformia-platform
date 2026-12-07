@@ -3,10 +3,11 @@
 `metrics` aceita somente booleanos, numeros e codigos curtos: nenhum texto livre sai da API.
 """
 
-from datetime import datetime
 from typing import Annotated, Dict, List, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.schemas.types import UTCDateTime
 
 CODE_PATTERN = r"^[A-Z][A-Z0-9_]{0,59}$"
 ShortCode = Annotated[str, StringConstraints(pattern=CODE_PATTERN)]
@@ -24,8 +25,8 @@ class HarnessRunOut(BaseModel):
     task_id: Optional[str] = None
     attempt: int
     status: str = Field(description="RUNNING, COMPLETED, FAILED ou EXTRACTION_FAILED")
-    started_at: datetime
-    finished_at: Optional[datetime] = None
+    started_at: UTCDateTime
+    finished_at: Optional[UTCDateTime] = None
     provider: Optional[str] = Field(default=None, description="Somente o host do provedor")
     model: Optional[str] = None
 
@@ -42,8 +43,8 @@ class HarnessEventOut(BaseModel):
     chunk_index: Optional[int] = None
     chunk_total: Optional[int] = None
     attempt: int
-    started_at: Optional[datetime] = None
-    ended_at: Optional[datetime] = None
+    started_at: Optional[UTCDateTime] = None
+    ended_at: Optional[UTCDateTime] = None
     duration_ms: Optional[int] = None
     message_code: Optional[ShortCode] = None
     metrics: Optional[Dict[str, MetricValue]] = None
