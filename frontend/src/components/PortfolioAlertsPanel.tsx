@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
 import { apiClient } from '../services/api';
+import { describeApiError } from '../services/presentation';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 
 type View = 'alerts' | 'operations' | 'revalidations' | 'deliveries';
 interface Alert { id: string; original_filename: string; data_validade: string; days_remaining: number }
@@ -40,12 +42,7 @@ async function loadPage(view: View, skip: number, signal: AbortSignal): Promise<
 }
 
 function failure(error: unknown): string {
-  if (!axios.isAxiosError(error)) return 'Não foi possível consultar a carteira.';
-  if (error.response?.status === 401) return 'Autentique-se para acessar a carteira.';
-  if (error.response?.status === 403) return 'Seu perfil não tem permissão para esta operação.';
-  if (error.response?.status === 404) return 'Operação ou documento não encontrado.';
-  if (error.response?.status === 422) return 'Verifique a referência e os campos informados.';
-  return 'Falha na comunicação com o serviço da carteira.';
+  return describeApiError(error, 'Não foi possível consultar a carteira.');
 }
 
 export function PortfolioAlertsPanel() {
@@ -98,9 +95,9 @@ export function PortfolioAlertsPanel() {
       {tabs.map(([id,label]) => <button key={id} className={button} aria-pressed={view === id}
         disabled={busy} onClick={() => navigate(id)}>{label}</button>)}
     </nav>
-    {error && <p role="alert" className="text-red-800">{error} <button className={button} onClick={reload}>Tentar novamente</button></p>}
+    {error && <ErrorState message={error} onRetry={reload} />}
     {message && <p role="status">{message}</p>}
-    {!page && !error && <p role="status">Carregando carteira…</p>}
+    {!page && !error && <LoadingState label="Carregando carteira…" rows={3} />}
     {page?.kind === 'alerts' && <>
       <p>Validade indeterminada em certidões da carteira ativa: {page.unknown}.</p>
       {caps.emit && <button disabled={busy} className={button} onClick={()=>void mutate(async()=>{

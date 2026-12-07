@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import { describeApiError } from '../services/presentation';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 
 const TYPES = [
   ['CND_FEDERAL', 'CND Federal'],
@@ -127,15 +129,8 @@ export function AnalyticsTab({ credentialRevision }: { credentialRevision: numbe
         </label>
       </div>
 
-      {!data && !error && <p role="status">Carregando indicadores…</p>}
-      {error && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded border border-bndes-orange-border bg-bndes-orange-tint p-4">
-          <span>{error}</span>
-          <button type="button" className="underline" onClick={() => setRefresh((value) => value + 1)}>
-            Tentar novamente
-          </button>
-        </div>
-      )}
+      {!data && !error && <LoadingState label="Carregando indicadores…" rows={3} />}
+      {error && <ErrorState message={error} onRetry={() => setRefresh((value) => value + 1)} />}
       {data && (
         <>
           <p className="text-sm text-bndes-ink/75">

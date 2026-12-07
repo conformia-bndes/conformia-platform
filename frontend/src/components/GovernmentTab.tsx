@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import { describeApiError } from '../services/presentation';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 
 const SOURCES = {
   rfb: 'Receita Federal e PGFN',
@@ -70,13 +72,11 @@ export function GovernmentTab({ credentialRevision }: { credentialRevision: numb
   return (
     <section aria-labelledby="government-title" className="max-w-3xl space-y-5">
       <h1 id="government-title" className="text-2xl font-semibold text-bndes-blue">Fontes governamentais</h1>
-      {!modes && !error && <p role="status">Carregando fontes…</p>}
-      {error && <div role="alert" className="rounded-md bg-bndes-orange-tint p-3">
-        {error} {!modes && <button type="button" className="ml-2 underline" onClick={() => {
-          setError('');
-          reload((value) => value + 1);
-        }}>Tentar novamente</button>}
-      </div>}
+      {!modes && !error && <LoadingState label="Carregando fontes…" rows={2} />}
+      {error && <ErrorState message={error} onRetry={!modes ? () => {
+        setError('');
+        reload((value) => value + 1);
+      } : undefined} />}
       {modes && (
         <form className="space-y-4 rounded-lg bg-white p-4 shadow-(--shadow-bndes-card) sm:p-6"
           onSubmit={(event) => { event.preventDefault(); void consult(); }}>

@@ -2,14 +2,19 @@ import React, { useState } from 'react';
 import { RefreshCw, ChevronDown } from 'lucide-react';
 import { AuditLogItem } from '../services/api';
 import { presentAuditAction, presentAuditEntity } from '../services/presentation';
+import { Button } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 
 interface AuditTrailTabProps {
   auditLogs: AuditLogItem[];
   loadingAudit: boolean;
+  loadError: string | null;
   onRefreshAudit: () => void;
 }
 
-export function AuditTrailTab({ auditLogs, loadingAudit, onRefreshAudit }: AuditTrailTabProps) {
+export function AuditTrailTab({ auditLogs, loadingAudit, loadError, onRefreshAudit }: AuditTrailTabProps) {
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   const toggleExpand = (id: string) => {
@@ -25,28 +30,28 @@ export function AuditTrailTab({ auditLogs, loadingAudit, onRefreshAudit }: Audit
             Registro cronológico de todas as decisões automatizadas, avaliações Maker-Checker e uploads.
           </p>
         </div>
-        <button
-          type="button"
+        <Button
           onClick={onRefreshAudit}
-          className="w-full sm:w-auto justify-center px-3.5 py-2 rounded border border-bndes-border-strong bg-white text-xs font-semibold text-bndes-blue hover:bg-bndes-blue-tint hover:border-bndes-blue flex items-center space-x-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+          icon={
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin motion-reduce:animate-none' : ''}`}
+              aria-hidden="true"
+            />
+          }
         >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin motion-reduce:animate-none' : ''}`}
-            aria-hidden="true"
-          />
-          <span>Atualizar Logs</span>
-        </button>
+          Atualizar Logs
+        </Button>
       </div>
 
       <div className="bg-white rounded-md shadow-(--shadow-bndes-card) border border-bndes-border overflow-hidden">
         {loadingAudit && auditLogs.length === 0 ? (
-          <div className="p-8 text-center text-bndes-ink-muted text-sm">
-            Carregando trilha de auditoria...
+          <LoadingState label="Carregando trilha de auditoria..." rows={4} />
+        ) : loadError && auditLogs.length === 0 ? (
+          <div className="p-4">
+            <ErrorState message={loadError} onRetry={onRefreshAudit} />
           </div>
         ) : auditLogs.length === 0 ? (
-          <div className="p-8 text-center text-bndes-ink-muted text-sm">
-            Nenhum evento de auditoria registrado até o momento.
-          </div>
+          <EmptyState message="Nenhum evento de auditoria registrado até o momento." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-bndes-ink-secondary">

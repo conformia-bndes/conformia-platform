@@ -59,9 +59,11 @@ export default function App() {
 
   const [rules, setRules] = useState<ComplianceRule[]>([]);
   const [loadingRules, setLoadingRules] = useState<boolean>(false);
+  const [rulesError, setRulesError] = useState<string | null>(null);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const [activeReport, setActiveReport] = useState<ComplianceReport | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -208,7 +210,9 @@ export default function App() {
     setDocumentPage(null);
     setListError(null);
     setRules([]);
+    setRulesError(null);
     setAuditLogs([]);
+    setAuditError(null);
     setVerifyingId(null);
     setActiveReport(null);
     setApiKey(newKey);
@@ -271,15 +275,16 @@ export default function App() {
       const res = await apiService.getRules();
       if (requestedKey !== getApiKey()) return;
       setRules(res.rules || []);
+      setRulesError(null);
       dismissToast();
     } catch (error) {
       if (requestedKey !== getApiKey()) return;
       setRules([]);
-      showToast('error', describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
+      setRulesError(describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
     } finally {
       if (requestedKey === getApiKey()) setLoadingRules(false);
     }
-  }, [dismissToast, showToast]);
+  }, [dismissToast]);
 
   const loadAuditLogs = useCallback(async () => {
     const requestedKey = getApiKey();
@@ -288,15 +293,16 @@ export default function App() {
       const res = await apiService.getAuditTrail();
       if (requestedKey !== getApiKey()) return;
       setAuditLogs(res.items || []);
+      setAuditError(null);
       dismissToast();
     } catch (error) {
       if (requestedKey !== getApiKey()) return;
       setAuditLogs([]);
-      showToast('error', describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
+      setAuditError(describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
     } finally {
       if (requestedKey === getApiKey()) setLoadingAudit(false);
     }
-  }, [dismissToast, showToast]);
+  }, [dismissToast]);
 
   const openReportView = useCallback((report: ComplianceReport) => {
     setActiveReport(report);
@@ -626,6 +632,7 @@ export default function App() {
             <ChecklistTab
               rules={rules}
               loadingRules={loadingRules}
+              loadError={rulesError}
               onRefreshRules={loadRules}
             />
           )}
@@ -646,6 +653,7 @@ export default function App() {
             <AuditTrailTab
               auditLogs={auditLogs}
               loadingAudit={loadingAudit}
+              loadError={auditError}
               onRefreshAudit={loadAuditLogs}
             />
           )}

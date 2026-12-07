@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 import {
   FileText,
   UploadCloud,
@@ -350,9 +352,11 @@ export function DocumentUploadTab({
         </div>
 
         {error ? (
-          <p role="alert" className="p-6 text-bndes-orange-ink">{error}</p>
+          <div className="p-4">
+            <ErrorState message={error} onRetry={onRefreshDocuments} />
+          </div>
         ) : loadingDocs || !page ? (
-          <p role="status" className="p-6">Carregando documentos...</p>
+          <LoadingState label="Carregando documentos..." rows={4} />
         ) : page.counts.ALL === 0 && !searchQuery ? (
           <div className="p-8 text-center text-bndes-ink-muted text-sm">
             Nenhum documento ingerido até o momento.
