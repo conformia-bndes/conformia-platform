@@ -224,6 +224,49 @@ def test_list_documents(client, db_session):
     assert any(item["id"] == "doc-list-test-01" for item in data["items"])
 
 
+def test_list_documents_tolerates_completion_between_queries(client, db_session):
+    """Regressao: o worker conclui o documento entre a consulta da pagina e a leitura dos itens.
+
+    O bucket (PROCESSING) nao pode vazar como review_state, que aceita apenas estados de revisao.
+    """
+    from sqlalchemy import event
+
+    from tests.conftest import engine
+
+    db_session.add(
+        Document(
+            id="doc-race-01",
+            filename="corrida.pdf",
+            original_filename="corrida.pdf",
+            content_type="application/pdf",
+            file_size=1024,
+            storage_path="/tmp/corrida.pdf",
+            status="PROCESSING",
+        )
+    )
+    db_session.commit()
+
+    fired: list[str] = []
+
+    def _complete_between_queries(conn, cursor, statement, parameters, context, executemany):
+        if fired or "documents.id IN" not in statement:
+            return
+        fired.append(statement)
+        conn.exec_driver_sql("UPDATE documents SET status = 'COMPLETED' WHERE id = 'doc-race-01'")
+
+    event.listen(engine, "before_cursor_execute", _complete_between_queries)
+    try:
+        response = client.get("/api/v1/documents")
+    finally:
+        event.remove(engine, "before_cursor_execute", _complete_between_queries)
+
+    assert fired, "a corrida nao foi simulada"
+    assert response.status_code == 200
+    item = next(entry for entry in response.json()["items"] if entry["id"] == "doc-race-01")
+    assert item["status"] == "COMPLETED"
+    assert item["review_state"] is None
+
+
 def test_get_document_not_found(client):
     """Retorna 404 para documento inexistente."""
     response = client.get("/api/v1/documents/non-existent-uuid")

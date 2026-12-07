@@ -115,7 +115,9 @@ def list_document_page(
                 status=doc.status,
                 created_at=doc.created_at,
                 total_pages=metadata.get("total_pages") or 0,
-                review_state=row.bucket if doc.status == "COMPLETED" else None,
+                # row.status e row.bucket vêm da mesma consulta: doc.status pode já ter mudado
+                # (worker concluiu entre as duas leituras) e o bucket PROCESSING não é review_state.
+                review_state=row.bucket if row.status == "COMPLETED" else None,
             )
         )
     return DocumentListResponse(items=items, total=counts[filter_by], counts=counts, queue=queue)
