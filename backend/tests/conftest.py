@@ -49,6 +49,9 @@ def _no_network(monkeypatch):
     bucket = storage_module.storage_service.bucket_name
     readiness_store: dict = {}
 
+    # Sessoes de aplicacao (worker e emissor do harness) usam a base em memoria dos testes;
+    # sem isso, cada emissao tentaria conectar ao PostgreSQL configurado.
+    monkeypatch.setattr("app.db.session.SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(storage_module.storage_service, "ping", lambda: True)
     monkeypatch.setattr(
         storage_module.storage_service,

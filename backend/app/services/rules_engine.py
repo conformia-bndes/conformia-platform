@@ -8,7 +8,7 @@ import re
 import unicodedata
 from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
-from app.ai.llm_client import EvaluationBudget, MakerCheckerValidator
+from app.ai.llm_client import EvaluationBudget, MakerCheckerValidator, is_grounded_in_document
 from app.core.config import settings
 from app.idp.parser import scan_validity_dates
 
@@ -27,6 +27,18 @@ def rule_requires_validity(rule: Dict[str, Any]) -> bool:
 _NEGATION_PREFIX_RE = re.compile(
     r"(?:^|\b)(?:NAO(?:\s+(?:CONSTAM?|EXISTEM?|HA|POSSUI))?|NENHUM[A]?|SEM|INEXISTENCIA\s+DE)\s+$"
 )
+
+
+def _deterministic_grounding(result: Dict[str, Any], full_text: str) -> Tuple[bool, bool]:
+    """
+    Validacao algorítmica de uma regra decidida sem LLM: as citacoes devem existir
+    literalmente no texto (fundamentacao) e existir ao menos uma (pertinencia a regra).
+    """
+    evidence = result.get("evidence") or {}
+    citations = evidence.get("citations") or []
+    texts = [item.get("text") for item in citations if isinstance(item, dict) and item.get("text")]
+    grounded = bool(texts) and all(is_grounded_in_document(text, full_text) for text in texts)
+    return grounded, bool(texts)
 
 
 def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
@@ -218,6 +230,8 @@ class RulesEngine:
             results.append(result)
             if result.get("status") == "COMPLIANT":
                 compliant_count += 1
+            if budget.observer is not None:
+                self._observe_rule(budget.observer, rule, result, full_text)
             if on_rule_evaluated is not None:
                 on_rule_evaluated()
 
@@ -234,6 +248,49 @@ class RulesEngine:
             "results": results,
             "checks": results,
         }
+
+    @staticmethod
+    def _observe_rule(
+        observer: Any, rule: Dict[str, Any], result: Dict[str, Any], full_text: str
+    ) -> None:
+        """Eventos de uma regra avaliada: etapa determinística (sem LLM) e validacao."""
+        rule_id = rule["id"]
+        if result.get("checker_type") == "DETERMINISTIC":
+            observer.emit(
+                "RULES_DETERMINISTIC",
+                "SUCCEEDED",
+                rule_id=rule_id,
+                message_code="DETERMINISTIC_NO_LLM",
+                metrics={"result": result["status"]},
+            )
+            grounded, related = _deterministic_grounding(result, full_text)
+            observer.emit(
+                "VALIDATE",
+                "SUCCEEDED",
+                rule_id=rule_id,
+                metrics={"grounded": grounded, "related": related},
+            )
+            return
+
+        evidence = result.get("evidence") or {}
+        grounded = evidence.get("evidence_grounded") is True
+        related = evidence.get("evidence_related") is True
+        if evidence.get("maker_output") is None:
+            observer.emit(
+                "VALIDATE",
+                "SKIPPED",
+                rule_id=rule_id,
+                message_code=evidence.get("error") or "LLM_NOT_EXECUTED",
+                metrics={"grounded": False, "related": False},
+            )
+            return
+        observer.emit(
+            "VALIDATE",
+            "SUCCEEDED" if grounded and related else "FAILED",
+            rule_id=rule_id,
+            message_code=None if grounded and related else "GROUNDING_FAILED",
+            metrics={"grounded": grounded, "related": related},
+        )
 
     def not_evaluable(self, reason: str) -> Dict[str, Any]:
         """
@@ -677,6 +734,13 @@ class RulesEngine:
             }
 
         # Regra HIBRIDA / SEMANTICA: Se o deterministico deu positivo, valida com Maker-Checker
+        if budget.observer is not None:
+            budget.observer.emit(
+                "RULES_DETERMINISTIC",
+                "SKIPPED",
+                rule_id=rule["id"],
+                message_code="LLM_REQUIRED",
+            )
         harness_result = self.maker_checker.evaluate_rule(rule, full_text, budget=budget)
         maker_output = harness_result.get("maker_output") or {}
         reasoning = maker_output.get("reasoning") or harness_result.get("reasoning", "")

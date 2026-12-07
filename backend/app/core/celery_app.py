@@ -5,7 +5,7 @@ import os
 import time
 from time import perf_counter
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 from celery import Celery
 from celery.exceptions import MaxRetriesExceededError, SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
@@ -209,6 +209,49 @@ def _record_failure_or_generic(
         return "EXTRACTION_FAILED", GENERIC_EXTRACTION_ERROR
 
 
+def _task_id(task: Any) -> Optional[str]:
+    return getattr(getattr(task, "request", None), "id", None)
+
+
+def _elapsed_ms(started: float) -> float:
+    return (perf_counter() - started) * 1000
+
+
+def _extraction_code(exc: Exception) -> str:
+    from app.idp.extractor import ExtractionError
+
+    return exc.code if isinstance(exc, ExtractionError) else "EXTRACTION_FAILED"
+
+
+def _record_ocr_stage(recorder: Any, extracted: Dict[str, Any]) -> None:
+    """Estagio OCR: SKIPPED quando nenhuma pagina precisou de OCR; senao, contagens reais."""
+    pages = extracted.get("pages") or []
+    attempted = sum(1 for page in pages if page.get("ocr_attempted"))
+    if attempted == 0:
+        recorder.emit("OCR", "SKIPPED", message_code="OCR_NOT_NEEDED")
+        return
+    scanned = sum(1 for page in pages if page.get("is_scanned"))
+    failed = sum(1 for page in pages if (page.get("error") or {}).get("code") == "OCR_FAILED")
+    succeeded = scanned > 0 or failed == 0
+    recorder.emit(
+        "OCR",
+        "SUCCEEDED" if succeeded else "FAILED",
+        message_code=None if succeeded else "OCR_FAILED",
+        duration_ms=extracted.get("ocr_duration_ms"),
+        metrics={
+            "ocr_attempted_pages": attempted,
+            "ocr_pages": scanned,
+            "ocr_failed_pages": failed,
+        },
+    )
+
+
+def _classification_metrics(document_type: Optional[str]) -> Dict[str, Any]:
+    if document_type:
+        return {"identified": True, "document_type": document_type}
+    return {"identified": False}
+
+
 @celery.task(
     bind=True,
     name="app.idp.tasks.process_document",
@@ -225,6 +268,9 @@ def process_document_task(
     Por seguranca (Issue #164), `file_path` e validado/derivado de `document_id` estritamente
     dentro de `UPLOAD_DIR`, e `object_name` recebido pelo broker nao e confiado (derivado do
     registro persistido do documento).
+
+    Cada tentativa com documento reivindicado vira uma execucao do harness; a execucao
+    termina com o estado desta tentativa (COMPLETED, EXTRACTION_FAILED ou FAILED).
     """
     # Valida os argumentos antes de qualquer acesso a disco ou storage externo.
     _validate_and_resolve_task_paths(document_id, file_path)
@@ -234,6 +280,7 @@ def process_document_task(
     from app.ai.llm_client import EvaluationBudget
     from app.idp.extractor import DocumentExtractor, ExtractionError
     from app.idp.parser import extract_fields_and_evidence
+    from app.services import harness_events
     from app.services import processing_lifecycle as lifecycle
     from app.services.compliance_service import evaluation_input, run_evaluation
     from app.services.review_service import ReviewConflict
@@ -249,6 +296,8 @@ def process_document_task(
     )
     safe_file_path: Optional[str] = None
     attempt: Optional[int] = None
+    celery_attempt = int(getattr(getattr(self, "request", None), "retries", 0) or 0) + 1
+    recorder = harness_events.HarnessRecorder(None)
     # Fases em transacoes curtas: nenhuma sessao fica aberta durante a avaliacao (LLM).
     try:
         with SessionLocal() as db:
@@ -268,6 +317,10 @@ def process_document_task(
                 "skipped": True,
             }
         attempt = claim.attempt
+        recorder = harness_events.HarnessRecorder(
+            harness_events.find_or_start_worker_run(document_id, _task_id(self), celery_attempt),
+            attempt=celery_attempt,
+        )
 
         safe_file_path, safe_object_name = _validate_and_resolve_task_paths(
             document_id, file_path, doc_filename=claim.filename
@@ -280,7 +333,24 @@ def process_document_task(
             storage_service.download_file(safe_object_name, safe_file_path)
 
         extractor = DocumentExtractor()
-        extracted_data = extractor.extract(safe_file_path, document_id=document_id)
+        extract_started = perf_counter()
+        try:
+            extracted_data = extractor.extract(safe_file_path, document_id=document_id)
+        except Exception as exc:
+            recorder.emit(
+                "EXTRACT",
+                "FAILED",
+                message_code=_extraction_code(exc),
+                duration_ms=_elapsed_ms(extract_started),
+            )
+            raise
+        recorder.emit(
+            "EXTRACT",
+            "SUCCEEDED",
+            duration_ms=_elapsed_ms(extract_started),
+            metrics={"pages": len(extracted_data.get("pages") or [])},
+        )
+        _record_ocr_stage(recorder, extracted_data)
         extracted_text = extracted_data.get("full_text")
         doc_metadata = extracted_data.get("metadata") or {}
         extraction_result = extract_fields_and_evidence(
@@ -293,7 +363,12 @@ def process_document_task(
             lifecycle.store_extraction(db, document_id, attempt, extracted_text, doc_metadata)
 
         data = evaluation_input(extracted_text, doc_metadata)
-        budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS, started_at=task_started)
+        recorder.emit("CLASSIFY", "SUCCEEDED", metrics=_classification_metrics(data.document_type))
+        budget = EvaluationBudget(
+            settings.LLM_EVALUATION_BUDGET_SECONDS,
+            started_at=task_started,
+            observer=recorder,
+        )
 
         def record_rule_activity() -> None:
             with SessionLocal() as db:
@@ -305,15 +380,28 @@ def process_document_task(
             on_rule_evaluated=record_rule_activity,
         )
         with SessionLocal() as db:
-            lifecycle.commit_evaluation(
-                db,
-                document_id,
-                attempt,
-                evaluation,
-                data.document_type,
-                performed_by="CELERY_WORKER",
-                processing_started=processing_started,
-            )
+            try:
+                lifecycle.commit_evaluation(
+                    db,
+                    document_id,
+                    attempt,
+                    evaluation,
+                    data.document_type,
+                    performed_by="CELERY_WORKER",
+                    processing_started=processing_started,
+                )
+            except Exception as exc:
+                conflict = isinstance(exc, (lifecycle.StaleAttemptError, ReviewConflict))
+                recorder.emit(
+                    "PERSIST",
+                    "FAILED",
+                    message_code="PERSIST_CONFLICT" if conflict else "PERSIST_ERROR",
+                )
+                recorder.finish("FAILED")
+                raise
+        # PERSIST so e emitido depois do commit de negocio que grava o laudo.
+        recorder.emit("PERSIST", "SUCCEEDED")
+        recorder.finish("COMPLETED")
 
         logger.info(
             f"Processamento concluido para {document_id}. "
@@ -327,6 +415,7 @@ def process_document_task(
     except lifecycle.StaleAttemptError as exc:
         # Outra execucao ou o watchdog assumiu o documento: nada e gravado por esta tentativa.
         logger.warning("Tentativa obsoleta ignorada (doc_id=%s): %s", document_id, exc)
+        recorder.finish("FAILED")
         return {"document_id": document_id, "status": "SUPERSEDED", "skipped": True}
     except Exception as exc:
         logger.error(f"Erro ao processar documento {document_id}: {str(exc)}", exc_info=True)
@@ -338,6 +427,7 @@ def process_document_task(
             error_code, public_message = _record_failure_or_generic(
                 SessionLocal, document_id, attempt, exc
             )
+            recorder.finish("EXTRACTION_FAILED")
             return {
                 "document_id": document_id,
                 "status": "EXTRACTION_FAILED",
@@ -347,6 +437,7 @@ def process_document_task(
 
         # Falha transitoria com tentativas restantes: o documento segue em PROCESSING e a
         # nova execucao abre outra tentativa (claim) ao comecar.
+        recorder.finish("FAILED")
         try:
             self.retry(exc=exc, countdown=10, max_retries=max_retries)
         except MaxRetriesExceededError:

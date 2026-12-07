@@ -22,6 +22,7 @@ from app.services.compliance_service import (
     resolve_document_type,
     run_evaluation,
 )
+from app.services import harness_events
 from app.services.document_recovery import expire_stale_processing_documents
 from app.services.processing_lifecycle import StaleAttemptError, commit_verification
 from app.services.report_pdf import read_report_snapshot, render_report
@@ -70,11 +71,19 @@ def verify_document_compliance(
         ) from exc
     db.commit()
 
-    # Fase 2 (sem transacao aberta): a avaliacao pode chamar o LLM.
-    evaluation = run_evaluation(
-        data,
-        budget=EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS),
+    # Execucao do harness desta verificacao (gatilho VERIFY).
+    recorder = harness_events.HarnessRecorder(
+        harness_events.start_run(document_id, "VERIFY", attempt=1), attempt=1
     )
+    # Fase 2 (sem transacao aberta): a avaliacao pode chamar o LLM.
+    try:
+        evaluation = run_evaluation(
+            data,
+            budget=EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS, observer=recorder),
+        )
+    except Exception:
+        recorder.finish("FAILED")
+        raise
 
     # Fase 3 (transacao curta): grava somente se o documento nao mudou desde a fase 1.
     try:
@@ -88,15 +97,26 @@ def verify_document_compliance(
             actor_role=principal.role,
         )
     except ReviewConflict as exc:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_CONFLICT")
+        recorder.finish("FAILED")
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=exc.message,
         ) from exc
     except StaleAttemptError as exc:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_CONFLICT")
+        recorder.finish("FAILED")
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+    except Exception:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_ERROR")
+        recorder.finish("FAILED")
+        raise
+    # PERSIST so e emitido depois do commit que grava o laudo.
+    recorder.emit("PERSIST", "SUCCEEDED")
+    recorder.finish("COMPLETED")
 
     return {
         "document_id": document_id,

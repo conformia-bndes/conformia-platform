@@ -3,6 +3,7 @@
 import io
 import logging
 import os
+from time import perf_counter
 from typing import Any, Dict, List, Optional, Tuple
 
 import pdfplumber
@@ -71,6 +72,7 @@ class DocumentExtractor:
         extracted_pages: List[Dict[str, Any]] = []
         full_text_list: List[str] = []
         doc_metadata: Dict[str, Any] = {}
+        ocr_seconds = 0.0
 
         try:
             with pdfplumber.open(file_path) as pdf:
@@ -99,7 +101,9 @@ class DocumentExtractor:
                             f"({len(page_text.strip())} chars). "
                             "Acionando fallback OCR via Tesseract."
                         )
+                        ocr_started = perf_counter()
                         ocr_text, ocr_error = self._perform_ocr(page, page_idx)
+                        ocr_seconds += perf_counter() - ocr_started
                         if ocr_text.strip():
                             page_text = ocr_text
                             is_scanned = True
@@ -154,6 +158,8 @@ class DocumentExtractor:
                 },
                 "pages": extracted_pages,
                 "full_text": full_text,
+                # Tempo total do OCR (ms) para o harness; fora dos metadados persistidos.
+                "ocr_duration_ms": round(ocr_seconds * 1000),
             }
 
         except ExtractionError as e:

@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
 from app.schemas.enums import ProcessingStatus
+from app.services.harness_events import close_open_runs
 
 WATCHDOG_ACTOR = "SYSTEM_WATCHDOG"
 TIMEOUT_CODE = "PROCESSING_TIMEOUT"
@@ -75,6 +76,7 @@ def expire_stale_processing_documents(
 
         doc.status = ProcessingStatus.EXTRACTION_FAILED.value
         doc.extracted_metadata = _timeout_metadata(doc.extracted_metadata, timeout_seconds, current)
+        close_open_runs(db, doc.id, ProcessingStatus.EXTRACTION_FAILED.value)
         updated = True
 
     if updated:
@@ -148,6 +150,7 @@ def _expire_one(
     if updated != 1:
         db.rollback()
         return False
+    close_open_runs(db, document_id, ProcessingStatus.EXTRACTION_FAILED.value)
     db.add(
         AuditLog(
             entity_type="DOCUMENT",

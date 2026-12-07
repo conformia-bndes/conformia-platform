@@ -224,22 +224,18 @@ def finish_run(run_id: Optional[str], status: str) -> None:
         logger.warning("Execucao do harness nao encerrada: %s", type(exc).__name__)
 
 
-def finish_open_runs(document_id: str, status: str) -> None:
-    """Encerra as execucoes em andamento de um documento (ex.: watchdog de PROCESSING)."""
+def close_open_runs(db: Session, document_id: str, status: str) -> None:
+    """
+    Encerra as execucoes em andamento do documento na transacao do chamador (watchdog e
+    expiracao): o estado da execucao acompanha o estado do documento, sem commit proprio.
+    """
     if status not in HARNESS_RUN_STATUSES:
         return
-    try:
-        from app.db.session import SessionLocal
-
-        with SessionLocal() as db:
-            db.execute(
-                update(HarnessRun.__table__)
-                .where(HarnessRun.document_id == document_id, HarnessRun.status == "RUNNING")
-                .values(status=status, finished_at=_now())
-            )
-            db.commit()
-    except Exception as exc:
-        logger.warning("Execucoes do harness nao encerradas: %s", type(exc).__name__)
+    db.execute(
+        update(HarnessRun.__table__)
+        .where(HarnessRun.document_id == document_id, HarnessRun.status == "RUNNING")
+        .values(status=status, finished_at=_now())
+    )
 
 
 def set_run_task(run_id: Optional[str], task_id: Optional[str]) -> None:

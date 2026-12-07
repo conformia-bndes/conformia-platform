@@ -33,6 +33,7 @@ from app.idp.parser import (
     extract_fields_and_evidence,
 )
 from app.services import expiry_service
+from app.services import harness_events
 from app.services.document_listing import list_document_page
 from app.services.portfolio import business_date
 from app.services.document_recovery import expire_stale_processing_documents
@@ -273,6 +274,8 @@ def upload_document(
             detail="Falha ao processar o upload.",
         )
 
+    ingest_ms = (time.monotonic() - deadline_started) * 1000
+    storage_started = time.monotonic()
     try:
         # Upload para o MinIO / S3: a unica copia duravel do original.
         try:
@@ -294,6 +297,7 @@ def upload_document(
                 detail="Servico temporariamente indisponivel. Tente novamente em instantes.",
             )
 
+        storage_ms = (time.monotonic() - storage_started) * 1000
         if async_process:
             # O worker baixa o original do MinIO; a copia local ja nao e necessaria.
             discard_local_copy(destination_path, doc_id)
@@ -336,7 +340,20 @@ def upload_document(
         db.refresh(doc)
 
         task_id = None
+        # Execucao do harness: so o modo assincrono e registrado (o sincrono e so depuracao).
+        recorder = harness_events.HarnessRecorder(None)
         if async_process:
+            recorder = harness_events.HarnessRecorder(harness_events.start_run(doc.id, "UPLOAD"))
+            recorder.emit(
+                "INGEST",
+                "SUCCEEDED",
+                duration_ms=ingest_ms,
+                metrics={"bytes": file_size, "pages": total_pages},
+            )
+            recorder.emit(
+                "STORE", "SUCCEEDED", duration_ms=storage_ms, metrics={"bytes": file_size}
+            )
+            queue_started = time.monotonic()
             try:
                 # The worker does not guard EXTRACTION_FAILED; a publish may arrive after timeout.
                 def dispatch_task(cancellation_event):
@@ -344,9 +361,21 @@ def upload_document(
                         raise UploadDependencyTimeout
                     return process_document_task.delay(doc.id, destination_path, safe_filename)
 
+                recorder.emit("QUEUE", "STARTED")
                 task_id = upload_operation_runner.run(dispatch_task, deadline).id
+                recorder.emit(
+                    "QUEUE", "SUCCEEDED", duration_ms=(time.monotonic() - queue_started) * 1000
+                )
+                recorder.set_task(task_id)
             except Exception as task_err:
                 _log_upload_dependency_failure("redis", task_err, deadline_started)
+                recorder.emit(
+                    "QUEUE",
+                    "FAILED",
+                    message_code="QUEUE_UNAVAILABLE",
+                    duration_ms=(time.monotonic() - queue_started) * 1000,
+                )
+                recorder.finish("EXTRACTION_FAILED")
                 doc.status = "EXTRACTION_FAILED"
                 doc.extracted_metadata = {"error": "Fila de processamento indisponivel."}
                 db.commit()
