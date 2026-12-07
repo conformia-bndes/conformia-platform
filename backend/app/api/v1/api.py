@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     compliance,
     documents,
     government,
+    harness,
     health,
     portfolio,
     readiness,
@@ -58,6 +59,14 @@ api_router.include_router(
     documents.router,
     prefix="/documents",
     tags=["Documentos & Ingestao IDP"],
+    dependencies=[Depends(verify_api_key)],
+    responses=PROTECTED_RESPONSES,
+)
+
+api_router.include_router(
+    harness.router,
+    prefix="/documents",
+    tags=["Harness observavel"],
     dependencies=[Depends(verify_api_key)],
     responses=PROTECTED_RESPONSES,
 )

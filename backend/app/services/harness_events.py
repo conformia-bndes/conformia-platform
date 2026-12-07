@@ -253,6 +253,40 @@ def set_run_task(run_id: Optional[str], task_id: Optional[str]) -> None:
         logger.warning("Task da execucao do harness nao gravada: %s", type(exc).__name__)
 
 
+def load_latest_run(db: Session, document_id: str) -> Optional[HarnessRun]:
+    """Execucao mais recente do documento (qualquer gatilho), ou None."""
+    return db.scalars(
+        select(HarnessRun)
+        .where(HarnessRun.document_id == document_id)
+        .order_by(HarnessRun.started_at.desc())
+        .limit(1)
+    ).first()
+
+
+def load_recent_runs(db: Session, document_id: str) -> List[HarnessRun]:
+    """Ate RUNS_LISTED execucoes do documento, da mais recente para a mais antiga."""
+    return list(
+        db.scalars(
+            select(HarnessRun)
+            .where(HarnessRun.document_id == document_id)
+            .order_by(HarnessRun.started_at.desc())
+            .limit(RUNS_LISTED)
+        ).all()
+    )
+
+
+def load_run_events(db: Session, run_id: str, after_seq: int = 0) -> List[HarnessRunEvent]:
+    """Eventos da execucao com sequence maior que `after_seq`, em ordem de sequence."""
+    return list(
+        db.scalars(
+            select(HarnessRunEvent)
+            .where(HarnessRunEvent.run_id == run_id, HarnessRunEvent.sequence > after_seq)
+            .order_by(HarnessRunEvent.sequence)
+            .limit(MAX_EVENTS_PER_RUN)
+        ).all()
+    )
+
+
 @dataclass
 class _StageContext:
     stage: str
