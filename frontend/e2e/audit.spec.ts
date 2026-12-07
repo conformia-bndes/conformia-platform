@@ -9,7 +9,10 @@ test.describe('trilha de auditoria', () => {
     const fileName = `e2e-audit-${Date.now()}.pdf`;
     await uploadPdfByApi(request, maker, fileName, sampleBytes('cnd_federal_realista_bndes.pdf'));
 
+    // A trilha exige identificacao do analista (rota protegida por require_audit_access).
     await gotoModule(page, 'audit');
+    await applyApiKey(page, requireSecretEnv('E2E_MAKER_KEY'));
+    await clickModuleTab(page, 'audit');
     await expect(page.getByText('Carregando trilha de auditoria...')).toBeHidden({ timeout: 15_000 });
     const panel = page.getByRole('tabpanel', { name: 'Trilha de Auditoria' });
     await expect(panel.getByText('Documento Enviado').first()).toBeVisible();

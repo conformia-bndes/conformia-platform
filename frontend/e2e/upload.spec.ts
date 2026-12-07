@@ -93,10 +93,11 @@ test.describe('ingestao documental', () => {
 
     await page.reload();
     await expect(page).toHaveURL(/#upload$/);
+    // A chave e mantida apenas em memoria: apos recarga a lista exige nova identificacao do analista.
+    await expect(page.getByText('Informe sua chave pessoal para acessar este módulo.')).toBeVisible();
+    await applyApiKey(page, requireSecretEnv('E2E_MAKER_KEY'));
     const restored = documentRowFor(page, fileName);
     await expect(restored).toBeVisible();
-    // A chave e mantida apenas em memoria: apos recarga o envio exige nova identificacao.
-    await expect(page.getByRole('heading', { name: 'Autenticação necessária para envio de documentos' })).toBeVisible();
     await expect(restored).toContainText(/Concluído|Falhou|Falha na Extração/, { timeout: PROCESSING_TIMEOUT_MS });
     await expect(restored).toContainText('Concluído');
   });
