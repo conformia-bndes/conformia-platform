@@ -3,9 +3,13 @@
 # ==============================================================================
 
 COMPOSE_FILE := infra/docker-compose.yml
+DEMO_OVERLAY := infra/docker-compose.demo-isolated.yml
 UPGRADE_STAMP ?= $(shell date -u +%F)
+# Projeto e volumes isolados da demo. Sem -p, o compose base usa volumes nomeados
+# conformia_postgres_data / conformia_redis_data / conformia_minio_data, que sao do ambiente
+# de desenvolvimento e nao podem ser reutilizados por esta stack.
 # --env-file .env: o compose resolve .env relativo a infra/, entao apontamos a raiz explicitamente
-DOCKER_COMPOSE := docker compose --env-file .env -f $(COMPOSE_FILE)
+DOCKER_COMPOSE := docker compose --env-file .env -p conformia-demo -f $(COMPOSE_FILE) -f $(DEMO_OVERLAY)
 
 # Deteccao automatica do Astral uv
 UV := $(shell command -v uv 2> /dev/null)
@@ -151,7 +155,9 @@ docs-build:
 	$(MKDOCS) build --strict
 
 clean:
-	$(DOCKER_COMPOSE) down -v --remove-orphans
+	# Sem -v: remover volumes apagaria dados da demo. Para apagar volumes, use um procedimento
+	# manual e explicito, fora deste alvo.
+	$(DOCKER_COMPOSE) down --remove-orphans
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete 2>/dev/null || true
 	rm -rf .pytest_cache .coverage htmlcov frontend/dist site 2>/dev/null || true
