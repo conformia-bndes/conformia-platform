@@ -57,7 +57,7 @@ class _ScriptedClient:
         self._responses = list(responses)
         self.calls = 0
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         self.calls += 1
         response = self._responses.pop(0)
         if isinstance(response, Exception):

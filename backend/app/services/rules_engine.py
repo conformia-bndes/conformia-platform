@@ -8,7 +8,8 @@ import re
 import unicodedata
 from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
-from app.ai.llm_client import MakerCheckerValidator
+from app.ai.llm_client import EvaluationBudget, MakerCheckerValidator
+from app.core.config import settings
 from app.idp.parser import scan_validity_dates
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,12 @@ def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
 
 
 class RuleChecker(Protocol):
-    def evaluate_rule(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+    def evaluate_rule(
+        self,
+        rule_definition: Dict[str, Any],
+        document_text: str,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> Dict[str, Any]:
         """Avalia a etapa semantica ou determina a necessidade de revisao manual."""
         ...
 
@@ -163,6 +169,8 @@ class RulesEngine:
         target_category: Optional[str] = None,
         target_rule_ids: Optional[List[str]] = None,
         document_type: Optional[str] = None,
+        budget: Optional[EvaluationBudget] = None,
+        on_rule_evaluated: Optional[Callable[[], None]] = None,
     ) -> Dict[str, Any]:
         """
         Avalia o texto e metadados extraidos contra as regras pertinentes.
@@ -170,8 +178,14 @@ class RulesEngine:
         Quando `document_type` e informado, somente as regras cujo `code` corresponde a
         tipologia identificada sao avaliadas; as demais ficam NOT_APPLICABLE. Sem esse
         filtro, uma CND valida seria reprovada por nao ser, por exemplo, um CRF do FGTS.
+
+        `budget` e o orcamento LLM compartilhado por todas as regras HYBRID do documento; sem
+        ele, a avaliacao recebe um orcamento proprio de LLM_EVALUATION_BUDGET_SECONDS.
+        `on_rule_evaluated` e chamado apos cada regra (marco de atividade para o watchdog).
         """
         full_text = extracted_data.get("full_text", "")
+        if budget is None:
+            budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS)
         results: List[Dict[str, Any]] = []
         evaluated_rules = 0
         compliant_count = 0
@@ -200,10 +214,12 @@ class RulesEngine:
                 continue
 
             evaluated_rules += 1
-            result = self._evaluate_single_rule(rule, full_text, extracted_data)
+            result = self._evaluate_single_rule(rule, full_text, extracted_data, budget)
             results.append(result)
             if result.get("status") == "COMPLIANT":
                 compliant_count += 1
+            if on_rule_evaluated is not None:
+                on_rule_evaluated()
 
         overall_status, score = summarize_statuses([r["status"] for r in results])
 
@@ -397,7 +413,11 @@ class RulesEngine:
         return citations
 
     def _evaluate_single_rule(
-        self, rule: Dict[str, Any], full_text: str, extracted_data: Dict[str, Any]
+        self,
+        rule: Dict[str, Any],
+        full_text: str,
+        extracted_data: Dict[str, Any],
+        budget: EvaluationBudget,
     ) -> Dict[str, Any]:
         """Avalia uma regra individual aplicando checagem deterministica, temporal e regex."""
         text_norm = self._normalize(full_text)
@@ -657,7 +677,7 @@ class RulesEngine:
             }
 
         # Regra HIBRIDA / SEMANTICA: Se o deterministico deu positivo, valida com Maker-Checker
-        harness_result = self.maker_checker.evaluate_rule(rule, full_text)
+        harness_result = self.maker_checker.evaluate_rule(rule, full_text, budget=budget)
         maker_output = harness_result.get("maker_output") or {}
         reasoning = maker_output.get("reasoning") or harness_result.get("reasoning", "")
         extracted_quote = maker_output.get("extracted_value")

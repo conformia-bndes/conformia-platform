@@ -42,7 +42,7 @@ class _ScriptedClient:
     def __init__(self, *responses):
         self._responses = list(responses)
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -316,7 +316,7 @@ class _RecordingScriptedClient:
         self._responses = list(responses)
         self.calls = []
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         self.calls.append({"prompt": prompt, "system_prompt": system_prompt})
         return self._responses.pop(0)
 

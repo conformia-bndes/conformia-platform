@@ -123,8 +123,8 @@ celery.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     # Soft limit avisa a tarefa para falhar com EXTRACTION_FAILED antes do corte duro.
-    task_soft_time_limit=540,
-    task_time_limit=600,  # 10 minutos máximo por documento (rede de seguranca)
+    task_soft_time_limit=settings.CELERY_SOFT_TIME_LIMIT_SECONDS,
+    task_time_limit=settings.CELERY_HARD_TIME_LIMIT_SECONDS,  # rede de seguranca
     worker_concurrency=settings.CELERY_CONCURRENCY,
     # Com o Redis fora do ar, o publicador reconectava indefinidamente e o upload travava por
     # minutos. Falhar rapido deixa a API responder 503; o worker continua reconectando ao

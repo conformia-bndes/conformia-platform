@@ -62,7 +62,7 @@ class _LLMDisabledClient:
     de rede. O MakerCheckerValidator trata a recusa como LLM indisponivel.
     """
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(self, prompt: str, system_prompt: Optional[str] = None, *, budget=None) -> str:
         raise LLMUnavailableError("LLM desativada no benchmark de evals.")
 
 
@@ -72,7 +72,7 @@ class _ScriptedLLMClient:
     def __init__(self, responses: List[str]):
         self._responses = list(responses)
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(self, prompt: str, system_prompt: Optional[str] = None, *, budget=None) -> str:
         if not self._responses:
             raise LLMUnavailableError("Sem respostas simuladas restantes.")
         return self._responses.pop(0)

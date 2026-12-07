@@ -229,6 +229,31 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=300)
     LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
     LLM_TEMPERATURE: float = 0.0
+    # Orcamento unico, por documento, de TODAS as chamadas LLM (Maker, Checker, regras HYBRID),
+    # contado desde o inicio do processamento. Ver docs/development/llm-budget.md.
+    LLM_EVALUATION_BUDGET_SECONDS: float = Field(default=420.0, gt=0)
+    # Limites da tarefa Celery de processamento (soft avisa, hard encerra o processo).
+    CELERY_SOFT_TIME_LIMIT_SECONDS: int = Field(default=540, gt=0)
+    CELERY_HARD_TIME_LIMIT_SECONDS: int = Field(default=600, gt=0)
+
+    @model_validator(mode="after")
+    def validate_time_budget_order(self) -> "Settings":
+        """Ordem obrigatoria: chamada LLM <= orcamento < soft < hard < watchdog de PROCESSING."""
+        if self.LLM_TIMEOUT_SECONDS > self.LLM_EVALUATION_BUDGET_SECONDS:
+            raise ValueError("LLM_TIMEOUT_SECONDS nao pode exceder LLM_EVALUATION_BUDGET_SECONDS.")
+        chain = (
+            self.LLM_EVALUATION_BUDGET_SECONDS,
+            self.CELERY_SOFT_TIME_LIMIT_SECONDS,
+            self.CELERY_HARD_TIME_LIMIT_SECONDS,
+            self.PROCESSING_TIMEOUT_SECONDS,
+        )
+        if not all(earlier < later for earlier, later in zip(chain, chain[1:])):
+            raise ValueError(
+                "Orcamento de tempo fora de ordem: exige-se LLM_EVALUATION_BUDGET_SECONDS < "
+                "CELERY_SOFT_TIME_LIMIT_SECONDS < CELERY_HARD_TIME_LIMIT_SECONDS < "
+                "PROCESSING_TIMEOUT_SECONDS."
+            )
+        return self
 
     @model_validator(mode="after")
     def reject_unsafe_production_flags(self) -> "Settings":

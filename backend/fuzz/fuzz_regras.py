@@ -41,6 +41,7 @@ for _name, _value in {
     os.environ.setdefault(_name, _value)
 
 from app.ai.llm_client import (  # noqa: E402
+    EvaluationBudget,
     LLMUnavailableError,
     MakerCheckerValidator,
     _normalize_for_match,
@@ -59,7 +60,13 @@ OVERALL_STATUSES = {"COMPLIANT", "NON_COMPLIANT", "MANUAL_REVIEW_REQUIRED"}
 class _UnavailableLLM:
     """Cliente que simula LLM indisponivel: exercita o caminho fail-closed sem rede."""
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        *,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> str:
         raise LLMUnavailableError("LLM desabilitado no fuzzing.")
 
 

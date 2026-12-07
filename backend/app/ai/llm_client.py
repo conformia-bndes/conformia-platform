@@ -3,9 +3,13 @@
 import json
 import logging
 import re
+import threading
 import time
 import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -67,27 +71,75 @@ class LLMUnavailableError(RuntimeError):
     """O provedor de LLM nao esta configurado ou nao respondeu de forma utilizavel."""
 
 
+class LLMBudgetExhaustedError(LLMUnavailableError):
+    """O orcamento de avaliacao do documento acabou antes ou durante a chamada LLM."""
+
+
+class EvaluationBudget:
+    """
+    Prazo monotonic compartilhado por todas as chamadas LLM de um documento.
+
+    Maker, Checker e todas as regras HYBRID consomem o mesmo orcamento. `started_at` permite
+    ancorar o prazo no inicio do processamento (relogio time.monotonic), para que a extracao
+    tambem conte contra o limite de tempo da tarefa.
+    """
+
+    def __init__(self, total_seconds: float, started_at: Optional[float] = None) -> None:
+        if total_seconds <= 0:
+            raise ValueError("O orcamento de avaliacao deve ser positivo.")
+        start = time.monotonic() if started_at is None else started_at
+        self.deadline = start + total_seconds
+
+    def remaining(self) -> float:
+        return self.deadline - time.monotonic()
+
+    def expired(self) -> bool:
+        return self.remaining() <= 0
+
+
 def _post_within_deadline(
     url: str, headers: Dict[str, str], payload: Dict[str, Any], deadline: float
 ) -> Tuple[int, bytes]:
     """
-    Envia a requisicao e le o corpo em blocos, abortando ao ultrapassar o prazo total.
+    Envia a requisicao e le o corpo; o prazo total e garantido aqui, nao pelo httpx.
 
-    O timeout do httpx e por operacao (cada leitura): um provedor que envia bytes
-    esporadicamente nunca o dispara. A checagem por bloco limita o tempo total.
+    Os timeouts do httpx sao por operacao (conexao, envio, cada leitura) e reiniciam a cada
+    etapa: um provedor que responde os cabecalhos perto do fim do prazo e depois para ganharia
+    mais um intervalo completo para o corpo. Por isso a transmissao roda em uma thread e o
+    chamador espera no maximo ate `deadline`. Ao estourar, a thread e abandonada: ela termina
+    sozinha pelos timeouts do httpx (ou ao ler o proximo bloco apos o prazo) e nenhum resultado
+    tardio e aproveitado. Limitacao: a resolucao DNS nao e interrompivel pelo httpx; enquanto o
+    resolvedor do SO nao retornar, a thread abandonada pode continuar viva.
     """
-    import httpx
-
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise LLMUnavailableError("Prazo total da chamada LLM esgotado.")
-    with httpx.stream("POST", url, headers=headers, json=payload, timeout=remaining) as response:
-        body = bytearray()
-        for chunk in response.iter_bytes():
-            if time.monotonic() >= deadline:
-                raise LLMUnavailableError("Prazo total da chamada LLM esgotado durante a leitura.")
-            body.extend(chunk)
-        return response.status_code, bytes(body)
+    outcome: Dict[str, Any] = {}
+
+    def _transport() -> None:
+        try:
+            with httpx.stream(
+                "POST", url, headers=headers, json=payload, timeout=remaining
+            ) as response:
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    if time.monotonic() >= deadline:
+                        raise LLMUnavailableError(
+                            "Prazo total da chamada LLM esgotado durante a leitura."
+                        )
+                    body.extend(chunk)
+                outcome["result"] = (response.status_code, bytes(body))
+        except Exception as exc:  # repassado ao chamador, que classifica o erro
+            outcome["error"] = exc
+
+    transport = threading.Thread(target=_transport, name="llm-transport", daemon=True)
+    transport.start()
+    transport.join(timeout=max(0.0, deadline - time.monotonic()))
+    if transport.is_alive():
+        raise LLMUnavailableError("Prazo total da chamada LLM esgotado.")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["result"]
 
 
 class LLMClient:
@@ -102,10 +154,25 @@ class LLMClient:
         self.api_key = api_key or settings.OPENAI_API_KEY
         self.model = model or settings.LLM_MODEL
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
-        """Executa a chamada ao modelo ou levanta LLMUnavailableError."""
+    def generate(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        *,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> str:
+        """
+        Executa a chamada ao modelo ou levanta LLMUnavailableError.
+
+        Prazo desta chamada: min(LLM_TIMEOUT_SECONDS, restante do orcamento compartilhado),
+        incluindo retries e esperas. Orcamento esgotado levanta LLMBudgetExhaustedError.
+        Excecoes que nao sao falhas do provedor (ex.: SoftTimeLimitExceeded do Celery) nao sao
+        capturadas aqui: atravessam o chamador ate o worker.
+        """
         if not self.api_key:
             raise LLMUnavailableError("Chave de API LLM nao configurada.")
+        if budget is not None and budget.expired():
+            raise LLMBudgetExhaustedError("Orcamento de avaliacao LLM esgotado.")
 
         try:
             # Integração padrão com OpenAI / provedores compatíveis
@@ -128,13 +195,20 @@ class LLMClient:
             }
             url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
 
-            # LLM_TIMEOUT_SECONDS e o orcamento total da chamada, incluindo retries e esperas.
-            deadline = time.monotonic() + settings.LLM_TIMEOUT_SECONDS
+            # LLM_TIMEOUT_SECONDS limita a chamada, incluindo retries e esperas; o orcamento
+            # compartilhado do documento limita o conjunto de chamadas (o menor prazo vale).
+            call_deadline = time.monotonic() + settings.LLM_TIMEOUT_SECONDS
+            budget_bound = budget is not None and budget.deadline < call_deadline
+            deadline = budget.deadline if budget_bound else call_deadline
             for attempt in range(settings.LLM_MAX_RETRIES + 1):
                 status, raw_body = _post_within_deadline(url, headers, payload, deadline)
                 if status in RETRYABLE_STATUS_CODES and attempt < settings.LLM_MAX_RETRIES:
                     delay = min(MAX_BACKOFF_SECONDS, 2.0 * (2**attempt))
                     if time.monotonic() + delay >= deadline:
+                        if budget_bound:
+                            raise LLMBudgetExhaustedError(
+                                f"Orcamento esgotado antes de nova tentativa (HTTP {status})."
+                            )
                         raise LLMUnavailableError(
                             f"Prazo total esgotado antes de nova tentativa (HTTP {status})."
                         )
@@ -146,10 +220,17 @@ class LLMClient:
                 break
             data = json.loads(raw_body)
             return data["choices"][0]["message"]["content"]
+        except LLMBudgetExhaustedError:
+            logger.warning("Orcamento de avaliacao LLM esgotado.")
+            raise
         except LLMUnavailableError as e:
+            if budget is not None and budget.expired():
+                logger.warning("Orcamento de avaliacao LLM esgotado durante a chamada.")
+                raise LLMBudgetExhaustedError(str(e)) from e
             logger.warning(f"Falha na chamada LLM externa: {e}")
             raise
-        except Exception as e:
+        except (httpx.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            # Somente falhas do provedor ou resposta malformada viram indisponibilidade.
             # O tipo da excecao basta para diagnostico; a mensagem pode ecoar a requisicao.
             logger.warning(f"Falha na chamada LLM externa: {type(e).__name__}.")
             raise LLMUnavailableError(
@@ -316,32 +397,65 @@ class MakerCheckerValidator:
     def __init__(self, client: Optional[LLMClient] = None):
         self.client = client or LLMClient()
 
-    def evaluate_rule(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+    def evaluate_rule(
+        self,
+        rule_definition: Dict[str, Any],
+        document_text: str,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> Dict[str, Any]:
         """
         Executa o ciclo Maker-Checker sob a regra e o texto do documento.
 
         Qualquer indisponibilidade do LLM, resposta malformada, avaliacao fora do dominio,
         rejeicao do Checker ou citacao que nao exista no documento resulta em
-        MANUAL_REVIEW_REQUIRED. Nenhum desses caminhos pode produzir COMPLIANT.
+        MANUAL_REVIEW_REQUIRED. Nenhum desses caminhos pode produzir COMPLIANT. Quando o
+        orcamento compartilhado acaba, o resultado traz error=LLM_BUDGET_EXHAUSTED.
+        Sem `budget`, a regra recebe um orcamento proprio de LLM_EVALUATION_BUDGET_SECONDS.
         """
+        if budget is None:
+            budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS)
         try:
-            return self._run_cycle(rule_definition, document_text)
+            return self._run_cycle(rule_definition, document_text, budget)
+        except LLMBudgetExhaustedError as exc:
+            return self._manual_review_result(
+                rule_definition,
+                error="LLM_BUDGET_EXHAUSTED",
+                reasoning=(
+                    f"Orcamento de avaliacao LLM do documento esgotado ({exc}). "
+                    "Regra encaminhada para revisao manual."
+                ),
+            )
         except LLMUnavailableError as exc:
-            return {
-                "rule_id": rule_definition.get("id"),
-                "status": "MANUAL_REVIEW_REQUIRED",
-                "error": "LLM_UNAVAILABLE",
-                "reasoning": (
+            return self._manual_review_result(
+                rule_definition,
+                error="LLM_UNAVAILABLE",
+                reasoning=(
                     f"Avaliacao semantica nao executada ({exc}). "
                     "Regra encaminhada para revisao manual."
                 ),
-                "maker_output": None,
-                "checker_output": None,
-                "is_verified": False,
-                "final_confidence": 0.0,
-            }
+            )
 
-    def _run_cycle(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+    @staticmethod
+    def _manual_review_result(
+        rule_definition: Dict[str, Any], error: str, reasoning: str
+    ) -> Dict[str, Any]:
+        return {
+            "rule_id": rule_definition.get("id"),
+            "status": "MANUAL_REVIEW_REQUIRED",
+            "error": error,
+            "reasoning": reasoning,
+            "maker_output": None,
+            "checker_output": None,
+            "is_verified": False,
+            "final_confidence": 0.0,
+        }
+
+    def _run_cycle(
+        self,
+        rule_definition: Dict[str, Any],
+        document_text: str,
+        budget: EvaluationBudget,
+    ) -> Dict[str, Any]:
         chunks = _split_document_chunks(document_text)
         if len(chunks) > MAX_CHUNKS:
             return {
@@ -360,7 +474,7 @@ class MakerCheckerValidator:
                 "final_confidence": 0.0,
             }
 
-        chunk_results = [self._run_chunk_cycle(rule_definition, chunk) for chunk in chunks]
+        chunk_results = [self._run_chunk_cycle(rule_definition, chunk, budget) for chunk in chunks]
         if len(chunk_results) == 1:
             single = chunk_results[0]
             if single["status"] == "COMPLIANT" and _document_blocks_compliant(
@@ -428,7 +542,10 @@ class MakerCheckerValidator:
         return degraded
 
     def _run_chunk_cycle(
-        self, rule_definition: Dict[str, Any], document_excerpt: str
+        self,
+        rule_definition: Dict[str, Any],
+        document_excerpt: str,
+        budget: EvaluationBudget,
     ) -> Dict[str, Any]:
         delimited_document = _wrap_untrusted_document(document_excerpt)
 
@@ -448,7 +565,7 @@ class MakerCheckerValidator:
             f"REGRA:\n{json.dumps(rule_definition, indent=2, ensure_ascii=False)}\n\n"
             f"DOCUMENTO NAO CONFIAVEL:\n{delimited_document}"
         )
-        maker_raw = self.client.generate(maker_prompt, system_prompt=maker_system)
+        maker_raw = self.client.generate(maker_prompt, system_prompt=maker_system, budget=budget)
 
         maker_result = _parse_json_object(maker_raw)
         maker_parsed_ok = maker_result is not None
@@ -476,7 +593,9 @@ class MakerCheckerValidator:
             f"DOCUMENTO NAO CONFIAVEL:\n{delimited_document}\n\n"
             f"PROPOSTA DO MAKER:\n{json.dumps(maker_result, indent=2, ensure_ascii=False)}"
         )
-        checker_raw = self.client.generate(checker_prompt, system_prompt=checker_system)
+        checker_raw = self.client.generate(
+            checker_prompt, system_prompt=checker_system, budget=budget
+        )
 
         checker_result = _parse_json_object(checker_raw)
         checker_parsed_ok = checker_result is not None
