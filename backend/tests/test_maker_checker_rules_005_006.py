@@ -57,7 +57,7 @@ class _ScriptedClient:
         self._responses = list(responses)
         self.calls = 0
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         self.calls += 1
         response = self._responses.pop(0)
         if isinstance(response, Exception):
@@ -82,6 +82,8 @@ def _checker(validation="APPROVED"):
             "validation": validation,
             "critique": "ok",
             "hallucination_detected": False,
+            "evidence_supports_assessment": True,
+            "independent_assessment": "COMPLIANT",
             "confidence": 0.95,
         }
     )

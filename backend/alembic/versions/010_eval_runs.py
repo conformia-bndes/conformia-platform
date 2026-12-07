@@ -1,4 +1,7 @@
-"""Store aggregate quality metrics from versioned PDF evaluation runs."""
+"""Store aggregate quality metrics from versioned PDF evaluation runs.
+
+Idempotente: cria a tabela e o indice somente se a tabela ainda nao existir.
+"""
 
 from alembic import op
 import sqlalchemy as sa
@@ -9,7 +12,13 @@ branch_labels = None
 depends_on = None
 
 
+def _existing_tables() -> set[str]:
+    return set(sa.inspect(op.get_bind()).get_table_names())
+
+
 def upgrade() -> None:
+    if "eval_runs" in _existing_tables():
+        return
     op.create_table(
         "eval_runs",
         sa.Column("id", sa.String(36), primary_key=True),
@@ -24,5 +33,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_eval_runs_executed_at", table_name="eval_runs")
+    if "eval_runs" not in _existing_tables():
+        return
+    indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes("eval_runs")}
+    if "ix_eval_runs_executed_at" in indexes:
+        op.drop_index("ix_eval_runs_executed_at", table_name="eval_runs")
     op.drop_table("eval_runs")

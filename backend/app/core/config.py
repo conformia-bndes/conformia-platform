@@ -1,11 +1,15 @@
 """Application configuration module using pydantic-settings."""
 
 import json
+import logging
 import re
 from functools import lru_cache
 from typing import Annotated, List, Literal, Union
+from urllib.parse import quote
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 UserRole = Literal["ANALISTA", "AUDITOR", "ADMIN"]
 
@@ -63,6 +67,8 @@ class Settings(BaseSettings):
     # Opt-in para aceitar requisicoes sem chave (sondagem local, testes). A revisao humana
     # nunca aceita acesso anonimo, qualquer que seja este valor.
     ALLOW_ANONYMOUS_ACCESS: bool = False
+    # Teto do corpo de qualquer requisicao, aplicado pela propria API (nao apenas pelo proxy).
+    MAX_REQUEST_BODY_BYTES: int = Field(default=52 * 1024 * 1024, ge=1024)
     # Segredos: obrigatorios e sem valor default no codigo (definidos via .env / ambiente)
     SECRET_KEY: str
     API_KEY: str
@@ -99,16 +105,26 @@ class Settings(BaseSettings):
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
     def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+        origins: List[str] | None = None
         if isinstance(v, str):
             if v.startswith("[") and v.endswith("]"):
                 try:
-                    return json.loads(v)
-                except Exception:
-                    pass
-            return [i.strip() for i in v.split(",") if i.strip()]
+                    origins = json.loads(v)
+                except json.JSONDecodeError:
+                    logger.warning(
+                        "ALLOWED_ORIGINS comeca com '[' mas nao e JSON valido; "
+                        "usando lista separada por virgulas."
+                    )
+            if origins is None:
+                origins = [i.strip() for i in v.split(",") if i.strip()]
         elif isinstance(v, list):
-            return v
-        return []
+            origins = v
+        else:
+            origins = []
+        # Autenticacao por cabecalho X-API-Key: a origem precisa ser explicita. "*" nao e aceito.
+        if any(str(origin).strip() == "*" for origin in origins):
+            raise ValueError("ALLOWED_ORIGINS nao aceita '*'; liste as origens explicitamente.")
+        return origins
 
     # Banco de Dados PostgreSQL
     POSTGRES_SERVER: str = "postgres"
@@ -132,7 +148,8 @@ class Settings(BaseSettings):
         # Extrai valores para montar a URL caso DATABASE_URL não seja passada explicitamente
         values = info.data
         user = values.get("POSTGRES_USER", "conformia_user")
-        password = values.get("POSTGRES_PASSWORD", "")
+        password = quote(values.get("POSTGRES_PASSWORD", ""), safe="")
+        user = quote(user, safe="")
         server = values.get("POSTGRES_SERVER", "postgres")
         port = values.get("POSTGRES_PORT", 5432)
         db = values.get("POSTGRES_DB", "conformia_db")
@@ -155,7 +172,7 @@ class Settings(BaseSettings):
             return v
         password = info.data.get("REDIS_PASSWORD")
         if password:
-            return f"redis://:{password}@redis:6379/0"
+            return f"redis://:{quote(password, safe='')}@redis:6379/0"
         return "redis://redis:6379/0"
 
     @field_validator("CELERY_BROKER_URL", mode="before")
@@ -229,6 +246,37 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=300)
     LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
     LLM_TEMPERATURE: float = 0.0
+    # Esforco de raciocinio enviado ao endpoint compativel com OpenAI. Ausente (None) nao envia o
+    # campo, preservando o comportamento de provedores externos. "none" desliga o raciocinio em
+    # modelos como qwen3.5 no Ollama, cuja saida sem isso vem vazia com o limite consumido.
+    LLM_REASONING_EFFORT: Union[str, None] = Field(
+        default=None, pattern=r"^(none|minimal|low|medium|high)$"
+    )
+    # Orcamento unico, por documento, de TODAS as chamadas LLM (Maker, Checker, regras HYBRID),
+    # contado desde o inicio do processamento. Ver docs/development/llm-budget.md.
+    LLM_EVALUATION_BUDGET_SECONDS: float = Field(default=420.0, gt=0)
+    # Limites da tarefa Celery de processamento (soft avisa, hard encerra o processo).
+    CELERY_SOFT_TIME_LIMIT_SECONDS: int = Field(default=540, gt=0)
+    CELERY_HARD_TIME_LIMIT_SECONDS: int = Field(default=600, gt=0)
+
+    @model_validator(mode="after")
+    def validate_time_budget_order(self) -> "Settings":
+        """Ordem obrigatoria: chamada LLM <= orcamento < soft < hard < watchdog de PROCESSING."""
+        if self.LLM_TIMEOUT_SECONDS > self.LLM_EVALUATION_BUDGET_SECONDS:
+            raise ValueError("LLM_TIMEOUT_SECONDS nao pode exceder LLM_EVALUATION_BUDGET_SECONDS.")
+        chain = (
+            self.LLM_EVALUATION_BUDGET_SECONDS,
+            self.CELERY_SOFT_TIME_LIMIT_SECONDS,
+            self.CELERY_HARD_TIME_LIMIT_SECONDS,
+            self.PROCESSING_TIMEOUT_SECONDS,
+        )
+        if not all(earlier < later for earlier, later in zip(chain, chain[1:])):
+            raise ValueError(
+                "Orcamento de tempo fora de ordem: exige-se LLM_EVALUATION_BUDGET_SECONDS < "
+                "CELERY_SOFT_TIME_LIMIT_SECONDS < CELERY_HARD_TIME_LIMIT_SECONDS < "
+                "PROCESSING_TIMEOUT_SECONDS."
+            )
+        return self
 
     @model_validator(mode="after")
     def reject_unsafe_production_flags(self) -> "Settings":

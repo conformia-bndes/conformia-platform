@@ -1,14 +1,19 @@
 import { RefreshCw } from 'lucide-react';
 import { ComplianceRule } from '../services/api';
 import { presentRuleType } from '../services/presentation';
+import { Button } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 
 interface ChecklistTabProps {
   rules: ComplianceRule[];
   loadingRules: boolean;
+  loadError: string | null;
   onRefreshRules: () => void;
 }
 
-export function ChecklistTab({ rules, loadingRules, onRefreshRules }: ChecklistTabProps) {
+export function ChecklistTab({ rules, loadingRules, loadError, onRefreshRules }: ChecklistTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-4">
@@ -20,25 +25,29 @@ export function ChecklistTab({ rules, loadingRules, onRefreshRules }: ChecklistT
             Regras normativas configuradas conforme o edital da Consulta Pública BNDES nº 01/2025.
           </p>
         </div>
-        <button
-          type="button"
+        <Button
           onClick={onRefreshRules}
-          className="px-3.5 py-2 rounded border border-bndes-border-strong bg-white text-xs font-semibold text-bndes-blue hover:bg-bndes-blue-tint hover:border-bndes-blue flex items-center space-x-1.5 transition-colors cursor-pointer"
+          icon={<RefreshCw className={`w-3.5 h-3.5 ${loadingRules ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loadingRules ? 'animate-spin' : ''}`} />
-          <span>Atualizar Catálogo</span>
-        </button>
+          Atualizar Catálogo
+        </Button>
       </div>
 
-      {loadingRules && rules.length === 0 ? (
-        <div className="bg-white rounded-md shadow-(--shadow-bndes-card) border border-bndes-border p-8 text-center text-bndes-ink-muted text-sm">
-          Carregando regras normativas...
+      {rules.length === 0 && (
+        <div className="bg-white rounded-md shadow-(--shadow-bndes-card) border border-bndes-border">
+          {loadingRules ? (
+            <LoadingState label="Carregando regras normativas..." rows={3} />
+          ) : loadError ? (
+            <div className="p-4">
+              <ErrorState message={loadError} onRetry={onRefreshRules} />
+            </div>
+          ) : (
+            <EmptyState message="Nenhuma regra normativa carregada." />
+          )}
         </div>
-      ) : rules.length === 0 ? (
-        <div className="bg-white rounded-md shadow-(--shadow-bndes-card) border border-bndes-border p-8 text-center text-bndes-ink-muted text-sm">
-          Nenhuma regra normativa carregada.
-        </div>
-      ) : (
+      )}
+
+      {rules.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {rules.map((rule) => (
             <div

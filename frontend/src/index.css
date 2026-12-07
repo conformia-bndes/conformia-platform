@@ -73,6 +73,12 @@
   a {
     @apply text-bndes-blue-2 hover:text-bndes-blue underline-offset-2 transition-colors;
   }
+
+  /* O landmark <main> recebe foco programatico na troca de modulo. WCAG 2.4.7 exige foco
+     visivel em controles interativos, nao no contentor de conteudo. */
+  #conteudo-principal:focus {
+    outline: none;
+  }
 }
 
 /* Faixa gráfica institucional derivada do sistema visual BNDES (Manual p. 2 e Seção 1.8) */
@@ -105,8 +111,40 @@
 }
 
 @keyframes tab-underline {
-  from { transform: scaleX(0.3); }
+  from { transform: scaleX(0); }
   to { transform: scaleX(1); }
+}
+
+/* Indicador da aba ativa (span aria-hidden dentro do botao, sem pseudo-elemento: axe nao
+   resolve o fundo do rotulo quando o ancestral tem ::after). Sem forced-colors, a borda
+   inferior fica transparente e a barra verde ocupa a area da borda. A barra cresce por
+   transform: nao altera largura, posicao nem margens dos itens. Com forced-colors, a borda
+   estatica da classe do componente continua visivel. */
+.tab-indicator {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  [role="tab"][aria-selected="true"] {
+    border-bottom-color: transparent;
+  }
+
+  .tab-indicator {
+    display: block;
+    position: absolute;
+    inset: auto 0 -3px;
+    height: 3px;
+    background: var(--color-bndes-green-2);
+    transform: scaleX(1);
+    transform-origin: center;
+    pointer-events: none;
+  }
+}
+
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .tab-indicator {
+    animation: tab-underline 180ms ease-out;
+  }
 }
 
 .audit-chevron {
@@ -127,30 +165,12 @@
     animation: panel-enter 180ms ease-out;
   }
 
-  @media (forced-colors: none) {
-    [role="tab"][aria-selected="true"] {
-      position: relative;
-      border-bottom-color: transparent;
-    }
-
-    [role="tab"][aria-selected="true"]::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 -3px;
-      height: 3px;
-      background: var(--color-bndes-green-2);
-      transform-origin: center;
-      animation: tab-underline 195ms var(--entry-easing);
-      pointer-events: none;
-    }
-  }
-
   .detail-enter, #report-checks-list {
     animation: detail-enter 170ms var(--entry-easing);
   }
 
   .toast-enter {
-    --entry-offset: -8px;
+    --entry-offset: 8px;
     animation: detail-enter 200ms var(--entry-easing);
   }
 
@@ -163,5 +183,18 @@
       --entry-offset: 3px;
       animation-duration: 130ms;
     }
+  }
+}
+
+/* Preferencia "reduzir movimento": encerra animacoes e transicoes residuais. Spinners e pulsos
+   tambem declaram motion-reduce:animate-none nos componentes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

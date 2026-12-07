@@ -3,9 +3,12 @@
 import hashlib
 import json
 from datetime import date, datetime
+from typing import Optional
+
 from sqlalchemy import and_, exists
 from sqlalchemy.orm import Session
 
+from app.ai.llm_client import EvaluationBudget
 from app.db.models.compliance import AuditLog
 from app.db.models.document import Document
 from app.db.models.portfolio import Revalidation
@@ -19,7 +22,12 @@ from app.services.rules_engine import RulesEngine
 class ScheduledChecker:
     """Encaminha regras semanticas para revisao humana sem recorrer a servico externo."""
 
-    def evaluate_rule(self, rule_definition: dict, document_text: str) -> dict:
+    def evaluate_rule(
+        self,
+        rule_definition: dict,
+        document_text: str,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> dict:
         return {
             "status": "MANUAL_REVIEW_REQUIRED",
             "final_confidence": 0.0,

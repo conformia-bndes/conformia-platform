@@ -12,7 +12,7 @@ from app.api.v1.endpoints import documents
 from app.core.config import settings
 from app.idp.extractor import DocumentExtractor
 
-PDF_MINIMO = b"%PDF-1.4\n%conteudo de teste\n"
+PDF_MINIMO = b"%PDF-1.4\n%conteudo de teste\n%%EOF\n"
 
 
 class SpyFile(io.BytesIO):
@@ -67,8 +67,8 @@ def test_upload_exatamente_no_limite_nao_e_barrado_por_tamanho(client, monkeypat
         "/api/v1/documents/upload",
         files={"file": ("limite.pdf", payload, "application/pdf")},
     )
-    assert resp.status_code == 400
-    assert "assinatura binaria" in resp.json()["detail"]  # barrou na assinatura, nao no tamanho
+    assert resp.status_code == 415
+    assert resp.json()["detail"] == "Arquivo fornecido nao e um PDF valido."  # barrou na assinatura
 
 
 def test_falha_de_leitura_nao_vaza_detalhe():

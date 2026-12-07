@@ -3,9 +3,9 @@
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Callable, Optional
 from fastapi import HTTPException, Security, status
 from fastapi.security import APIKeyHeader, HTTPBearer, HTTPAuthorizationCredentials
@@ -28,6 +28,10 @@ class Principal:
 
 API_KEY_HASH_ITERATIONS = 200_000
 
+# Formato do segredo gerado por scripts/create_api_user.py (secrets.token_urlsafe(32), 43
+# caracteres). O minimo de 32 impede que segredos curtos ou arbitrarios custem um PBKDF2.
+_SECRET_FORMAT = re.compile(r"[A-Za-z0-9_-]{32,128}")
+
 
 def hash_api_key(
     secret: str, salt: Optional[bytes] = None, iterations: int = API_KEY_HASH_ITERATIONS
@@ -38,11 +42,10 @@ def hash_api_key(
     return f"pbkdf2_sha256${iterations}${salt.hex()}${digest.hex()}"
 
 
-@lru_cache(maxsize=256)
 def _secret_matches(secret: str, encoded_hash: str) -> bool:
     """
-    Compara o segredo com o hash configurado. O resultado fica em cache por processo para
-    que cada chave pague o custo do PBKDF2 uma vez; o cache vive so na memoria do processo.
+    Compara o segredo com o hash configurado. Nenhum resultado e cacheado: segredos e
+    tentativas erradas nunca permanecem em memoria em claro.
     """
     _, iterations, salt_hex, digest_hex = encoded_hash.split("$")
     candidate = hashlib.pbkdf2_hmac(
@@ -64,6 +67,9 @@ def resolve_principal(token: Optional[str]) -> Optional[Principal]:
     if not token or ":" not in token:
         return None
     user_id, secret = token.split(":", 1)
+    if _SECRET_FORMAT.fullmatch(secret) is None:
+        # Formato invalido: rejeita antes de qualquer PBKDF2 (custo nao limitado por requisicao).
+        return None
     user = next((u for u in settings.API_USERS if u.user_id == user_id), None)
     if user is None:
         _secret_matches(secret, _UNKNOWN_USER_HASH)
@@ -80,7 +86,10 @@ def _extract_token(
 
 
 def _is_service_key(token: Optional[str]) -> bool:
-    return bool(token) and hmac.compare_digest(token, settings.API_KEY)
+    # Comparacao em bytes: compare_digest levanta TypeError com str nao-ASCII (virava 500).
+    return bool(token) and hmac.compare_digest(
+        token.encode("utf-8"), settings.API_KEY.encode("utf-8")
+    )
 
 
 def authenticate_principal(

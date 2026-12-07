@@ -1,8 +1,16 @@
 """Tests for compliance rules engine and endpoints."""
 
+import pytest
+
 from app.services.rules_engine import RulesEngine
 from app.db.models.compliance import AuditLog, ComplianceCheck
 from app.db.models.document import Document
+from tests.verify_auth import VERIFY_HEADERS, install_verify_analyst
+
+
+@pytest.fixture(autouse=True)
+def _verify_analyst(monkeypatch):
+    install_verify_analyst(monkeypatch)
 
 
 def test_rules_engine_deterministic_compliant():
@@ -66,7 +74,7 @@ def test_api_verify_document_compliance_flow(client, db_session):
     db_session.add(doc)
     db_session.commit()
 
-    response = client.post(f"/api/v1/compliance/verify/{doc.id}")
+    response = client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS)
     assert response.status_code == 200
     data = response.json()
     assert data["document_id"] == doc.id
@@ -108,7 +116,7 @@ def test_verify_valid_cnd_is_compliant_and_scoped_to_its_type(client, db_session
     """Fatia vertical: CND valida -> COMPLIANT, sem reprovacao por regras de outros tipos."""
     doc = _add_document(db_session, VALID_CND_TEXT)
 
-    data = client.post(f"/api/v1/compliance/verify/{doc.id}").json()
+    data = client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS).json()
 
     assert data["document_type"] == "CND_FEDERAL"
     assert data["overall_status"] == "COMPLIANT"
@@ -121,7 +129,7 @@ def test_verify_valid_cnd_is_compliant_and_scoped_to_its_type(client, db_session
 def test_verify_unidentified_document_requires_manual_review(client, db_session):
     doc = _add_document(db_session, "Texto qualquer sem tipologia reconhecivel.")
 
-    data = client.post(f"/api/v1/compliance/verify/{doc.id}").json()
+    data = client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS).json()
 
     assert data["document_type"] is None
     assert data["overall_status"] == "MANUAL_REVIEW_REQUIRED"
@@ -131,8 +139,8 @@ def test_verify_unidentified_document_requires_manual_review(client, db_session)
 def test_verify_is_idempotent_and_audited_each_time(client, db_session):
     doc = _add_document(db_session, VALID_CND_TEXT)
 
-    client.post(f"/api/v1/compliance/verify/{doc.id}")
-    client.post(f"/api/v1/compliance/verify/{doc.id}")
+    client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS)
+    client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS)
 
     checks = db_session.query(ComplianceCheck).filter_by(document_id=doc.id).count()
     assert checks == len(RulesEngine().rules)
@@ -143,7 +151,7 @@ def test_verify_is_idempotent_and_audited_each_time(client, db_session):
 
 def test_results_score_excludes_not_applicable_rules(client, db_session):
     doc = _add_document(db_session, VALID_CND_TEXT)
-    client.post(f"/api/v1/compliance/verify/{doc.id}")
+    client.post(f"/api/v1/compliance/verify/{doc.id}", headers=VERIFY_HEADERS)
 
     data = client.get(f"/api/v1/compliance/results/{doc.id}").json()
 

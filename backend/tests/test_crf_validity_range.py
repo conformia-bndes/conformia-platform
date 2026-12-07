@@ -1,7 +1,6 @@
 """CRF validity windows use synthetic text and a fixed reference date."""
 
 from datetime import date
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -107,7 +106,6 @@ def test_crf_truncated_range_keeps_following_label_and_evidence(extra_text: str)
     assert {incomplete, intact} <= cited
 
 
-@pytest.mark.parametrize("fallback", [False, True])
 @pytest.mark.parametrize(
     ("identifier", "status"),
     [
@@ -123,13 +121,8 @@ def test_crf_truncated_range_keeps_following_label_and_evidence(extra_text: str)
         ("CRF" + "0" * 15, "MANUAL_REVIEW_REQUIRED"),
     ],
 )
-def test_crf_identifier_requires_label_and_exact_length(
-    tmp_path: Path, fallback: bool, identifier: str, status: str
-) -> None:
+def test_crf_identifier_requires_label_and_exact_length(identifier: str, status: str) -> None:
     engine = RulesEngine(today=lambda: date(2026, 12, 15))
-    if fallback:
-        engine.rules_file = str(tmp_path / "unavailable.json")
-        engine.rules = engine._load_rules()
     text = HEADER.replace("CRF00000000", identifier) + "\nValidade: 01/12/2026 a 30/12/2026"
     results = engine.evaluate({"full_text": text}, document_type="CRF_FGTS")["results"]
     rule = next(r for r in results if r["rule_id"] == "RULE-BNDES-002")

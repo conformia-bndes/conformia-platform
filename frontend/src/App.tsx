@@ -30,7 +30,7 @@ import { createDocumentPoller, PollingSnapshot } from './services/polling';
 import { MODULES, tabFromHash, type ActiveTab } from './services/navigation';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
-import { DocumentUploadTab } from './components/DocumentUploadTab';
+import { DocumentUploadTab, type HarnessDocumentRef } from './components/DocumentUploadTab';
 import { ApiKeyModal } from './components/ApiKeyModal';
 import { ModulePanel } from './components/ModulePanel';
 
@@ -59,9 +59,11 @@ export default function App() {
 
   const [rules, setRules] = useState<ComplianceRule[]>([]);
   const [loadingRules, setLoadingRules] = useState<boolean>(false);
+  const [rulesError, setRulesError] = useState<string | null>(null);
 
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loadingAudit, setLoadingAudit] = useState<boolean>(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const [activeReport, setActiveReport] = useState<ComplianceReport | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -79,6 +81,8 @@ export default function App() {
     previousReport.current = reportId;
   }, [activeReport, activeTab]);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  // Documento cuja execução do harness é acompanhada no painel de Documentos.
+  const [harnessDocument, setHarnessDocument] = useState<HarnessDocumentRef | null>(null);
 
   // Estado da lista preservado ao navegar para a página de Resultado da Avaliação
   const [activeFilter, setActiveFilter] = useState<DocumentFilter>('ALL');
@@ -92,7 +96,7 @@ export default function App() {
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
   const canReadModules = Boolean(sessionKey) || Boolean(
     health && health.environment !== 'production' && (
-      health.allow_anonymous_access ?? ['development', 'test'].includes(health.environment)
+      health.allow_anonymous_access ?? ['development', 'test'].includes(health.environment ?? '')
     ),
   );
 
@@ -208,9 +212,12 @@ export default function App() {
     setDocumentPage(null);
     setListError(null);
     setRules([]);
+    setRulesError(null);
     setAuditLogs([]);
+    setAuditError(null);
     setVerifyingId(null);
     setActiveReport(null);
+    setHarnessDocument(null);
     setApiKey(newKey);
     setSessionKey(newKey);
     setCredentialRevision((value) => value + 1);
@@ -271,15 +278,16 @@ export default function App() {
       const res = await apiService.getRules();
       if (requestedKey !== getApiKey()) return;
       setRules(res.rules || []);
+      setRulesError(null);
       dismissToast();
     } catch (error) {
       if (requestedKey !== getApiKey()) return;
       setRules([]);
-      showToast('error', describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
+      setRulesError(describeApiError(error, 'Não foi possível carregar o checklist de regras.'));
     } finally {
       if (requestedKey === getApiKey()) setLoadingRules(false);
     }
-  }, [dismissToast, showToast]);
+  }, [dismissToast]);
 
   const loadAuditLogs = useCallback(async () => {
     const requestedKey = getApiKey();
@@ -288,15 +296,16 @@ export default function App() {
       const res = await apiService.getAuditTrail();
       if (requestedKey !== getApiKey()) return;
       setAuditLogs(res.items || []);
+      setAuditError(null);
       dismissToast();
     } catch (error) {
       if (requestedKey !== getApiKey()) return;
       setAuditLogs([]);
-      showToast('error', describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
+      setAuditError(describeApiError(error, 'Não foi possível carregar a trilha de auditoria.'));
     } finally {
       if (requestedKey === getApiKey()) setLoadingAudit(false);
     }
-  }, [dismissToast, showToast]);
+  }, [dismissToast]);
 
   const openReportView = useCallback((report: ComplianceReport) => {
     setActiveReport(report);
@@ -387,7 +396,8 @@ export default function App() {
     try {
       setUploading(true);
       showToast('info', 'Enviando documento para a fila de processamento OCR/IDP...');
-      await apiService.uploadDocument(file);
+      const uploaded = await apiService.uploadDocument(file);
+      setHarnessDocument({ id: uploaded.id, name: uploaded.original_filename });
       setPollingResetCount((prev) => prev + 1);
       await loadDocuments();
       showToast(
@@ -425,7 +435,10 @@ export default function App() {
         if (!isAxiosError(error) || error.response?.status !== 404) throw error;
         report = await apiService.verifyCompliance(docId);
       }
-      if (seq === latestVerifySeqRef.current) openReportView(report);
+      if (seq === latestVerifySeqRef.current) {
+        setHarnessDocument({ id: docId, name: filename });
+        openReportView(report);
+      }
     } catch (error) {
       if (seq !== latestVerifySeqRef.current) return;
       // Sem laudo real nao ha laudo: nunca exibir resultado de conformidade simulado.
@@ -503,7 +516,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={closeReportView}
-                    className="inline-flex items-center space-x-2 px-3.5 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                    className="min-h-11 sm:min-h-0 inline-flex items-center space-x-2 px-3.5 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                   >
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     <span>Voltar para a Lista de Documentos</span>
@@ -528,7 +541,7 @@ export default function App() {
                               ? `Abrir anterior: ${queueNav.previous_doc.original_filename}`
                               : 'Primeiro documento da fila'
                           }
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                          className="min-h-11 sm:min-h-0 inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Anterior</span>
@@ -566,7 +579,7 @@ export default function App() {
                               ? `Abrir próximo: ${queueNav.next_doc.original_filename}`
                               : 'Último documento da fila'
                           }
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                          className="min-h-11 sm:min-h-0 inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                         >
                           <span>Próximo da Fila</span>
                           <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -592,7 +605,6 @@ export default function App() {
                   key={activeReport.document_id}
                   report={activeReport}
                   apiKeyLabel={getApiKeyLabel(sessionKey)}
-                  onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
                   onReviewStateChanged={loadDocuments}
                 />
               </div>
@@ -604,6 +616,10 @@ export default function App() {
                 uploading={uploading}
                 verifyingId={verifyingId}
                 apiKeyLabel={getApiKeyLabel(sessionKey)}
+                harnessDocument={harnessDocument}
+                harnessIdentity={credentialRevision}
+                onOpenHarness={setHarnessDocument}
+                onCloseHarness={() => setHarnessDocument(null)}
                 pollingState={hasProcessingDocs ? pollingState : null}
                 activeFilter={activeFilter}
                 searchQuery={searchQuery}
@@ -619,7 +635,6 @@ export default function App() {
                 onFileDrop={uploadPdfFile}
                 onRefreshDocuments={handleManualRefreshDocuments}
                 onVerifyCompliance={handleVerifyCompliance}
-                onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
               />
             )
           )}
@@ -628,6 +643,7 @@ export default function App() {
             <ChecklistTab
               rules={rules}
               loadingRules={loadingRules}
+              loadError={rulesError}
               onRefreshRules={loadRules}
             />
           )}
@@ -648,6 +664,7 @@ export default function App() {
             <AuditTrailTab
               auditLogs={auditLogs}
               loadingAudit={loadingAudit}
+              loadError={auditError}
               onRefreshAudit={loadAuditLogs}
             />
           )}
@@ -656,13 +673,13 @@ export default function App() {
 
       <Footer />
 
-      {/* Toast flutuante no canto superior direito */}
+      {/* Toast flutuante no canto inferior direito: fica abaixo do cabecalho e nao cobre o botao Informar Chave */}
       {toast && (
         <div
           key={toast.id}
           role={toast.tone === 'error' ? 'alert' : 'status'}
           aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
-          className={`toast-enter fixed top-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
+          className={`toast-enter fixed bottom-4 right-4 z-50 max-w-md w-[calc(100%-2rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
             toast.tone === 'error'
               ? 'bg-bndes-orange-tint border-bndes-orange-border border-l-bndes-orange text-bndes-orange-ink'
               : toast.tone === 'info'

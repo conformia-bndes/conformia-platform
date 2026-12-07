@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import sys
+import unicodedata
 from pathlib import Path
 from typing import List, Optional
 
@@ -41,11 +42,14 @@ for _name, _value in {
     os.environ.setdefault(_name, _value)
 
 from app.ai.llm_client import (  # noqa: E402
+    EvaluationBudget,
     LLMUnavailableError,
+    MIN_GROUNDED_CITATION_CHARS,
     MakerCheckerValidator,
     _normalize_for_match,
     is_grounded_in_document,
 )
+from app.idp.extractor import PAGE_BREAK_SEPARATOR  # noqa: E402
 from app.services.rules_engine import (  # noqa: E402
     VALIDITY_REQUIRED_CATEGORIES,
     RulesEngine,
@@ -59,7 +63,13 @@ OVERALL_STATUSES = {"COMPLIANT", "NON_COMPLIANT", "MANUAL_REVIEW_REQUIRED"}
 class _UnavailableLLM:
     """Cliente que simula LLM indisponivel: exercita o caminho fail-closed sem rede."""
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+    def generate(
+        self,
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        *,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> str:
         raise LLMUnavailableError("LLM desabilitado no fuzzing.")
 
 
@@ -96,12 +106,39 @@ def check(
         assert applicable and all(status == "COMPLIANT" for status in applicable), statuses
 
     if is_grounded_in_document(citation, text):
-        assert _normalize_for_match(citation) in _normalize_for_match(text), citation
+        # Mesma forma usada pela ancoragem: o separador de pagina nao e conteudo.
+        grounding_text = text.replace(PAGE_BREAK_SEPARATOR, "\n")
+        assert _normalize_for_match(citation) in _normalize_for_match(grounding_text), citation
 
     start, end = slice_bounds
     excerpt = text[start:end]
-    if _normalize_for_match(excerpt):
+    # So trechos com tamanho minimo de citacao sao exigidos como fundamentados. Ficam de fora
+    # trechos que tocam o marcador de pagina (nao sao conteudo do documento) e trechos que
+    # comecam ou terminam com marca combinante: a remocao de marcas depende do caractere anterior
+    # na string, que fora da fatia muda.
+    excerpt_chars = len(_normalize_for_match(excerpt).replace(" ", ""))
+    if (
+        excerpt_chars >= MIN_GROUNDED_CITATION_CHARS
+        and not _touches_page_break(text, start, end)
+        and not _starts_or_ends_with_combining_mark(excerpt)
+    ):
         assert is_grounded_in_document(excerpt, text), (excerpt, text)
+
+
+def _starts_or_ends_with_combining_mark(excerpt: str) -> bool:
+    if not excerpt:
+        return False
+    return unicodedata.category(excerpt[0]) == "Mn" or unicodedata.category(excerpt[-1]) == "Mn"
+
+
+def _touches_page_break(text: str, start: int, end: int) -> bool:
+    """Indica se o intervalo [start, end) intersecta alguma ocorrencia do separador de pagina."""
+    position = text.find(PAGE_BREAK_SEPARATOR)
+    while position != -1:
+        if start < position + len(PAGE_BREAK_SEPARATOR) and position < end:
+            return True
+        position = text.find(PAGE_BREAK_SEPARATOR, position + 1)
+    return False
 
 
 def test_one_input(data: bytes) -> None:

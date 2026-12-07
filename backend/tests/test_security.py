@@ -16,8 +16,8 @@ from app.core.security import (
     resolve_principal,
 )
 
-SECRET_ANA = "segredo-da-ana"
-SECRET_BIA = "segredo-da-bia"
+SECRET_ANA = "segredo-da-ana-0123456789abcdef0123456789abcdef"
+SECRET_BIA = "segredo-da-bia-0123456789abcdef0123456789abcdef"
 
 
 @pytest.fixture(autouse=True)

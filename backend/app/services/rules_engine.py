@@ -8,13 +8,30 @@ import re
 import unicodedata
 from typing import Callable, Dict, Any, List, Optional, Protocol, Tuple
 
-from app.ai.llm_client import MakerCheckerValidator
+from app.ai.llm_client import (
+    EvaluationBudget,
+    MakerCheckerValidator,
+    is_grounded_in_document,
+    term_regex,
+)
+from app.core.config import settings
 from app.idp.parser import scan_validity_dates
 
 logger = logging.getLogger(__name__)
 
 # Categorias cujas certidoes so comprovam regularidade dentro do prazo de validade.
 VALIDITY_REQUIRED_CATEGORIES = ("FISCAL", "TRABALHISTA")
+DEFAULT_RULES_FILENAME = "bndes_sample_checklist.json"
+RULES_REPOSITORY_PATH = os.path.abspath(
+    os.path.join(
+        os.path.dirname(__file__), "..", "..", "..", "rules", "schemas", DEFAULT_RULES_FILENAME
+    )
+)
+
+
+def _as_rules_file(path: str) -> str:
+    """Um diretorio de regras aponta para o checklist padrao dentro dele."""
+    return os.path.join(path, DEFAULT_RULES_FILENAME) if os.path.isdir(path) else path
 
 
 def rule_requires_validity(rule: Dict[str, Any]) -> bool:
@@ -26,6 +43,18 @@ def rule_requires_validity(rule: Dict[str, Any]) -> bool:
 _NEGATION_PREFIX_RE = re.compile(
     r"(?:^|\b)(?:NAO(?:\s+(?:CONSTAM?|EXISTEM?|HA|POSSUI))?|NENHUM[A]?|SEM|INEXISTENCIA\s+DE)\s+$"
 )
+
+
+def _deterministic_grounding(result: Dict[str, Any], full_text: str) -> Tuple[bool, bool]:
+    """
+    Validacao algorítmica de uma regra decidida sem LLM: as citacoes devem existir
+    literalmente no texto (fundamentacao) e existir ao menos uma (pertinencia a regra).
+    """
+    evidence = result.get("evidence") or {}
+    citations = evidence.get("citations") or []
+    texts = [item.get("text") for item in citations if isinstance(item, dict) and item.get("text")]
+    grounded = bool(texts) and all(is_grounded_in_document(text, full_text) for text in texts)
+    return grounded, bool(texts)
 
 
 def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
@@ -47,7 +76,12 @@ def summarize_statuses(statuses: List[str]) -> Tuple[str, float]:
 
 
 class RuleChecker(Protocol):
-    def evaluate_rule(self, rule_definition: Dict[str, Any], document_text: str) -> Dict[str, Any]:
+    def evaluate_rule(
+        self,
+        rule_definition: Dict[str, Any],
+        document_text: str,
+        budget: Optional[EvaluationBudget] = None,
+    ) -> Dict[str, Any]:
         """Avalia a etapa semantica ou determina a necessidade de revisao manual."""
         ...
 
@@ -66,80 +100,54 @@ class RulesEngine:
         maker_checker: Optional[RuleChecker] = None,
         today: Callable[[], date] = date.today,
     ):
+        self.load_error: Optional[str] = None
         self.rules_file = self._resolve_rules_file(rules_file)
         self.rules = self._load_rules()
         self.maker_checker = maker_checker or MakerCheckerValidator()
         self._today = today
 
     def _resolve_rules_file(self, rules_file: Optional[str]) -> str:
-        """Resolve o caminho do arquivo de regras de forma resiliente."""
+        """
+        Resolve o arquivo de regras. Um caminho explicito (argumento ou RULES_FILE_PATH) e
+        autoritativo: se faltar, o catalogo fica indisponivel. Sem caminho explicito, usa
+        RULES_PATH (arquivo ou diretorio) e depois a localizacao do repositorio.
+        """
+        explicit = rules_file or os.getenv("RULES_FILE_PATH")
+        if explicit:
+            return _as_rules_file(explicit)
         candidates = [
-            rules_file,
-            os.getenv("RULES_FILE_PATH"),
-            "/rules/schemas/bndes_sample_checklist.json",
-            os.path.abspath(
-                os.path.join(
-                    os.path.dirname(__file__),
-                    "..",
-                    "..",
-                    "..",
-                    "rules",
-                    "schemas",
-                    "bndes_sample_checklist.json",
-                )
-            ),
-            "rules/schemas/bndes_sample_checklist.json",
+            settings.RULES_PATH,
+            RULES_REPOSITORY_PATH,
+            "rules/schemas/" + DEFAULT_RULES_FILENAME,
         ]
         for candidate in candidates:
-            if candidate and os.path.exists(candidate):
-                return candidate
-        return "rules/schemas/bndes_sample_checklist.json"
+            if candidate:
+                resolved = _as_rules_file(candidate)
+                if os.path.isfile(resolved):
+                    return resolved
+        return _as_rules_file(settings.RULES_PATH or RULES_REPOSITORY_PATH)
 
     def _load_rules(self) -> List[Dict[str, Any]]:
-        """Carrega regras declarativas a partir de arquivo JSON ou aplica checklist padrao."""
-        if os.path.exists(self.rules_file):
-            try:
-                with open(self.rules_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    return data.get("rules", [])
-            except Exception as e:
-                logger.error(f"Erro ao carregar regras de {self.rules_file}: {e}")
-
-        # Regras padrao de contingencia caso o arquivo nao seja localizado
-        return [
-            {
-                "id": "RULE-BNDES-001",
-                "code": "CND_FEDERAL",
-                "title": "Certidao Negativa de Debitos Federais e Previdenciarios",
-                "category": "FISCAL",
-                "type": "DETERMINISTIC",
-                "required_keywords": [
-                    "CERTIDAO NEGATIVA",
-                    "TRIBUTOS FEDERAIS",
-                    "DIVIDA ATIVA DA UNIAO",
-                ],
-                "anti_keywords": ["CONSTA PENDENCIA", "DEBITOS EXISTENTES"],
-                "regex_patterns": [
-                    r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b",
-                ],
-                "requires_validity": True,
-                "failure_message": "Documento nao comprova regularidade fiscal perante a Uniao.",
-            },
-            {
-                "id": "RULE-BNDES-002",
-                "code": "CRF_FGTS",
-                "title": "Certificado de Regularidade do FGTS (CRF)",
-                "category": "TRABALHISTA",
-                "type": "DETERMINISTIC",
-                "required_keywords": ["CERTIFICADO DE REGULARIDADE", "FGTS", "REGULAR"],
-                "anti_keywords": ["IRREGULAR"],
-                "regex_patterns": [
-                    r"\b(?:CRF[0-9]{8,14}|Certificação\s+Número\s*:\s*[0-9]{22})\b(?![.,/-][0-9])",
-                ],
-                "requires_validity": True,
-                "failure_message": "Comprovante de regularidade do FGTS ausente ou invalido.",
-            },
-        ]
+        """
+        Carrega o catalogo de regras do JSON. Sem fallback embutido: arquivo ausente, invalido
+        ou sem regras deixa `load_error` preenchido e o motor nunca produz COMPLIANT.
+        """
+        self.load_error = None
+        try:
+            with open(self.rules_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            self.load_error = "RULES_FILE_MISSING"
+        except (OSError, ValueError) as exc:
+            logger.error("Catalogo de regras ilegivel (%s).", type(exc).__name__)
+            self.load_error = "RULES_FILE_INVALID"
+        else:
+            rules = data.get("rules") if isinstance(data, dict) else None
+            if isinstance(rules, list) and rules and all(isinstance(r, dict) for r in rules):
+                return rules
+            self.load_error = "RULES_FILE_INVALID"
+        logger.error("Catalogo de regras indisponivel: %s.", self.load_error)
+        return []
 
     def _extract_validity_date(
         self, text: str, document_type: Optional[str] = None
@@ -163,6 +171,8 @@ class RulesEngine:
         target_category: Optional[str] = None,
         target_rule_ids: Optional[List[str]] = None,
         document_type: Optional[str] = None,
+        budget: Optional[EvaluationBudget] = None,
+        on_rule_evaluated: Optional[Callable[[], None]] = None,
     ) -> Dict[str, Any]:
         """
         Avalia o texto e metadados extraidos contra as regras pertinentes.
@@ -170,8 +180,19 @@ class RulesEngine:
         Quando `document_type` e informado, somente as regras cujo `code` corresponde a
         tipologia identificada sao avaliadas; as demais ficam NOT_APPLICABLE. Sem esse
         filtro, uma CND valida seria reprovada por nao ser, por exemplo, um CRF do FGTS.
+
+        `budget` e o orcamento LLM compartilhado por todas as regras HYBRID do documento; sem
+        ele, a avaliacao recebe um orcamento proprio de LLM_EVALUATION_BUDGET_SECONDS.
+        `on_rule_evaluated` e chamado apos cada regra (marco de atividade para o watchdog).
         """
+        if self.load_error is not None:
+            return self.not_evaluable(
+                f"Catalogo de regras indisponivel ({self.load_error}); "
+                "avaliacao nao executada e laudo encaminhado para revisao manual."
+            )
         full_text = extracted_data.get("full_text", "")
+        if budget is None:
+            budget = EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS)
         results: List[Dict[str, Any]] = []
         evaluated_rules = 0
         compliant_count = 0
@@ -200,10 +221,23 @@ class RulesEngine:
                 continue
 
             evaluated_rules += 1
-            result = self._evaluate_single_rule(rule, full_text, extracted_data)
+            result = self._evaluate_single_rule(rule, full_text, extracted_data, budget)
             results.append(result)
             if result.get("status") == "COMPLIANT":
                 compliant_count += 1
+            if budget.observer is not None:
+                try:
+                    self._observe_rule(budget.observer, rule, result, full_text)
+                except Exception as exc:
+                    # Telemetria nao pode interromper a avaliacao do documento.
+                    logger.warning(
+                        "Emissor de eventos do harness falhou na regra %s (%s); avaliacao segue.",
+                        rule.get("id"),
+                        type(exc).__name__,
+                        exc_info=True,
+                    )
+            if on_rule_evaluated is not None:
+                on_rule_evaluated()
 
         overall_status, score = summarize_statuses([r["status"] for r in results])
 
@@ -218,6 +252,61 @@ class RulesEngine:
             "results": results,
             "checks": results,
         }
+
+    @staticmethod
+    def _observe_rule(
+        observer: Any, rule: Dict[str, Any], result: Dict[str, Any], full_text: str
+    ) -> None:
+        """Eventos de uma regra avaliada: etapa determinística (sem LLM) e validacao."""
+        rule_id = rule["id"]
+        if result.get("checker_type") == "DETERMINISTIC":
+            observer.emit(
+                "RULES_DETERMINISTIC",
+                "SUCCEEDED",
+                rule_id=rule_id,
+                message_code="DETERMINISTIC_NO_LLM",
+                metrics={"result": result["status"]},
+            )
+            grounded, related = _deterministic_grounding(result, full_text)
+            valid = grounded and related
+            observer.emit(
+                "VALIDATE",
+                "SUCCEEDED" if valid else "FAILED",
+                rule_id=rule_id,
+                message_code=None if valid else "GROUNDING_FAILED",
+                metrics={"grounded": grounded, "related": related},
+            )
+            return
+
+        evidence = result.get("evidence") or {}
+        grounded = evidence.get("evidence_grounded") is True
+        related = evidence.get("evidence_related") is True
+        if evidence.get("maker_output") is None:
+            observer.emit(
+                "VALIDATE",
+                "SKIPPED",
+                rule_id=rule_id,
+                message_code=evidence.get("error") or "LLM_NOT_EXECUTED",
+                metrics={"grounded": False, "related": False},
+            )
+            return
+        # SUCCEEDED somente com a proposta confirmada pelo Checker e fundamentada.
+        verified = evidence.get("is_verified") is True and grounded and related
+        if verified:
+            observer.emit(
+                "VALIDATE",
+                "SUCCEEDED",
+                rule_id=rule_id,
+                metrics={"grounded": True, "related": True},
+            )
+            return
+        observer.emit(
+            "VALIDATE",
+            "FAILED",
+            rule_id=rule_id,
+            message_code="CHECKER_REJECTED" if grounded and related else "GROUNDING_FAILED",
+            metrics={"grounded": grounded, "related": related},
+        )
 
     def not_evaluable(self, reason: str) -> Dict[str, Any]:
         """
@@ -271,7 +360,7 @@ class RulesEngine:
         kw_norm = self._normalize(keyword)
         if not kw_norm:
             return False
-        pattern = re.compile(r"(?<!\w)" + re.escape(kw_norm) + r"(?!\w)")
+        pattern = term_regex(kw_norm)
         starts_with_negation = kw_norm.startswith(("NAO ", "SEM "))
         for match in pattern.finditer(text_norm):
             if starts_with_negation:
@@ -312,9 +401,7 @@ class RulesEngine:
         if not term_norm:
             return None
 
-        pattern = (
-            re.compile(r"(?<!\w)" + re.escape(term_norm) + r"(?!\w)") if check_negation else None
-        )
+        pattern = term_regex(term_norm) if check_negation else None
         starts_with_neg = term_norm.startswith(("NAO ", "SEM "))
 
         for page_num, page_text in sources:
@@ -397,7 +484,11 @@ class RulesEngine:
         return citations
 
     def _evaluate_single_rule(
-        self, rule: Dict[str, Any], full_text: str, extracted_data: Dict[str, Any]
+        self,
+        rule: Dict[str, Any],
+        full_text: str,
+        extracted_data: Dict[str, Any],
+        budget: EvaluationBudget,
     ) -> Dict[str, Any]:
         """Avalia uma regra individual aplicando checagem deterministica, temporal e regex."""
         text_norm = self._normalize(full_text)
@@ -657,9 +748,17 @@ class RulesEngine:
             }
 
         # Regra HIBRIDA / SEMANTICA: Se o deterministico deu positivo, valida com Maker-Checker
-        harness_result = self.maker_checker.evaluate_rule(rule, full_text)
+        if budget.observer is not None:
+            budget.observer.emit(
+                "RULES_DETERMINISTIC",
+                "SKIPPED",
+                rule_id=rule["id"],
+                message_code="LLM_REQUIRED",
+            )
+        harness_result = self.maker_checker.evaluate_rule(rule, full_text, budget=budget)
         maker_output = harness_result.get("maker_output") or {}
-        reasoning = maker_output.get("reasoning") or harness_result.get("reasoning", "")
+        # Justificativa gerada pelo sistema (criterios, codigos e flags); nunca o texto do modelo.
+        justification = harness_result.get("reasoning", "")
         extracted_quote = maker_output.get("extracted_value")
         hybrid_terms: List[str] = []
         if isinstance(extracted_quote, str) and extracted_quote.strip():
@@ -675,7 +774,7 @@ class RulesEngine:
             "rule_title": rule["title"],
             "category": rule["category"],
             "status": harness_result.get("status", "MANUAL_REVIEW_REQUIRED"),
-            "findings": f"Avaliacao Maker-Checker: {reasoning}",
+            "findings": f"Avaliacao Maker-Checker: {justification}",
             "confidence_score": harness_result.get("final_confidence", 0.0),
             "checker_type": "MAKER_CHECKER",
             "evidence": evidence_hybrid,

@@ -162,14 +162,14 @@ def test_upload_arquivo_sem_extensao_pdf_eh_rejeitado(client, arquivo_invalido):
 
 
 def test_upload_pdf_sem_assinatura_binaria_eh_rejeitado(client):
-    """RF02: Arquivo .pdf sem assinatura binaria %PDF- deve ser rejeitado com 400."""
+    """RF02: Arquivo .pdf sem cabecalho %PDF- e marcador %%EOF deve ser rejeitado com 415."""
     fake_pdf = io.BytesIO(b"MALFORMED_HEADER_NOT_A_REAL_PDF")
     response = client.post(
         "/api/v1/documents/upload",
         files={"file": ("falso.pdf", fake_pdf, "application/pdf")},
     )
-    assert response.status_code == 400
-    assert "assinatura binaria" in response.json()["detail"]
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Arquivo fornecido nao e um PDF valido."
 
 
 def test_upload_arquivo_binario_invalido_eh_rejeitado(client, arquivo_invalido):
@@ -360,7 +360,7 @@ def test_todos_pdfs_referencia_tem_resultado_esperado_registrado(pdf_type):
     """Garante que todo PDF de referencia tem resultado esperado registrado."""
     expected = get_expected_result(pdf_type)
     assert "upload_status" in expected
-    assert expected["upload_status"] in (200, 201, 400, 413, 503)
+    assert expected["upload_status"] in (200, 201, 400, 413, 415, 422, 503)
 
 
 def test_todos_pdfs_referencia_sao_geraveis():

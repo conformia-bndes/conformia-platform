@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ErrorState } from './ui/ErrorState';
+import { LoadingState } from './ui/LoadingState';
 import {
   FileText,
   UploadCloud,
@@ -11,6 +13,7 @@ import {
   KeyRound,
   ChevronLeft,
   ChevronRight,
+  Workflow,
 } from 'lucide-react';
 import { DocumentPage } from '../services/api';
 import { PollingSnapshot } from '../services/polling';
@@ -22,6 +25,12 @@ import {
   presentStatus,
   TONE_CLASSES,
 } from '../services/presentation';
+import { HarnessRunPanel } from './HarnessRunPanel';
+
+export interface HarnessDocumentRef {
+  id: string;
+  name: string;
+}
 
 interface DocumentUploadTabProps {
   page: DocumentPage | null;
@@ -31,6 +40,12 @@ interface DocumentUploadTabProps {
   verifyingId: string | null;
   selectedDocumentId?: string | null;
   apiKeyLabel: string | null;
+  /** Documento cuja execucao do pipeline esta em acompanhamento (nulo = painel fechado). */
+  harnessDocument: HarnessDocumentRef | null;
+  /** Identidade da sessao: trocar a chave remonta o painel e descarta a execucao anterior. */
+  harnessIdentity: number;
+  onOpenHarness: (document: HarnessDocumentRef) => void;
+  onCloseHarness: () => void;
   pollingState?: PollingSnapshot | null;
   activeFilter: DocumentFilter;
   searchQuery: string;
@@ -46,7 +61,6 @@ interface DocumentUploadTabProps {
   onFileDrop: (file: File) => void;
   onRefreshDocuments: () => void;
   onVerifyCompliance: (docId: string, filename: string) => void;
-  onOpenApiKeyModal: () => void;
 }
 
 const FILTER_OPTIONS: Array<{ id: DocumentFilter; label: string; highlight?: boolean }> = [
@@ -67,6 +81,10 @@ export function DocumentUploadTab({
   verifyingId,
   selectedDocumentId,
   apiKeyLabel,
+  harnessDocument,
+  harnessIdentity,
+  onOpenHarness,
+  onCloseHarness,
   pollingState,
   activeFilter,
   searchQuery,
@@ -82,7 +100,6 @@ export function DocumentUploadTab({
   onFileDrop,
   onRefreshDocuments,
   onVerifyCompliance,
-  onOpenApiKeyModal,
 }: DocumentUploadTabProps) {
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
@@ -163,19 +180,20 @@ export function DocumentUploadTab({
                 Autenticação necessária para envio de documentos
               </h3>
               <p className="text-xs text-bndes-ink-secondary mt-0.5">
-                Informe sua chave pessoal de analista para habilitar o upload de novos PDFs.
+                Informe sua chave pessoal de analista no botão <strong>Informar Chave</strong> do cabeçalho para habilitar o upload de novos PDFs.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenApiKeyModal}
-            className="w-full sm:w-auto justify-center inline-flex items-center space-x-1.5 px-4 py-2 rounded text-xs font-semibold text-white bg-bndes-blue hover:bg-bndes-blue-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
-          >
-            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Informar Chave</span>
-          </button>
         </div>
+      )}
+
+      {apiKeyLabel && harnessDocument && (
+        <HarnessRunPanel
+          key={`${harnessIdentity}:${harnessDocument.id}`}
+          documentId={harnessDocument.id}
+          documentName={harnessDocument.name}
+          onClose={onCloseHarness}
+        />
       )}
 
       {/* Lista de Documentos Ingeridos */}
@@ -188,7 +206,7 @@ export function DocumentUploadTab({
           <button
             type="button"
             onClick={onRefreshDocuments}
-            className="p-2 text-bndes-ink-secondary hover:text-bndes-blue rounded hover:bg-bndes-blue-tint transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+            className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-2 text-bndes-ink-secondary hover:text-bndes-blue rounded hover:bg-bndes-blue-tint transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
             title="Atualizar lista"
             aria-label="Atualizar lista de documentos"
           >
@@ -263,10 +281,10 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-pressed={isActive}
-                  className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+                  className={`inline-flex min-h-11 sm:min-h-0 items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
                     isActive
                       ? isHighlighted
-                        ? 'bg-bndes-ochre text-white border-bndes-ochre'
+                        ? 'bg-bndes-ochre-ink text-white border-bndes-ochre-ink'
                         : 'bg-bndes-blue text-white border-bndes-blue'
                       : isHighlighted
                         ? 'bg-bndes-ochre-tint text-bndes-ochre-ink border-bndes-ochre-border hover:bg-[#F7E7C8]'
@@ -275,11 +293,13 @@ export function DocumentUploadTab({
                 >
                   <span>{opt.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    className={`px-1.5 py-px rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-white/20 text-white'
+                        ? isHighlighted
+                          ? 'bg-white text-bndes-ochre-ink'
+                          : 'bg-[#336EA5] text-white'
                         : isHighlighted
-                          ? 'bg-bndes-ochre text-white'
+                          ? 'bg-bndes-ochre-ink text-white'
                           : 'bg-white text-bndes-ink-secondary border border-bndes-border'
                     }`}
                   >
@@ -305,7 +325,7 @@ export function DocumentUploadTab({
                 }}
                 placeholder="Buscar por nome do arquivo..."
                 aria-label="Buscar documentos por nome do arquivo"
-                className="w-full pl-9 pr-8 py-1.5 text-xs bg-bndes-bg border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 text-bndes-ink"
+                className="w-full min-h-11 sm:min-h-0 pl-9 pr-8 py-1.5 text-xs bg-bndes-bg border border-bndes-border-strong rounded focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 focus:border-bndes-blue-2 text-bndes-ink"
               />
               {searchQuery && (
                 <button
@@ -332,7 +352,7 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-label="Ordenar documentos por data"
-                  className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
                 >
                   <option value="newest">Mais recentes</option>
                   <option value="oldest">Mais antigos</option>
@@ -348,7 +368,7 @@ export function DocumentUploadTab({
                     onPageChange(1);
                   }}
                   aria-label="Quantidade de documentos por página"
-                  className="px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
+                  className="min-h-11 sm:min-h-0 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-bndes-bg text-bndes-ink font-medium focus:outline-none focus:ring-2 focus:ring-bndes-blue-2 cursor-pointer"
                 >
                   <option value={10}>10</option>
                   <option value={20}>20</option>
@@ -360,9 +380,11 @@ export function DocumentUploadTab({
         </div>
 
         {error ? (
-          <p role="alert" className="p-6 text-bndes-orange-ink">{error}</p>
+          <div className="p-4">
+            <ErrorState message={error} onRetry={onRefreshDocuments} />
+          </div>
         ) : loadingDocs || !page ? (
-          <p role="status" className="p-6">Carregando documentos...</p>
+          <LoadingState label="Carregando documentos..." rows={4} />
         ) : page.counts.ALL === 0 && !searchQuery ? (
           <div className="p-8 text-center text-bndes-ink-muted text-sm">
             Nenhum documento ingerido até o momento.
@@ -442,7 +464,19 @@ export function DocumentUploadTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center sm:shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      {apiKeyLabel && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenHarness({ id: doc.id, name: doc.original_filename })}
+                          aria-label={`Acompanhar execução de ${doc.original_filename}`}
+                          aria-pressed={harnessDocument?.id === doc.id}
+                          className="min-h-11 sm:min-h-0 justify-center px-3 py-2 rounded text-xs font-semibold text-bndes-ink-secondary bg-white hover:bg-bndes-blue-tint border border-bndes-border-strong flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        >
+                          <Workflow className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Execução</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onVerifyCompliance(doc.id, doc.original_filename)}
@@ -452,7 +486,7 @@ export function DocumentUploadTab({
                             ? 'Executar ou abrir laudo de conformidade'
                             : 'Aguarde a conclusão do processamento para verificar a conformidade'
                         }
-                        className="w-full sm:w-auto justify-center px-4 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                        className="w-full sm:w-auto min-h-11 sm:min-h-0 justify-center px-4 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                       >
                         {verifyingId === doc.id ? (
                           <>
@@ -485,7 +519,7 @@ export function DocumentUploadTab({
                   onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                   disabled={currentPage <= 1}
                   aria-label="Página anterior"
-                  className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Anterior</span>
@@ -502,7 +536,7 @@ export function DocumentUploadTab({
                   }
                   disabled={currentPage >= totalPages}
                   aria-label="Próxima página"
-                  className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                 >
                   <span>Próxima</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

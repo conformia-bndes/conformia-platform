@@ -140,7 +140,8 @@ registrar o critério de distribuição pública como concluído.
 
 O arquivo `infra/docker-compose.ghcr.yml` substitui o build local pelas imagens publicadas no GHCR,
 remove os bind-mounts de código-fonte e o `--reload`, e expõe o frontend de produção (Nginx como
-usuário não-root `101`) na porta **`8080`**:
+usuário não-root `101`) na porta **`8080`**, somente em `127.0.0.1` (o proxy de borda com TLS fica
+na frente). PostgreSQL, Redis e MinIO não publicam portas no host:
 
 ```bash
 make env
@@ -240,6 +241,36 @@ detecção de chaves privadas e validação de YAML/JSON.
 | Local | `make up` + `make smoke` | `.env` gerado por `make env` com segredos aleatórios; nada versionado |
 | CI | Serviços efêmeros do GitHub Actions | `.env` gerado a cada execução |
 | Demonstração / Produção | `docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d --wait` | Sem `--reload`, com `WEB_CONCURRENCY`, `CELERY_CONCURRENCY`, pool de conexões e frontend Nginx na porta `8080`; PostgreSQL, Redis e MinIO **sem portas publicadas no host** |
+
+#### Bindings publicados por perfil
+
+Os bindings abaixo foram conferidos com `docker compose config` (sem segredos impressos). A
+coluna **Bind** é o endereço do host em que a porta é publicada.
+
+| Perfil (arquivos `-f`) | Serviço | Porta | Bind |
+| :-- | :-- | :-- | :-- |
+| Desenvolvimento (`docker-compose.yml`) | postgres, redis, minio, backend, frontend | 5432, 6380, 9000/9001, 8000, 5173 | `0.0.0.0` (todas as interfaces; perfil de depuração local, não usado na demo) |
+| Demonstração (`+ docker-compose.demo-isolated.yml`) | postgres, redis, minio, backend, frontend | 5432, 6380, 9000/9001, 8000, 5173 | `127.0.0.1` |
+| Produção (`+ docker-compose.prod.yml`) | backend, frontend | 8000, 8080 | `127.0.0.1` |
+| Produção (`+ docker-compose.prod.yml`) | postgres, redis, minio | nenhuma | sem porta publicada |
+| GHCR (`+ docker-compose.ghcr.yml`) | backend, frontend | 8000, 8080 | `127.0.0.1` |
+| GHCR (`+ docker-compose.ghcr.yml`) | postgres, redis, minio | nenhuma | sem porta publicada |
+
+Portas em `127.0.0.1` são alcançáveis só pela própria máquina. Para expor fora dela, a borda
+(proxy com TLS, ver a seção de TLS 1.3 abaixo) é o ponto de entrada; não altere o bind para `0.0.0.0`.
+
+#### Origem da API e limite de taxa (`infra/nginx.conf`)
+
+- A imagem de produção do frontend é construída sem `VITE_API_URL`: a API é relativa (`/api/`,
+  roteada pelo Nginx para o backend), e `connect-src 'self'` basta. `VITE_API_URL` só afeta o build
+  (o Vite embute o valor no bundle); ele não muda a CSP em tempo de execução.
+- Se a API for servida em outra origem, troque `connect-src 'self'` pela origem exata (por exemplo
+  `https://api.exemplo.gov.br`), gere a imagem novamente e valide a CSP no navegador. Não use
+  curingas (`http:`, `https:`), porque elas permitem enviar dados a qualquer host.
+- `/api/` tem limite de 10 requisições por segundo por IP, com rajada de 20; o excesso recebe `429`.
+  Atrás de um proxy de borda, o IP visto pelo Nginx é o do proxy: antes de usar essa zona em
+  produção, configure a origem real do cliente (`set_real_ip_from` e `real_ip_header`) no proxy
+  e no Nginx, ou todos os usuários dividirão o mesmo limite.
 
 ### Isolamento dos serviços de dados e autenticação do Redis (#164)
 

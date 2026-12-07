@@ -20,6 +20,7 @@ METHODS_WITH_BODY = {"POST", "PUT", "PATCH"}
 
 # Rotas de decisao humana: exigem chave pessoal (nunca chave de servico nem anonimo).
 ADMIN_ONLY_ROUTES = {
+    ("GET", f"{settings.API_V1_STR}/health/details"),
     ("PUT", f"{settings.API_V1_STR}/analytics/eval-runs"),
     ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}"),
     ("PUT", f"{settings.API_V1_STR}/portfolio/operations/{{reference}}/documents/{{document_id}}"),
@@ -38,6 +39,11 @@ HUMAN_REVIEW_WRITE_ROUTES = {
 
 PERSONAL_LOOKUP = ("POST", f"{settings.API_V1_STR}/government/{{source}}/documents/{{document_id}}")
 
+# Verificacao grava laudo com autor humano: exige chave pessoal (ANALISTA/ADMIN), nunca servico.
+PERSONAL_ONLY_ROUTES = {
+    ("POST", f"{settings.API_V1_STR}/compliance/verify/{{document_id}}"),
+}
+
 # Rotas de compatibilidade fora do OpenAPI (include_in_schema=False) que tambem exigem chave.
 HIDDEN_ROUTES = [
     ("GET", f"{settings.API_V1_STR}/documents/{{document_id}}/status"),
@@ -45,9 +51,9 @@ HIDDEN_ROUTES = [
 ]
 
 RBAC_KEYS = {
-    "analista": "ana.rbac:segredo-analista-rbac",
-    "auditor": "aud.rbac:segredo-auditor-rbac",
-    "admin": "adm.rbac:segredo-admin-rbac",
+    "analista": "ana.rbac:segredo-analista-rbac-0123456789abcdef0123456789abcdef",
+    "auditor": "aud.rbac:segredo-auditor-rbac-0123456789abcdef0123456789abcdef",
+    "admin": "adm.rbac:segredo-admin-rbac-0123456789abcdef0123456789abcdef",
 }
 RBAC_HASHES = {role_key: hash_api_key(raw.split(":", 1)[1]) for role_key, raw in RBAC_KEYS.items()}
 
@@ -81,7 +87,7 @@ def _concrete(path: str) -> str:
 
 ROUTES = sorted(_protected_routes())
 WRITE_ROUTES = [r for r in ROUTES if r[0] in METHODS_WITH_BODY]
-READ_ROUTES = [r for r in ROUTES if r[0] == "GET"]
+READ_ROUTES = [r for r in ROUTES if r[0] == "GET" and r not in ADMIN_ONLY_ROUTES]
 
 
 @pytest.fixture(autouse=True)
@@ -171,7 +177,9 @@ def test_service_key_policy_across_all_routes(client, method, path):
     - Permitida apenas nas rotas de leitura e ingestao/verificacao usadas por automacao/smoke.
     """
     response = _request_route(client, method, path, headers={"X-API-Key": settings.API_KEY})
-    if (method, path) in HUMAN_REVIEW_WRITE_ROUTES | ADMIN_ONLY_ROUTES | {PERSONAL_LOOKUP}:
+    if (method, path) in (
+        HUMAN_REVIEW_WRITE_ROUTES | ADMIN_ONLY_ROUTES | PERSONAL_ONLY_ROUTES | {PERSONAL_LOOKUP}
+    ):
         assert response.status_code == 401, f"API_KEY nao pode acessar decisao humana {path}"
     else:
         assert response.status_code not in {
@@ -226,7 +234,7 @@ def test_audit_records_real_executor_for_upload_verify_and_worker(
     doc_row.status = "PROCESSING"
     db_session.commit()
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path))
-    doc_path = tmp_path / f"{doc_id}_cnd_real.pdf"
+    doc_path = tmp_path / f"{doc_id}.pdf"
     doc_path.write_bytes(pdf_bytes)
     worker_res = process_document_task(doc_id, str(doc_path))
     assert worker_res["status"] == "COMPLETED"

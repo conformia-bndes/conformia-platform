@@ -2,18 +2,27 @@
 """Gera PDFs ficticios complementares para o roteiro de demonstracao (Issue #63).
 
 Todos os documentos sao exclusivamente ficticios (CNPJs sinteticos, sem dados reais).
+Os PDFs com validade futura usam datas relativas a data da geracao (date.today()), para que a
+demonstracao nao vença com o calendario. Regere-os antes de cada apresentacao.
+
 Uso:
-    uv run python backend/scripts/generate_demo_samples.py
+    uv run --frozen python backend/scripts/generate_demo_samples.py
+    uv run --frozen python backend/scripts/generate_demo_samples.py --relative-only
 """
 
+import argparse
 import io
+import sys
+from datetime import date, timedelta
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLES_DIR = REPO_ROOT / "docs" / "samples"
+CND_VALIDITY_DAYS = 180
+LICENCA_VALIDITY_DAYS = 365
 
 
 def _escape_pdf_text(text: str) -> str:
@@ -113,7 +122,84 @@ def build_scanned_cnd_pdf() -> bytes:
     return buffer.getvalue()
 
 
-def generate_all(output_dir: Path = SAMPLES_DIR) -> List[Path]:
+def _br(value: date) -> str:
+    return value.strftime("%d/%m/%Y")
+
+
+def build_cnd_valida_pdf(today: date) -> bytes:
+    """CND federal ficticia com validade futura de CND_VALIDITY_DAYS a partir de `today`."""
+    issued = today
+    valid_until = today + timedelta(days=CND_VALIDITY_DAYS)
+    return build_styled_native_pdf(
+        header_title="REPUBLICA FEDERATIVA DO BRASIL (DOCUMENTO FICTICIO)",
+        subtitle="MINISTERIO DA FAZENDA - PGFN / RECEITA FEDERAL",
+        doc_title="CERTIDAO NEGATIVA DE DEBITOS RELATIVOS AOS TRIBUTOS FEDERAIS",
+        doc_subtitle="E A DIVIDA ATIVA DA UNIAO",
+        body_lines=[
+            ("F2", 10, "DADOS DO CONTRIBUINTE / PROPONENTE:"),
+            ("F1", 10, "Nome Empresarial (Razao Social): HORIZONTE ENERGIA LTDA"),
+            ("F1", 10, "CNPJ: 67.890.123/0001-56"),
+            ("F1", 10, "Endereco: Av. Atlantica, 1200 - Florianopolis/SC"),
+            ("F1", 10, ""),
+            ("F2", 10, "ATESTADO DE REGULARIDADE FISCAL:"),
+            ("F1", 10, "Certifica-se que NAO CONSTAM pendencias relativas a creditos"),
+            ("F1", 10, "tributarios administrados pela RFB e a Divida Ativa da Uniao"),
+            ("F1", 10, "ate a data de encerramento da vigencia indicada abaixo."),
+            ("F1", 10, ""),
+            ("F2", 10, "INFORMACOES DE CONTROLE E VALIDADE:"),
+            ("F1", 10, f"Emitida em: {_br(issued)}"),
+            ("F2", 10, f"Valida ate: {_br(valid_until)}"),
+            ("F1", 10, "Codigo de Controle da Certidao: 9A8B.7C6D.5E4F.3021"),
+            ("F1", 10, ""),
+            ("F1", 9, "AVISO: Documento exclusivamente ficticio, com datas relativas a data de"),
+            (
+                "F1",
+                9,
+                "geracao, para demonstracao da plataforma Conform.IA BNDES. Sem valor legal.",
+            ),
+        ],
+    )
+
+
+def build_licenca_hibrida_pdf(today: date) -> bytes:
+    """
+    Licenca ambiental ficticia com as pre-condicoes de RULE-BNDES-005 (HYBRID): termos
+    obrigatorios presentes, sem termos de bloqueio e validade futura, a partir de `today`.
+    """
+    issued = today
+    valid_until = today + timedelta(days=LICENCA_VALIDITY_DAYS)
+    return build_styled_native_pdf(
+        header_title="ORGAO AMBIENTAL ESTADUAL (DOCUMENTO FICTICIO)",
+        subtitle="SECRETARIA DE MEIO AMBIENTE - LICENCIAMENTO",
+        doc_title="LICENCA AMBIENTAL DE OPERACAO - LO",
+        doc_subtitle="RESOLUCAO CMN N. 4.327/2014 - DEMONSTRACAO",
+        body_lines=[
+            ("F2", 10, "IDENTIFICACAO DO EMPREENDIMENTO:"),
+            ("F1", 10, "Razao Social: ENERGIA LIMPA HORIZONTE SPE LTDA"),
+            ("F1", 10, "CNPJ: 78.901.234/0001-67"),
+            ("F1", 10, "Processo Administrativo: E-07/009.765/2026"),
+            ("F1", 10, ""),
+            ("F2", 10, "OBJETO E PRAZO DE VIGENCIA:"),
+            ("F1", 10, "O Orgao Ambiental competente concede a presente LICENCA AMBIENTAL DE"),
+            ("F1", 10, "OPERACAO para usina fotovoltaica ficticia com capacidade de 20 MW."),
+            ("F2", 10, f"Emitida em: {_br(issued)} - VALIDA ATE: {_br(valid_until)}"),
+            ("F1", 10, ""),
+            ("F2", 10, "CONDICIONANTES AMBIENTAIS:"),
+            ("F1", 10, "1. Manter programa semestral de monitoramento de fauna e flora."),
+            ("F1", 10, "2. Apresentar relatorio anual de gestao de residuos solidos."),
+            ("F1", 10, "3. Comunicar imediatamente qualquer ocorrencia ambiental relevante."),
+            ("F1", 10, ""),
+            ("F1", 9, "AVISO: Documento exclusivamente ficticio, com datas relativas a data de"),
+            (
+                "F1",
+                9,
+                "geracao, para revisao hibrida (Maker-Checker) na demonstracao. Sem valor legal.",
+            ),
+        ],
+    )
+
+
+def generate_all(output_dir: Path = SAMPLES_DIR, today: Optional[date] = None) -> List[Path]:
     """Gera os PDFs ficticios complementares em docs/samples/ e retorna os caminhos."""
     output_dir.mkdir(parents=True, exist_ok=True)
     generated: List[Path] = []
@@ -179,9 +265,39 @@ def generate_all(output_dir: Path = SAMPLES_DIR) -> List[Path]:
     scanned_path.write_bytes(build_scanned_cnd_pdf())
     generated.append(scanned_path)
 
+    generated.extend(generate_relative(output_dir, today))
     return generated
 
 
-if __name__ == "__main__":
-    for path in generate_all():
+def generate_relative(output_dir: Path = SAMPLES_DIR, today: Optional[date] = None) -> List[Path]:
+    """Gera apenas os PDFs com datas relativas a `today` (padrao: date.today())."""
+    reference = today or date.today()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    generated: List[Path] = []
+
+    valid_cnd_path = output_dir / "cnd_federal_valida.pdf"
+    valid_cnd_path.write_bytes(build_cnd_valida_pdf(reference))
+    generated.append(valid_cnd_path)
+
+    hybrid_license_path = output_dir / "licenca_ambiental_hibrida.pdf"
+    hybrid_license_path.write_bytes(build_licenca_hibrida_pdf(reference))
+    generated.append(hybrid_license_path)
+    return generated
+
+
+def main(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument(
+        "--relative-only",
+        action="store_true",
+        help="regenera so os PDFs com datas relativas (nao altera os demais arquivos)",
+    )
+    args = parser.parse_args(argv)
+    paths = generate_relative() if args.relative_only else generate_all()
+    for path in paths:
         print(f"Gerado: {path.relative_to(REPO_ROOT)} ({path.stat().st_size} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

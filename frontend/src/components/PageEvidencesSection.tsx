@@ -104,7 +104,7 @@ export function PageEvidencesSection({
                             )
                           }
                           title={`Abrir PDF na página ${field.evidence.page} e destacar trecho`}
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
+                          className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
                         >
                           Pág. {field.evidence.page}
                         </button>
@@ -145,7 +145,7 @@ export function PageEvidencesSection({
                           type="button"
                           onClick={() => onOpenPdfPage(ev.page, ev.text)}
                           title={`Abrir PDF na página ${ev.page} e destacar trecho`}
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border hover:bg-[#D4EEDF] transition-colors cursor-pointer"
+                          className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center text-[10px] font-semibold px-2 py-0.5 rounded bg-bndes-green-tint text-bndes-green-ink border border-bndes-green-border hover:bg-[#D4EEDF] transition-colors cursor-pointer"
                         >
                           Pág. {ev.page}
                         </button>

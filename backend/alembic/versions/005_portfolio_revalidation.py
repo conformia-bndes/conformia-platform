@@ -1,4 +1,7 @@
-"""RF15: snapshots diarios de revalidacao, preservados de forma append-only."""
+"""RF15: snapshots diarios de revalidacao, preservados de forma append-only.
+
+Idempotente: cria a tabela e os gatilhos somente se a tabela ainda nao existir.
+"""
 
 from alembic import op
 import sqlalchemy as sa
@@ -9,7 +12,13 @@ branch_labels = None
 depends_on = None
 
 
+def _existing_tables() -> set[str]:
+    return set(sa.inspect(op.get_bind()).get_table_names())
+
+
 def upgrade() -> None:
+    if "portfolio_revalidations" in _existing_tables():
+        return
     op.create_table(
         "portfolio_revalidations",
         sa.Column("document_id", sa.String(36), sa.ForeignKey("documents.id"), primary_key=True),
@@ -34,4 +43,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("portfolio_revalidations")
+    if "portfolio_revalidations" in _existing_tables():
+        op.drop_table("portfolio_revalidations")

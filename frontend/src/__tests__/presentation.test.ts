@@ -56,11 +56,38 @@ describe('describeApiError', () => {
   });
 
   it('reports the HTTP status when there is no detail', () => {
-    expect(describeApiError(axiosError(503, {}), 'Falha no envio.')).toBe('Falha no envio. (HTTP 503)');
+    expect(describeApiError(axiosError(409, {}), 'Falha no envio.')).toBe('Falha no envio. (HTTP 409)');
   });
 
-  it('explains when the API did not respond', () => {
-    expect(describeApiError(axiosError(), 'Falha no envio.')).toContain('A API não respondeu');
+  it('distinguishes a connection failure from a timeout', () => {
+    const network = describeApiError(axiosError(), 'Falha no envio.');
+    expect(network).toContain('Não foi possível conectar à API');
+    expect(network).toContain('CORS');
+    expect(network).not.toContain('tempo limite');
+  });
+
+  it('reports a timeout separately from a connection failure', () => {
+    const config = { headers: new AxiosHeaders() };
+    const timeout = new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED', config);
+    const message = describeApiError(timeout, 'Falha no envio.');
+    expect(message).toContain('tempo limite');
+    expect(message).not.toContain('conectar');
+  });
+
+  it('never exposes the body of a 5xx response and gives guidance', () => {
+    const message = describeApiError(
+      axiosError(500, { detail: 'Traceback (most recent call last): sqlalchemy.exc.OperationalError' }),
+      'Falha no envio.',
+    );
+    expect(message).toContain('HTTP 500');
+    expect(message).toContain('suporte');
+    expect(message).not.toMatch(/Traceback|sqlalchemy/);
+  });
+
+  it('gives actionable guidance for unauthorized and rate-limited responses', () => {
+    expect(describeApiError(axiosError(401, {}), 'Falha.')).toContain('Informe sua chave');
+    expect(describeApiError(axiosError(403, {}), 'Falha.')).toContain('não permite esta operação');
+    expect(describeApiError(axiosError(429, {}), 'Falha.')).toContain('Aguarde');
   });
 
   it('falls back to the generic message for non-HTTP errors', () => {
@@ -92,6 +119,23 @@ describe('review presentation helpers', () => {
     expect(presentDocumentStatus('COMPLETED')).toEqual({ label: 'Concluído', tone: 'success' });
     expect(presentDocumentStatus('FAILED').tone).toBe('danger');
     expect(presentDocumentStatus('EXTRACTION_FAILED').tone).toBe('danger');
+  });
+
+  it('nao exibe saidas JSON do Maker-Checker como chips (ficam no painel proprio)', () => {
+    const entries = formatRuleEvidenceEntries({
+      matched_keywords: ['RFB'],
+      maker_output: { assessment: 'COMPLIANT', extracted_value: 'RFB', confidence: 0.9 },
+      checker_output: { validation: 'APPROVED', critique: 'ok' },
+      evidence_grounded: true,
+      evidence_related: true,
+      is_verified: true,
+      final_confidence: 0.9,
+      status: 'COMPLIANT',
+      reasoning: 'texto livre do modelo',
+    });
+    expect(entries.map((entry) => entry.key)).toEqual(['matched_keywords']);
+    expect(JSON.stringify(entries)).not.toContain('APPROVED');
+    expect(JSON.stringify(entries)).not.toContain('texto livre do modelo');
   });
 
   it('formats rule evidence in Portuguese without [object Object]', () => {
@@ -239,7 +283,6 @@ describe('rule evidence citations (#55)', () => {
           ],
         },
         apiKeyLabel: null,
-        onOpenApiKeyModal: () => {},
       }),
     );
 

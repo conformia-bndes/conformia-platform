@@ -8,14 +8,23 @@ from app.core.security import (
     Principal,
     require_audit_access,
     require_read_access,
-    require_write_access,
+    require_role,
 )
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.db.models.document import Document
 from app.db.models.compliance import ComplianceCheck, AuditLog
-from app.services.compliance_service import evaluate_and_persist, resolve_document_type
+from app.ai.llm_client import EvaluationBudget
+from app.core.config import settings
+from app.services.compliance_service import (
+    ensure_evaluation_allowed,
+    evaluation_input,
+    resolve_document_type,
+    run_evaluation,
+)
+from app.services import harness_events
 from app.services.document_recovery import expire_stale_processing_documents
+from app.services.processing_lifecycle import StaleAttemptError, commit_verification
 from app.services.report_pdf import read_report_snapshot, render_report
 from app.services.review_service import ReviewConflict
 from app.services.rules_engine import RulesEngine, summarize_statuses
@@ -27,7 +36,9 @@ router = APIRouter()
 def verify_document_compliance(
     document_id: str,
     db: Session = Depends(get_db),
-    principal: Principal = Depends(require_write_access),
+    # Verificacao gera laudo com autor humano: chave pessoal ANALISTA ou ADMIN; a chave de
+    # servico compartilhada nao e aceita (performed_by nao pode ser "service").
+    principal: Principal = Depends(require_role("ANALISTA", "ADMIN")),
 ):
     """
     Executa o motor de regras determinísticas e orquestração Maker-Checker no texto do documento,
@@ -46,23 +57,72 @@ def verify_document_compliance(
             detail="O documento selecionado não possui texto extraído para validação.",
         )
 
+    # Fase 1 (transacao curta): insumos e tentativa lidos sob bloqueio; a transacao termina
+    # antes de qualquer chamada ao LLM.
+    data = evaluation_input(doc.extracted_text, doc.extracted_metadata)
+    attempt = doc.processing_attempt
+    document_id = doc.id
+    document_filename = doc.original_filename
     try:
-        evaluation, saved_checks = evaluate_and_persist(
-            db,
-            doc,
-            performed_by=principal.user_id,
-            actor_role=principal.role,
-        )
+        ensure_evaluation_allowed(db, document_id)
     except ReviewConflict as exc:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=exc.message,
         ) from exc
     db.commit()
 
+    # Execucao do harness desta verificacao (gatilho VERIFY).
+    recorder = harness_events.HarnessRecorder(
+        harness_events.start_run(document_id, "VERIFY", attempt=1), attempt=1
+    )
+    # Fase 2 (sem transacao aberta): a avaliacao pode chamar o LLM.
+    try:
+        evaluation = run_evaluation(
+            data,
+            budget=EvaluationBudget(settings.LLM_EVALUATION_BUDGET_SECONDS, observer=recorder),
+        )
+    except Exception:
+        recorder.finish("FAILED")
+        raise
+
+    # Fase 3 (transacao curta): grava somente se o documento nao mudou desde a fase 1.
+    try:
+        saved_checks = commit_verification(
+            db,
+            document_id,
+            attempt,
+            evaluation,
+            data.document_type,
+            performed_by=principal.user_id,
+            actor_role=principal.role,
+        )
+    except ReviewConflict as exc:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_CONFLICT")
+        recorder.finish("FAILED")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=exc.message,
+        ) from exc
+    except StaleAttemptError as exc:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_CONFLICT")
+        recorder.finish("FAILED")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except Exception:
+        recorder.emit("PERSIST", "FAILED", message_code="PERSIST_ERROR")
+        recorder.finish("FAILED")
+        raise
+    # PERSIST so e emitido depois do commit que grava o laudo.
+    recorder.emit("PERSIST", "SUCCEEDED")
+    recorder.finish("COMPLETED")
+
     return {
-        "document_id": doc.id,
-        "document_filename": doc.original_filename,
+        "document_id": document_id,
+        "document_filename": document_filename,
         "document_type": evaluation["document_type"],
         "overall_status": evaluation["overall_status"],
         "compliance_score": evaluation["compliance_score"],

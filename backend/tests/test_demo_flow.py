@@ -18,8 +18,8 @@ SAMPLES_DIR = REPO_ROOT / "docs" / "samples"
 DEMO_REF_DATE = date(2026, 11, 22)
 
 DEMO_KEYS = {
-    "analista.maker": "analista.maker:segredo-demo-maker",
-    "analista.checker": "analista.checker:segredo-demo-checker",
+    "analista.maker": "analista.maker:segredo-demo-maker-0123456789abcdef0123456789abcdef",
+    "analista.checker": "analista.checker:segredo-demo-checker-0123456789abcdef0123456789abcdef",
 }
 DEMO_HASHES = {uid: hash_api_key(raw.split(":", 1)[1]) for uid, raw in DEMO_KEYS.items()}
 
@@ -64,7 +64,10 @@ def _upload_and_verify(client, filename: str):
     upload_data = upload_resp.json()
     assert upload_data["status"] == "COMPLETED"
 
-    verify_resp = client.post(f"/api/v1/compliance/verify/{upload_data['id']}")
+    verify_resp = client.post(
+        f"/api/v1/compliance/verify/{upload_data['id']}",
+        headers={"X-API-Key": DEMO_KEYS["analista.maker"]},
+    )
     assert verify_resp.status_code == 200, verify_resp.text
     return upload_data["id"], verify_resp.json()
 

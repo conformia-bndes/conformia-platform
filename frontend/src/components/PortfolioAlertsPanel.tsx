@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
 import { apiClient } from '../services/api';
+import { describeApiError } from '../services/presentation';
+import { ErrorState } from './ui/ErrorState';
+import { FormField } from './ui/FormField';
+import { LoadingState } from './ui/LoadingState';
 
 type View = 'alerts' | 'operations' | 'revalidations' | 'deliveries';
 interface Alert { id: string; original_filename: string; data_validade: string; days_remaining: number }
@@ -13,8 +16,8 @@ type Page = { kind: 'alerts'; rows: Alert[]; unknown: number }
   | { kind: 'deliveries'; rows: Delivery[] };
 const base = '/api/v1/portfolio';
 const step = 20;
-const input = 'rounded border border-slate-400 px-3 py-2 text-slate-900';
-const button = 'rounded border border-slate-400 px-3 py-2 text-sm font-semibold disabled:opacity-50';
+const input = 'min-h-11 sm:min-h-0 rounded border border-bndes-border-strong px-3 py-2 text-bndes-ink';
+const button = 'min-h-11 sm:min-h-0 rounded border border-bndes-border-strong px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const tabs: [View, string][] = [['alerts','Vencimentos'], ['operations','Operações'],
   ['revalidations','Revalidações'], ['deliveries','Envios']];
 const states: Record<string, string> = { PENDING: 'Aguardando envio', SENDING: 'Enviando',
@@ -40,12 +43,7 @@ async function loadPage(view: View, skip: number, signal: AbortSignal): Promise<
 }
 
 function failure(error: unknown): string {
-  if (!axios.isAxiosError(error)) return 'Não foi possível consultar a carteira.';
-  if (error.response?.status === 401) return 'Autentique-se para acessar a carteira.';
-  if (error.response?.status === 403) return 'Seu perfil não tem permissão para esta operação.';
-  if (error.response?.status === 404) return 'Operação ou documento não encontrado.';
-  if (error.response?.status === 422) return 'Verifique a referência e os campos informados.';
-  return 'Falha na comunicação com o serviço da carteira.';
+  return describeApiError(error, 'Não foi possível consultar a carteira.');
 }
 
 export function PortfolioAlertsPanel() {
@@ -92,15 +90,15 @@ export function PortfolioAlertsPanel() {
     setError('');
     setSkip(next);
   }
-  return <section aria-labelledby="portfolio-title" className="space-y-4 rounded-lg border bg-white p-4 text-slate-900 sm:p-6">
+  return <section aria-labelledby="portfolio-title" className="space-y-4 rounded-lg border bg-white p-4 text-bndes-ink sm:p-6">
     <h2 id="portfolio-title" className="text-xl font-semibold">Carteira e alertas de vencimento</h2>
     <nav aria-label="Visões da carteira" className="flex flex-wrap gap-2">
       {tabs.map(([id,label]) => <button key={id} className={button} aria-pressed={view === id}
         disabled={busy} onClick={() => navigate(id)}>{label}</button>)}
     </nav>
-    {error && <p role="alert" className="text-red-800">{error} <button className={button} onClick={reload}>Tentar novamente</button></p>}
+    {error && <ErrorState message={error} onRetry={reload} />}
     {message && <p role="status">{message}</p>}
-    {!page && !error && <p role="status">Carregando carteira…</p>}
+    {!page && !error && <LoadingState label="Carregando carteira…" rows={3} />}
     {page?.kind === 'alerts' && <>
       <p>Validade indeterminada em certidões da carteira ativa: {page.unknown}.</p>
       {caps.emit && <button disabled={busy} className={button} onClick={()=>void mutate(async()=>{
@@ -114,10 +112,14 @@ export function PortfolioAlertsPanel() {
     {page?.kind === 'operations' && <>
       {caps.administer && <fieldset disabled={busy} className="flex flex-wrap items-end gap-2">
         <legend className="font-semibold">Administrar operação</legend>
-        <label className="grid gap-1">Referência da operação<input className={input} maxLength={64} value={ref} onChange={e=>setRef(e.target.value.trim())}/></label>
+        <FormField label="Referência da operação">
+          {(control) => <input {...control} className={input} maxLength={64} value={ref} onChange={e=>setRef(e.target.value.trim())}/>}
+        </FormField>
         {[true,false].map(active=><button key={String(active)} className={button} disabled={!ref}
           onClick={()=>void mutate(async()=>{ await apiClient.put(base+'/operations/'+encodeURIComponent(ref),{active}); return active ? 'Operação ativa.' : 'Operação inativa.'; })}>{active ? 'Cadastrar ou ativar' : 'Desativar'}</button>)}
-        <label className="grid gap-1">ID do documento<input className={input} value={doc} onChange={e=>setDoc(e.target.value.trim())}/></label>
+        <FormField label="ID do documento">
+          {(control) => <input {...control} className={input} value={doc} onChange={e=>setDoc(e.target.value.trim())}/>}
+        </FormField>
         {(['put','delete'] as const).map(method=><button key={method} className={button} disabled={!doc || !ref}
           onClick={()=>void mutate(async()=>{await apiClient[method](base+'/operations/'+encodeURIComponent(ref)+'/documents/'+encodeURIComponent(doc)); return method==='put'?'Documento vinculado.':'Vínculo removido.';})}>{method==='put'?'Vincular':'Desvincular'}</button>)}
       </fieldset>}

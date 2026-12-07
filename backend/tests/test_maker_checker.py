@@ -1,6 +1,10 @@
 """Unit tests for Maker-Checker LLM validation (fail-closed behaviour)."""
 
+import contextlib
 import json
+import socket
+import threading
+import time
 
 import httpx
 import pytest
@@ -13,6 +17,16 @@ from app.ai.llm_client import (
     is_grounded_in_document,
 )
 from app.core.config import Settings, settings
+
+
+def _patch_post(monkeypatch, fake_post):
+    """Substitui o transporte (httpx.stream) por uma resposta falsa com a mesma assinatura."""
+    monkeypatch.setattr(
+        httpx,
+        "stream",
+        lambda method, url, **kwargs: contextlib.nullcontext(fake_post(url, **kwargs)),
+    )
+
 
 RULE = {
     "id": "RULE-BNDES-004",
@@ -28,7 +42,7 @@ class _ScriptedClient:
     def __init__(self, *responses):
         self._responses = list(responses)
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -46,8 +60,20 @@ def _maker(assessment="COMPLIANT", citation="NADA CONSTA A RESPEITO DO REU", con
     )
 
 
-def _checker(validation="APPROVED", hallucination=False, confidence=0.95):
-    payload = {"validation": validation, "critique": "ok", "confidence": confidence}
+def _checker(
+    validation="APPROVED",
+    hallucination=False,
+    confidence=0.95,
+    independent="COMPLIANT",
+):
+    # Contrato completo do Checker: sem os dois campos a aprovacao e negada (fail-closed).
+    payload = {
+        "validation": validation,
+        "critique": "ok",
+        "confidence": confidence,
+        "evidence_supports_assessment": True,
+        "independent_assessment": independent,
+    }
     if hallucination is not None:
         payload["hallucination_detected"] = hallucination
     return json.dumps(payload)
@@ -74,7 +100,7 @@ def test_provider_failure_raises_llm_unavailable(monkeypatch):
     def failing_post(*args, **kwargs):
         raise httpx.ConnectTimeout("timeout")
 
-    monkeypatch.setattr(httpx, "post", failing_post)
+    _patch_post(monkeypatch, failing_post)
     with pytest.raises(LLMUnavailableError):
         LLMClient(api_key="test-key").generate("prompt")
 
@@ -87,7 +113,7 @@ def test_generate_uses_configured_base_url(monkeypatch):
         captured["url"] = url
         return _ok_response()
 
-    monkeypatch.setattr(httpx, "post", fake_post)
+    _patch_post(monkeypatch, fake_post)
     monkeypatch.setattr(settings, "LLM_BASE_URL", "http://ollama.local:11434/v1/")
     assert LLMClient(api_key="test-key").generate("prompt") == "ok"
     assert captured["url"] == "http://ollama.local:11434/v1/chat/completions"
@@ -110,7 +136,7 @@ def test_generate_defaults_to_openai_base_url(monkeypatch):
         MINIO_ROOT_PASSWORD="mp",
     )
     monkeypatch.setattr(settings, "LLM_BASE_URL", default_cfg.LLM_BASE_URL)
-    monkeypatch.setattr(httpx, "post", fake_post)
+    _patch_post(monkeypatch, fake_post)
     LLMClient(api_key="test-key").generate("prompt")
     assert captured["url"] == "https://api.openai.com/v1/chat/completions"
 
@@ -134,17 +160,35 @@ def test_generate_requests_json_object_and_uses_configured_timeout(monkeypatch):
         captured.update(kwargs)
         return _ok_response()
 
-    monkeypatch.setattr(httpx, "post", fake_post)
+    _patch_post(monkeypatch, fake_post)
     monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 45.0)
+    # Relogio congelado: o prazo restante de uma chamada sem orcamento e exatamente o configurado.
+    monkeypatch.setattr("app.ai.llm_client.time.monotonic", lambda: 1000.0)
     LLMClient(api_key="test-key").generate("prompt")
     assert captured["json"]["response_format"] == {"type": "json_object"}
     assert captured["timeout"] == 45.0
 
 
+def test_reasoning_effort_is_sent_only_when_configured(monkeypatch):
+    bodies = []
+
+    def fake_post(url, **kwargs):
+        bodies.append(kwargs["json"])
+        return _ok_response()
+
+    _patch_post(monkeypatch, fake_post)
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", None)
+    LLMClient(api_key="test-key").generate("prompt")
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "none")
+    LLMClient(api_key="test-key").generate("prompt")
+    assert "reasoning_effort" not in bodies[0]
+    assert bodies[1]["reasoning_effort"] == "none"
+
+
 def test_generate_retries_on_rate_limit_and_then_succeeds(monkeypatch):
     responses = [_status_response(429), _status_response(503), _ok_response("pronto")]
     sleeps = []
-    monkeypatch.setattr(httpx, "post", lambda *a, **kw: responses.pop(0))
+    _patch_post(monkeypatch, lambda *a, **kw: responses.pop(0))
     monkeypatch.setattr("app.ai.llm_client.time.sleep", sleeps.append)
     monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 2)
     assert LLMClient(api_key="test-key").generate("prompt") == "pronto"
@@ -158,7 +202,7 @@ def test_generate_gives_up_after_max_retries(monkeypatch):
         calls.append(1)
         return _status_response(429)
 
-    monkeypatch.setattr(httpx, "post", always_429)
+    _patch_post(monkeypatch, always_429)
     monkeypatch.setattr("app.ai.llm_client.time.sleep", lambda _: None)
     monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 2)
     with pytest.raises(LLMUnavailableError):
@@ -173,11 +217,64 @@ def test_generate_does_not_retry_client_errors(monkeypatch):
         calls.append(1)
         return _status_response(401)
 
-    monkeypatch.setattr(httpx, "post", unauthorized)
+    _patch_post(monkeypatch, unauthorized)
     monkeypatch.setattr("app.ai.llm_client.time.sleep", lambda _: pytest.fail("nao deve esperar"))
     with pytest.raises(LLMUnavailableError):
         LLMClient(api_key="test-key").generate("prompt")
     assert len(calls) == 1
+
+
+def test_total_deadline_bounds_trickling_provider(monkeypatch):
+    """
+    Regressao: provedor que envia um byte a cada 100 ms nao pode estender a chamada
+    alem de LLM_TIMEOUT_SECONDS. Servidor real em loopback; sem rede externa.
+    """
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    stop_after = time.monotonic() + 10.0  # teto de seguranca: sem prazo o teste falha, nao trava
+
+    def trickle():
+        conn, _ = listener.accept()
+        with conn:
+            conn.recv(65536)
+            conn.sendall(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+            )
+            while time.monotonic() < stop_after:
+                try:
+                    conn.sendall(b"1\r\n \r\n")
+                except OSError:
+                    return
+                time.sleep(0.1)
+
+    server = threading.Thread(target=trickle, daemon=True)
+    server.start()
+    monkeypatch.setattr(settings, "LLM_BASE_URL", f"http://127.0.0.1:{port}/v1")
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 0)
+    try:
+        started = time.monotonic()
+        with pytest.raises(LLMUnavailableError):
+            LLMClient(api_key="test-key").generate("prompt")
+        elapsed = time.monotonic() - started
+    finally:
+        listener.close()
+        server.join(timeout=12.0)
+    assert elapsed < 3.0, f"prazo total nao respeitado: {elapsed:.1f}s"
+
+
+def test_retry_is_not_scheduled_when_backoff_exceeds_total_deadline(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(settings, "LLM_MAX_RETRIES", 2)
+    _patch_post(monkeypatch, lambda *a, **kw: _status_response(429))
+    monkeypatch.setattr(
+        "app.ai.llm_client.time.sleep", lambda _: pytest.fail("nao deve esperar alem do prazo")
+    )
+    with pytest.raises(LLMUnavailableError, match="Prazo total"):
+        LLMClient(api_key="test-key").generate("prompt")
 
 
 def test_parse_json_object_accepts_markdown_code_fence():
@@ -249,7 +346,7 @@ class _RecordingScriptedClient:
         self._responses = list(responses)
         self.calls = []
 
-    def generate(self, prompt, system_prompt=None):
+    def generate(self, prompt, system_prompt=None, *, budget=None):
         self.calls.append({"prompt": prompt, "system_prompt": system_prompt})
         return self._responses.pop(0)
 
@@ -297,7 +394,7 @@ def test_165_2_impediment_after_3000_chars_is_evaluated_and_never_compliant():
         _maker(citation="NADA CONSTA"),
         _checker(),
         _maker(assessment="NON_COMPLIANT", citation="CONSTA DECRETACAO DE FALENCIA"),
-        _checker(),
+        _checker(independent="NON_COMPLIANT"),
     )
     res = MakerCheckerValidator(client=client).evaluate_rule(RULE, long_doc)
     assert res["status"] != "COMPLIANT"
