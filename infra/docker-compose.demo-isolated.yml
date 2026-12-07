@@ -7,3 +7,23 @@ volumes:
     name: conformia_demo_redis_data
   minio_data:
     name: conformia_demo_minio_data
+
+# Publica as portas da demonstracao somente em 127.0.0.1: o PostgreSQL e o Redis da
+# demo nao ficam acessiveis pela rede local. Para expor na rede, altere explicitamente.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+  redis:
+    ports: !override
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+  minio:
+    ports: !override
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+  backend:
+    ports: !override
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+  frontend:
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
