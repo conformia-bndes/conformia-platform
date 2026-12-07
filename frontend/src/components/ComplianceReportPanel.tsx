@@ -69,7 +69,7 @@ function renderRuleEvidenceSummary(
                   type="button"
                   onClick={() => onOpenPdfPage(citation.page!, citation.text)}
                   title={`Abrir PDF na página ${citation.page} e destacar trecho`}
-                  className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
+                  className="shrink-0 min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center text-[10px] font-semibold px-1.5 py-0.5 rounded bg-bndes-blue-tint text-bndes-blue border border-bndes-blue-border hover:bg-[#DCEAF7] transition-colors cursor-pointer"
                 >
                   Pág. {citation.page}
                 </button>
@@ -268,13 +268,13 @@ export function ComplianceReportPanel({
             <span className="text-xs font-bold uppercase tracking-wider text-bndes-ink-muted">
               Resultado da Avaliação
             </span>
-            <h3 className="text-lg font-bold text-bndes-blue flex items-center space-x-2 mt-1">
-              <span>Laudo de Conformidade: {report.document_filename}</span>
+            <h3 className="text-lg font-bold text-bndes-blue flex min-w-0 items-center space-x-2 mt-1 [overflow-wrap:anywhere]">
+              <span className="min-w-0">Laudo de Conformidade: {report.document_filename}</span>
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={downloadReport} disabled={exporting}
-              className="rounded border border-bndes-blue px-3 py-1.5 text-xs font-semibold text-bndes-blue focus-visible:ring-2 disabled:opacity-50">
+              className="min-h-11 sm:min-h-0 rounded border border-bndes-blue px-3 py-1.5 text-xs font-semibold text-bndes-blue focus-visible:ring-2 disabled:opacity-50">
               {exporting ? 'Preparando laudo...' : 'Exportar laudo (PDF)'}
             </button>
             {exportError && <p role="alert" className="text-sm text-bndes-orange-ink">{exportError}</p>}
@@ -282,7 +282,7 @@ export function ComplianceReportPanel({
               type="button"
               onClick={() => setPdfOpen((prev) => !prev)}
               aria-pressed={pdfOpen}
-              className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
+              className={`min-h-11 sm:min-h-0 inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2 ${
                 pdfOpen
                   ? 'bg-bndes-blue text-white border-bndes-blue'
                   : 'bg-bndes-blue-tint text-bndes-blue border-bndes-blue-border hover:bg-[#DCEAF7]'

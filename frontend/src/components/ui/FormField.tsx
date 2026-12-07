@@ -33,7 +33,7 @@ export function FormField({ label, description, error, meta, className = '', chi
         <label htmlFor={id} className="text-xs font-semibold text-bndes-ink">
           {label}
         </label>
-        {meta && <span className="text-[11px] text-bndes-ink-muted">{meta}</span>}
+        {meta && <span className="text-xs text-bndes-ink-muted">{meta}</span>}
       </div>
       {description && (
         <p id={descriptionId} className="text-xs leading-relaxed text-bndes-ink-secondary">

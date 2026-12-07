@@ -96,7 +96,7 @@ export default function App() {
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
   const canReadModules = Boolean(sessionKey) || Boolean(
     health && health.environment !== 'production' && (
-      health.allow_anonymous_access ?? ['development', 'test'].includes(health.environment)
+      health.allow_anonymous_access ?? ['development', 'test'].includes(health.environment ?? '')
     ),
   );
 
@@ -516,7 +516,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={closeReportView}
-                    className="inline-flex items-center space-x-2 px-3.5 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                    className="min-h-11 sm:min-h-0 inline-flex items-center space-x-2 px-3.5 py-2 rounded text-xs font-semibold text-bndes-blue bg-bndes-blue-tint hover:bg-[#DCEAF7] border border-bndes-blue-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                   >
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     <span>Voltar para a Lista de Documentos</span>
@@ -541,7 +541,7 @@ export default function App() {
                               ? `Abrir anterior: ${queueNav.previous_doc.original_filename}`
                               : 'Primeiro documento da fila'
                           }
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                          className="min-h-11 sm:min-h-0 inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Anterior</span>
@@ -579,7 +579,7 @@ export default function App() {
                               ? `Abrir próximo: ${queueNav.next_doc.original_filename}`
                               : 'Último documento da fila'
                           }
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
+                          className="min-h-11 sm:min-h-0 inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-bndes-border-strong bg-white text-bndes-blue text-xs font-semibold hover:bg-bndes-blue-tint disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
                         >
                           <span>Próximo da Fila</span>
                           <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

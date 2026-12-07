@@ -44,9 +44,9 @@ apiClient.interceptors.request.use((config) => {
 
 export interface HealthResponse {
   status: string;
-  app_name: string;
-  version: string;
-  environment: string;
+  app_name?: string;
+  version?: string;
+  environment?: string;
   allow_anonymous_access?: boolean;
   timestamp: string;
   services: {
