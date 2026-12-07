@@ -3,6 +3,7 @@
 Servidores HTTP reais em loopback (127.0.0.1); nenhum teste contacta provedor externo.
 """
 
+import threading
 import time
 
 import httpx
@@ -129,6 +130,27 @@ def test_soft_time_limit_crosses_maker_checker_unwrapped():
 
     with pytest.raises(SoftTimeLimitExceeded):
         MakerCheckerValidator(client=InterruptedClient()).evaluate_rule(HYBRID_RULE, "texto")
+
+
+def test_soft_time_limit_during_transport_wait_crosses_unwrapped(monkeypatch, llm_settings):
+    """Regressao: o sinal do Celery chega na thread principal enquanto a chamada espera o
+    transporte (join). Deve atravessar o cliente e o Maker-Checker sem virar LLM_UNAVAILABLE."""
+
+    def unreachable_stream(*args, **kwargs):
+        raise httpx.ConnectError("transporte indisponivel no teste")
+
+    def interrupted_join(self, timeout=None):
+        raise SoftTimeLimitExceeded()
+
+    monkeypatch.setattr(httpx, "stream", unreachable_stream)
+    monkeypatch.setattr(threading.Thread, "join", interrupted_join)
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        LLMClient(api_key="test-key").generate("prompt")
+    with pytest.raises(SoftTimeLimitExceeded):
+        MakerCheckerValidator(client=LLMClient(api_key="test-key")).evaluate_rule(
+            HYBRID_RULE, "texto"
+        )
 
 
 def test_programming_error_is_not_reported_as_provider_unavailable(monkeypatch, llm_settings):
