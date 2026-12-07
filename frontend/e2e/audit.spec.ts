@@ -7,7 +7,7 @@ test.describe('trilha de auditoria', () => {
   test('lista eventos registrados apos uma operacao real', async ({ page, request }) => {
     const maker = requireSecretEnv('E2E_MAKER_KEY');
     const fileName = `e2e-audit-${Date.now()}.pdf`;
-    await uploadPdfByApi(request, maker, fileName, sampleBytes('licenca_ambiental_revisao_manual.pdf'));
+    await uploadPdfByApi(request, maker, fileName, sampleBytes('cnd_federal_realista_bndes.pdf'));
 
     await gotoModule(page, 'audit');
     await expect(page.getByText('Carregando trilha de auditoria...')).toBeHidden({ timeout: 15_000 });

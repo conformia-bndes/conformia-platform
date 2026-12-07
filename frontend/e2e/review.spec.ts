@@ -3,7 +3,8 @@ import { expect, test } from './support/fixtures';
 import { API_BASE, sampleBytes, uploadPdfByApi, waitForTerminalStatus } from './support/api';
 import { applyApiKey, gotoModule, openReportFromList, splitApiKey } from './support/ui';
 
-const SAMPLE_PDF = 'licenca_ambiental_revisao_manual.pdf';
+// CND federal sem LLM: RULE-BNDES-001 deterministica; demais regras NAO_APLICAVEL.
+const SAMPLE_PDF = 'cnd_federal_realista_bndes.pdf';
 
 interface ReviewState {
   state: string;

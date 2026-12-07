@@ -3,7 +3,8 @@ import { expect, test } from './support/fixtures';
 import { sampleBytes, uploadPdfByApi, waitForTerminalStatus } from './support/api';
 import { applyApiKey, gotoModule, openReportFromList } from './support/ui';
 
-const SAMPLE_PDF = 'licenca_ambiental_revisao_manual.pdf';
+// CND federal sem LLM: RULE-BNDES-001 deterministica; demais regras NAO_APLICAVEL.
+const SAMPLE_PDF = 'cnd_federal_realista_bndes.pdf';
 const EXPECTED_RULE_IDS = ['RULE-BNDES-001', 'RULE-BNDES-002', 'RULE-BNDES-003', 'RULE-BNDES-004', 'RULE-BNDES-005', 'RULE-BNDES-006'];
 
 test.describe('laudo de conformidade', () => {
@@ -30,7 +31,7 @@ test.describe('laudo de conformidade', () => {
       await expect(page.getByText(ruleId, { exact: false }).first()).toBeVisible();
     }
     // Cada regra traz justificativa textual (fundamentacao ou encaminhamento manual).
-    await expect(page.getByText(/Regra aplicavel a tipologia|Avaliacao Maker-Checker/)).toHaveCount(6);
+    await expect(page.getByText(/Regra aplicavel a tipologia|Avaliacao Maker-Checker|Todos os criterios deterministicos/)).toHaveCount(6);
     await expect(page.getByRole('button', { name: /Evidências e Campos Extraídos por Página/ })).toBeVisible();
   });
 

@@ -32,7 +32,8 @@ export async function clickModuleTab(page: Page, module: ModuleId): Promise<void
 
 /** Aplica a chave pessoal na sessao pelo dialogo oficial da interface. */
 export async function applyApiKey(page: Page, apiKey: string): Promise<void> {
-  await page.getByRole('button', { name: 'Informar Chave' }).first().click();
+  // Com chave ativa o cabecalho mostra "Analista: <id>" em vez de "Informar Chave".
+  await page.getByRole('button', { name: /Informar Chave|Chave de sess.o ativa|Analista:/ }).first().click();
   const dialog = page.getByRole('dialog', { name: /Identificação do Analista/ });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Chave Pessoal').fill(apiKey);

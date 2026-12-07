@@ -3,7 +3,8 @@ import { expect, test } from './support/fixtures';
 import { applyApiKey, clickModuleTab, gotoModule, splitApiKey } from './support/ui';
 import { sampleBytes } from './support/api';
 
-const SAMPLE_PDF = 'licenca_ambiental_revisao_manual.pdf';
+// CND federal sem LLM: RULE-BNDES-001 deterministica; demais regras NAO_APLICAVEL.
+const SAMPLE_PDF = 'cnd_federal_realista_bndes.pdf';
 
 test.describe('autenticacao por chave pessoal', () => {
   test('chave invalida gera erro sem vazar detalhes; chave valida libera o envio', async ({ page, guard }) => {
@@ -33,8 +34,14 @@ test.describe('autenticacao por chave pessoal', () => {
     expect(alertText).not.toContain(wrongKey);
     expect(alertText).not.toMatch(/Traceback|sqlalchemy|stack|Exception|Errno/i);
 
+    // O toast fixo (canto superior direito) intercepta o botao do cabecalho em 1366 px:
+    // o fechamento pelo proprio controle da interface e registrado como achado de UX.
+    const closeToast = page.getByRole('button', { name: 'Fechar aviso' });
+    await closeToast.click();
+    await expect(closeToast).toBeHidden();
+
     // Formato invalido e bloqueado na propria interface, sem chamada de rede.
-    await page.getByRole('button', { name: 'Informar Chave' }).first().click();
+    await page.getByRole('button', { name: /Informar Chave|Chave de sess.o ativa|Analista:/ }).first().click();
     const dialog = page.getByRole('dialog', { name: /Identificação do Analista/ });
     await dialog.getByLabel('Chave Pessoal').fill('sem-separador');
     await dialog.getByRole('button', { name: 'Aplicar na Sessão' }).click();
@@ -52,10 +59,9 @@ test.describe('autenticacao por chave pessoal', () => {
     expect(page.url()).not.toContain(secret);
   });
 
-  test('chave pessoal de analista e aceita e a sessao mostra o usuario identificado', async ({ page, guard }) => {
+  test('chave pessoal de analista e aceita e a sessao mostra o usuario identificado', async ({ page }) => {
     const maker = requireSecretEnv('E2E_MAKER_KEY');
     const { userId } = splitApiKey(maker);
-    guard.allow({ status: 401, method: 'POST', urlPattern: /\/api\/v1\/documents\/upload$/ });
 
     await gotoModule(page, 'upload');
     await applyApiKey(page, maker);

@@ -6,7 +6,8 @@ import { expect, test } from './support/fixtures';
 import { sampleBytes } from './support/api';
 import { applyApiKey, gotoModule } from './support/ui';
 
-const SAMPLE_PDF = 'licenca_ambiental_revisao_manual.pdf';
+// CND federal sem LLM: RULE-BNDES-001 deterministica; demais regras NAO_APLICAVEL.
+const SAMPLE_PDF = 'cnd_federal_realista_bndes.pdf';
 const PROCESSING_TIMEOUT_MS = 180_000;
 
 function uniqueName(prefix: string): string {
