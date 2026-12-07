@@ -1,0 +1,2130 @@
+{
+  "run_id": "rehearsal-1",
+  "status": "FAIL",
+  "started_utc": "2026-12-07T13:34:24+00:00",
+  "finished_utc": "2026-12-07T13:35:33+00:00",
+  "base_url": "http://127.0.0.1:8000",
+  "api_prefix": "/api/v1",
+  "preflight_only": false,
+  "blocked_reason": null,
+  "doc_timeout_s": 900.0,
+  "timings_s": {
+    "preflight": 3.15,
+    "ingestao": 0.87,
+    "processamento": 61.47,
+    "resultados": 0.88,
+    "revisao": 0.65,
+    "exportacao": 1.38,
+    "auditoria": 0.01,
+    "complementares": 0.33,
+    "total": 68.75
+  },
+  "preflight": {
+    "health": {
+      "http_status": 200,
+      "elapsed_ms": 667.7,
+      "error": null,
+      "body": {
+        "status": "healthy",
+        "app_name": "Conform.IA BNDES Platform",
+        "version": "1.1.3",
+        "environment": "development",
+        "allow_anonymous_access": false,
+        "timestamp": "2026-12-07T13:34:25.379882",
+        "services": {
+          "database": "healthy",
+          "redis": "healthy",
+          "minio": "healthy"
+        }
+      }
+    },
+    "readiness": {
+      "http_status": 200,
+      "elapsed_ms": 2485.8,
+      "overall": "OPERATIONAL",
+      "components": {
+        "database": {
+          "state": "OPERATIONAL",
+          "reason": "esquema na revisao esperada"
+        },
+        "redis": {
+          "state": "OPERATIONAL",
+          "reason": "redis respondendo"
+        },
+        "minio": {
+          "state": "OPERATIONAL",
+          "reason": "armazenamento de objetos respondendo"
+        },
+        "worker": {
+          "state": "OPERATIONAL",
+          "reason": "1 worker(es) respondendo"
+        },
+        "beat": {
+          "state": "OPERATIONAL",
+          "reason": "execucao periodica recente"
+        },
+        "ocr": {
+          "state": "OPERATIONAL",
+          "reason": "tesseract com idioma 'por'"
+        },
+        "llm": {
+          "state": "NOT_VERIFIED",
+          "reason": "sob demanda; use ?probe_llm=true"
+        },
+        "analysts": {
+          "state": "OPERATIONAL",
+          "reason": "4 analistas distintos cadastrados"
+        }
+      },
+      "probe_llm": false
+    }
+  },
+  "checks": [
+    {
+      "id": "C01",
+      "name": "health (GET /api/v1/health)",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "id": "C02",
+      "name": "readiness sem probe_llm (GET /api/v1/readiness)",
+      "status": "PASS",
+      "detail": "HTTP 200, geral=OPERATIONAL"
+    },
+    {
+      "id": "C03",
+      "name": "uploads aceitos (201)",
+      "status": "PASS",
+      "detail": "12/12 aceitos"
+    },
+    {
+      "id": "C04",
+      "name": "processamento atinge estado terminal (sem PROCESSING travado)",
+      "status": "PASS",
+      "detail": "terminais=12; nao terminais=nenhum"
+    },
+    {
+      "id": "C05",
+      "name": "harness com eventos reais por documento terminal",
+      "status": "PASS",
+      "detail": "sem eventos: nenhum"
+    },
+    {
+      "id": "C06",
+      "name": "cadeia MAKER->CHECKER real observada",
+      "status": "FAIL",
+      "detail": "cadeias por documento: {'ausente': 10, 'parcial': 2}"
+    },
+    {
+      "id": "C07",
+      "name": "maker_output tipado (sem texto livre do modelo)",
+      "status": "NOT RUN",
+      "detail": "checks com maker_output=0; violacoes=0"
+    },
+    {
+      "id": "C09",
+      "name": "fail-closed: falha/skip de LLM nunca resulta em COMPLIANT",
+      "status": "PASS",
+      "detail": "documentos violando=nenhum"
+    },
+    {
+      "id": "C10",
+      "name": "revisao em 4 olhos: autor nao confirma (403) e revisor confirma",
+      "status": "PASS",
+      "detail": "4 documentos; falhas=nenhuma"
+    },
+    {
+      "id": "C11",
+      "name": "laudo PDF exportado com cabecalho %PDF",
+      "status": "PASS",
+      "detail": "12 laudos; falhas=nenhuma"
+    },
+    {
+      "id": "C12",
+      "name": "trilha de auditoria registra as acoes do ensaio",
+      "status": "PASS",
+      "detail": "documentos sem entrada na trilha=nenhum; paginas lidas=100 de 100 itens"
+    },
+    {
+      "id": "C13",
+      "name": "modulos complementares de leitura (portfolio, governo, indicadores)",
+      "status": "PASS",
+      "detail": "9 endpoints; nao-200=nenhum"
+    },
+    {
+      "id": "C14",
+      "name": "estado final de cada documento registrado",
+      "status": "PASS",
+      "detail": "cnd_federal_valida.pdf=COMPLETED, licenca_ambiental_hibrida.pdf=COMPLETED, licenca_ambiental_revisao_manual.pdf=COMPLETED, cnd_federal_digitalizada_ocr.pdf=COMPLETED, cnd_federal_ficticia_apresentacao.pdf=COMPLETED, cnd_federal_positiva_reprovada.pdf=COMPLETED, cnd_federal_realista_bndes.pdf=COMPLETED, cnd_federal_sem_validade.pdf=COMPLETED, cnd_federal_vencida.pdf=COMPLETED, cndt_trabalhista_reprovada.pdf=COMPLETED, crf_fgts_conforme.pdf=COMPLETED, dossie_digitalizado_ocr_lento.pdf=COMPLETED"
+    }
+  ],
+  "documents": [
+    {
+      "file": "cnd_federal_valida.pdf",
+      "size_bytes": 2279,
+      "sha256": "5050edeca07773e04c0d90e2eda254a1b2986cc50a68e208408aae1298353ab7",
+      "document_id": "0e3807b3-a9cb-4c40-b2ce-670d3005d40a",
+      "task_id": "b77ea636-d9a0-4b68-a2cc-67549df1f767",
+      "upload_http_status": 201,
+      "upload_ms": 221.9,
+      "processing_s": 0.65,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "COMPLETED"
+      ],
+      "polls": 1,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 93.4,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 8,
+          "STORE": 7,
+          "QUEUE": 68,
+          "EXTRACT": 34
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "COMPLIANT",
+        "compliance_score": 1.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 1,
+        "status_counts": {
+          "COMPLIANT": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 153.7,
+        "content_type": "application/pdf",
+        "size_bytes": 20472,
+        "magic_pdf_ok": true,
+        "sha256": "e9f5bc389c13ca382d55a9938f6001da4b1ddba948c8b7ff55298907328ad8a1",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "licenca_ambiental_hibrida.pdf",
+      "size_bytes": 2334,
+      "sha256": "5f9753c2d966c1a4fed495df5e43dbdb5ddf56ee833844b68e8065044cc59ff4",
+      "document_id": "32374689-3056-42bc-be41-78df0633c494",
+      "task_id": "a85fc12b-ddf6-4777-8470-f50dd94ebbc7",
+      "upload_http_status": 201,
+      "upload_ms": 56.9,
+      "processing_s": 31.55,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 7,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 34.6,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 14,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SKIPPED": 1
+          },
+          "MAKER": {
+            "STARTED": 1,
+            "RETRYING": 2,
+            "FAILED": 1
+          },
+          "VALIDATE": {
+            "SKIPPED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 5,
+          "QUEUE": 5,
+          "EXTRACT": 30,
+          "MAKER": 30985
+        },
+        "llm_chain": "parcial",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 1,
+            "total_ms": 30985,
+            "max_ms": 30985
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 30985,
+        "llm_events": [
+          {
+            "sequence": 9,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "STARTED",
+            "duration_ms": null,
+            "message_code": null
+          },
+          {
+            "sequence": 10,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "RETRYING",
+            "duration_ms": null,
+            "message_code": "LLM_HTTP_429"
+          },
+          {
+            "sequence": 11,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "RETRYING",
+            "duration_ms": null,
+            "message_code": "LLM_HTTP_429"
+          },
+          {
+            "sequence": 12,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "FAILED",
+            "duration_ms": 30985,
+            "message_code": "LLM_HTTP_429"
+          }
+        ],
+        "llm_failures": [
+          {
+            "stage": "MAKER",
+            "status": "FAILED",
+            "rule_id": "RULE-BNDES-005",
+            "message_code": "LLM_HTTP_429"
+          }
+        ],
+        "retrying_events": 2,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "MANUAL_REVIEW_REQUIRED",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "NOT_APPLICABLE": 5,
+          "MANUAL_REVIEW_REQUIRED": 1
+        },
+        "checker_types": {
+          "DETERMINISTIC": 5,
+          "MAKER_CHECKER": 1
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": {
+        "state_before": "NO_REVIEW",
+        "propose_status": 201,
+        "self_confirm_status": 403,
+        "self_confirm_detail": "Segregacao de funcoes: o autor da proposta nao pode confirma-la nem devolve-la.",
+        "checker_confirm_status": 201,
+        "state_after": "FINAL",
+        "final_decision": "REJECT"
+      },
+      "review_ms": 225.9,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 96.5,
+        "content_type": "application/pdf",
+        "size_bytes": 20423,
+        "magic_pdf_ok": true,
+        "sha256": "0ed7444b703b396254ad56c25cb93e4bd404647d157db017afec711959f441ce",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 4,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED",
+          "REVIEW_CONFIRMED",
+          "REVIEW_PROPOSED"
+        ],
+        "performed_by": [
+          "demo.analista1",
+          "demo.analista2"
+        ],
+        "by_analyst1": 3,
+        "by_analyst2": 1
+      },
+      "decision": "REVISAO_FINAL:REJECT (laudo=MANUAL_REVIEW_REQUIRED)",
+      "errors": []
+    },
+    {
+      "file": "licenca_ambiental_revisao_manual.pdf",
+      "size_bytes": 2671,
+      "sha256": "b932f53818affec421bc6cbdb546dae565e4ad9f107ae924bf6bade5aacaa87b",
+      "document_id": "ec2c8fd8-0936-494c-bb91-82424e27e8a3",
+      "task_id": "7d1fcc59-2471-49de-bb18-8bad2b81f869",
+      "upload_http_status": 201,
+      "upload_ms": 60.0,
+      "processing_s": 31.5,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 7,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 75.4,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 14,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SKIPPED": 1
+          },
+          "MAKER": {
+            "STARTED": 1,
+            "RETRYING": 2,
+            "FAILED": 1
+          },
+          "VALIDATE": {
+            "SKIPPED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 5,
+          "QUEUE": 5,
+          "EXTRACT": 47,
+          "MAKER": 31296
+        },
+        "llm_chain": "parcial",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 1,
+            "total_ms": 31296,
+            "max_ms": 31296
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 31296,
+        "llm_events": [
+          {
+            "sequence": 9,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "STARTED",
+            "duration_ms": null,
+            "message_code": null
+          },
+          {
+            "sequence": 10,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "RETRYING",
+            "duration_ms": null,
+            "message_code": "LLM_HTTP_429"
+          },
+          {
+            "sequence": 11,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "RETRYING",
+            "duration_ms": null,
+            "message_code": "LLM_HTTP_429"
+          },
+          {
+            "sequence": 12,
+            "stage": "MAKER",
+            "rule_id": "RULE-BNDES-005",
+            "chunk_index": 1,
+            "attempt": 1,
+            "status": "FAILED",
+            "duration_ms": 31296,
+            "message_code": "LLM_HTTP_429"
+          }
+        ],
+        "llm_failures": [
+          {
+            "stage": "MAKER",
+            "status": "FAILED",
+            "rule_id": "RULE-BNDES-005",
+            "message_code": "LLM_HTTP_429"
+          }
+        ],
+        "retrying_events": 2,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "MANUAL_REVIEW_REQUIRED",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "NOT_APPLICABLE": 5,
+          "MANUAL_REVIEW_REQUIRED": 1
+        },
+        "checker_types": {
+          "DETERMINISTIC": 5,
+          "MAKER_CHECKER": 1
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": {
+        "state_before": "NO_REVIEW",
+        "propose_status": 201,
+        "self_confirm_status": 403,
+        "self_confirm_detail": "Segregacao de funcoes: o autor da proposta nao pode confirma-la nem devolve-la.",
+        "checker_confirm_status": 201,
+        "state_after": "FINAL",
+        "final_decision": "REJECT"
+      },
+      "review_ms": 179.1,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 134.1,
+        "content_type": "application/pdf",
+        "size_bytes": 20415,
+        "magic_pdf_ok": true,
+        "sha256": "ba385475f10e556d456effc9c87b3b9e7891b2f39ed0bacd7ead298b58533804",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 4,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED",
+          "REVIEW_CONFIRMED",
+          "REVIEW_PROPOSED"
+        ],
+        "performed_by": [
+          "demo.analista1",
+          "demo.analista2"
+        ],
+        "by_analyst1": 3,
+        "by_analyst2": 1
+      },
+      "decision": "REVISAO_FINAL:REJECT (laudo=MANUAL_REVIEW_REQUIRED)",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_digitalizada_ocr.pdf",
+      "size_bytes": 157286,
+      "sha256": "2e690da1c7cde7044cacccdeee67379a6e9656d38d15d13c33634917e2b76c76",
+      "document_id": "ee265346-3542-4809-a1bc-f6373d30a361",
+      "task_id": "5c5c6fc9-798c-4d1d-b136-4ee80541602f",
+      "upload_http_status": 201,
+      "upload_ms": 69.9,
+      "processing_s": 36.61,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 64.3,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SUCCEEDED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 13,
+          "QUEUE": 7,
+          "EXTRACT": 2509,
+          "OCR": 2506
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "COMPLIANT",
+        "compliance_score": 1.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 1,
+        "status_counts": {
+          "COMPLIANT": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 97.2,
+        "content_type": "application/pdf",
+        "size_bytes": 20499,
+        "magic_pdf_ok": true,
+        "sha256": "8cb4cf835dc65667818cc0051ce8913b059e67dff643b2fd600cc227bd3e9f63",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_ficticia_apresentacao.pdf",
+      "size_bytes": 2996,
+      "sha256": "9653f53f535ec4df4700ff8acd962f1b243da4876f8a7b119d046e88409ca45e",
+      "document_id": "d4517716-37a4-4ed1-b47c-4a6cda7216cb",
+      "task_id": "54decc7e-3f50-4463-9f1c-375cde0009e1",
+      "upload_http_status": 201,
+      "upload_ms": 46.0,
+      "processing_s": 36.57,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 72.5,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 5,
+          "QUEUE": 6,
+          "EXTRACT": 66
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "COMPLIANT",
+        "compliance_score": 1.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 1,
+        "status_counts": {
+          "COMPLIANT": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 92.7,
+        "content_type": "application/pdf",
+        "size_bytes": 20497,
+        "magic_pdf_ok": true,
+        "sha256": "8671dfc06455638e9297a6d2e6c502e2902352c02bd4734ee931e8137f5fcc49",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_positiva_reprovada.pdf",
+      "size_bytes": 2760,
+      "sha256": "750adb6cb6f7322936be081fdd022bccff85efa814acc0a76af696d19a831017",
+      "document_id": "407fce08-405e-41b5-b271-6214503ec690",
+      "task_id": "ad716346-1f25-4e56-82ce-4f0466b5d65f",
+      "upload_http_status": 201,
+      "upload_ms": 47.5,
+      "processing_s": 36.53,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 47.9,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 6,
+          "QUEUE": 6,
+          "EXTRACT": 65
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "NON_COMPLIANT",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "NON_COMPLIANT": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 101.1,
+        "content_type": "application/pdf",
+        "size_bytes": 21178,
+        "magic_pdf_ok": true,
+        "sha256": "0ec370df7ade747e7e807dcde1075ca68af7ab18165e42dc50166b47ce3b6fb9",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "NON_COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_realista_bndes.pdf",
+      "size_bytes": 38426,
+      "sha256": "0150f8a74b9f4b58f8d1e500365f9114e95894587b75dc3aff3368a7660f5d46",
+      "document_id": "17462042-d564-47a9-a79b-f32f6234a2ac",
+      "task_id": "eae6a987-d356-43ec-9f98-df039b84877c",
+      "upload_http_status": 201,
+      "upload_ms": 54.7,
+      "processing_s": 36.51,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 46.0,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 7,
+          "QUEUE": 8,
+          "EXTRACT": 262
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "COMPLIANT",
+        "compliance_score": 1.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 1,
+        "status_counts": {
+          "NOT_APPLICABLE": 5,
+          "COMPLIANT": 1
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 130.5,
+        "content_type": "application/pdf",
+        "size_bytes": 20488,
+        "magic_pdf_ok": true,
+        "sha256": "96f98270bccaad8076e7b3882be852f25b3928aff5b6d7530100dcda468c8d26",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_sem_validade.pdf",
+      "size_bytes": 2229,
+      "sha256": "fa115d13e584949fb52026e7de007f1aeed4b9e34e3e50f9cb7c0d719b30ee55",
+      "document_id": "6edb063a-12ab-494d-a296-171a781c70fb",
+      "task_id": "33ec4a16-f74e-4f63-9ac2-02bf345971ef",
+      "upload_http_status": 201,
+      "upload_ms": 52.1,
+      "processing_s": 36.47,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 84.9,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 7,
+          "QUEUE": 7,
+          "EXTRACT": 31
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "MANUAL_REVIEW_REQUIRED",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "MANUAL_REVIEW_REQUIRED": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": {
+        "state_before": "NO_REVIEW",
+        "propose_status": 201,
+        "self_confirm_status": 403,
+        "self_confirm_detail": "Segregacao de funcoes: o autor da proposta nao pode confirma-la nem devolve-la.",
+        "checker_confirm_status": 201,
+        "state_after": "FINAL",
+        "final_decision": "REJECT"
+      },
+      "review_ms": 124.8,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 110.1,
+        "content_type": "application/pdf",
+        "size_bytes": 21014,
+        "magic_pdf_ok": true,
+        "sha256": "7c1b499dac987d2039e682128ceac20da30a447e8ec10b8ab1536973c4a16012",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 4,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED",
+          "REVIEW_CONFIRMED",
+          "REVIEW_PROPOSED"
+        ],
+        "performed_by": [
+          "demo.analista1",
+          "demo.analista2"
+        ],
+        "by_analyst1": 3,
+        "by_analyst2": 1
+      },
+      "decision": "REVISAO_FINAL:REJECT (laudo=MANUAL_REVIEW_REQUIRED)",
+      "errors": []
+    },
+    {
+      "file": "cnd_federal_vencida.pdf",
+      "size_bytes": 2293,
+      "sha256": "e5919b6b1bc14fe6d5350a39410f5debdfbe1f0a3e89c87b2da172f2956990a3",
+      "document_id": "33b825c3-04f6-47f5-a0eb-f3839b2a718f",
+      "task_id": "6e5c7582-4eac-4aef-8695-f11e8ff0745e",
+      "upload_http_status": 201,
+      "upload_ms": 68.9,
+      "processing_s": 36.41,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 46.8,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 6,
+          "QUEUE": 5,
+          "EXTRACT": 25
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "NON_COMPLIANT",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "NON_COMPLIANT": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 109.0,
+        "content_type": "application/pdf",
+        "size_bytes": 20248,
+        "magic_pdf_ok": true,
+        "sha256": "26368a6c58567cb62f91e104f9872d40dd06078b18cf922c1a8cf0bab11eee2f",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "NON_COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "cndt_trabalhista_reprovada.pdf",
+      "size_bytes": 1925,
+      "sha256": "ebc295e1150f7eafdbaf0531c4b6664cf8928bfb02edc9eb3dd01781cfb4cfbc",
+      "document_id": "7c729bc8-f37b-46bd-870c-75c0493b54ee",
+      "task_id": "80a35188-c6fe-47f2-b7e2-b7a8c0078f8d",
+      "upload_http_status": 201,
+      "upload_ms": 53.8,
+      "processing_s": 36.36,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 47.4,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 5,
+          "QUEUE": 5,
+          "EXTRACT": 119
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "NON_COMPLIANT",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "NOT_APPLICABLE": 5,
+          "NON_COMPLIANT": 1
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 118.6,
+        "content_type": "application/pdf",
+        "size_bytes": 20564,
+        "magic_pdf_ok": true,
+        "sha256": "f45a36e63f2b36ab65e89336c76f2a1f3a9dd86a3b47615ca9948c5d6ef81698",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "NON_COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "crf_fgts_conforme.pdf",
+      "size_bytes": 1922,
+      "sha256": "fe8a26066011bc19934296fcd87884e9e2419a839465e493b24407512163851e",
+      "document_id": "8a683347-41b8-4ec7-a66d-179c713fe35d",
+      "task_id": "2a84efdc-6442-4f8f-9420-37c8106c7b19",
+      "upload_http_status": 201,
+      "upload_ms": 44.7,
+      "processing_s": 36.32,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 8,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 32.5,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SKIPPED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 1,
+          "STORE": 5,
+          "QUEUE": 5,
+          "EXTRACT": 13
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "COMPLIANT",
+        "compliance_score": 1.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 1,
+        "status_counts": {
+          "NOT_APPLICABLE": 5,
+          "COMPLIANT": 1
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": null,
+      "review_ms": 0.0,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 97.1,
+        "content_type": "application/pdf",
+        "size_bytes": 21072,
+        "magic_pdf_ok": true,
+        "sha256": "0c3e4d38227f5c15bc85fab746f8d5471402df06d3975e31a44a082cc1bf944a",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 2,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED"
+        ],
+        "performed_by": [
+          "demo.analista1"
+        ],
+        "by_analyst1": 2,
+        "by_analyst2": 0
+      },
+      "decision": "COMPLIANT",
+      "errors": []
+    },
+    {
+      "file": "dossie_digitalizado_ocr_lento.pdf",
+      "size_bytes": 1786088,
+      "sha256": "7c3f0e1440d5edeff2e6a8d67d3188cc6552f176fbec218fbd3770c2dea021dc",
+      "document_id": "e3d73b3e-a932-433c-961e-d8f4794f5666",
+      "task_id": "95277514-acce-4b9e-83e5-f97b8bdd154f",
+      "upload_http_status": 201,
+      "upload_ms": 80.2,
+      "processing_s": 61.28,
+      "final_status": "COMPLETED",
+      "last_status": "COMPLETED",
+      "status_transitions": [
+        "PROCESSING",
+        "COMPLETED"
+      ],
+      "polls": 13,
+      "processing_http_errors": [],
+      "error_code": null,
+      "celery_state": "SUCCESS",
+      "harness_ms": 32.3,
+      "harness": {
+        "provider": "openrouter.ai",
+        "model": "particle-ai/particle-1:free",
+        "latest_run_status": "COMPLETED",
+        "latest_run_attempt": 1,
+        "runs": [
+          {
+            "trigger": "UPLOAD",
+            "attempt": 1,
+            "status": "COMPLETED",
+            "provider": "openrouter.ai",
+            "model": "particle-ai/particle-1:free"
+          }
+        ],
+        "events_total": 10,
+        "events_by_stage": {
+          "INGEST": {
+            "SUCCEEDED": 1
+          },
+          "STORE": {
+            "SUCCEEDED": 1
+          },
+          "QUEUE": {
+            "STARTED": 1,
+            "SUCCEEDED": 1
+          },
+          "EXTRACT": {
+            "SUCCEEDED": 1
+          },
+          "OCR": {
+            "SUCCEEDED": 1
+          },
+          "CLASSIFY": {
+            "SUCCEEDED": 1
+          },
+          "RULES_DETERMINISTIC": {
+            "SUCCEEDED": 1
+          },
+          "VALIDATE": {
+            "SUCCEEDED": 1
+          },
+          "PERSIST": {
+            "SUCCEEDED": 1
+          }
+        },
+        "stage_duration_ms": {
+          "INGEST": 6,
+          "STORE": 21,
+          "QUEUE": 5,
+          "EXTRACT": 25084,
+          "OCR": 25070
+        },
+        "llm_chain": "ausente",
+        "llm_by_stage": {
+          "MAKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          },
+          "CHECKER": {
+            "calls": 0,
+            "total_ms": 0,
+            "max_ms": 0
+          }
+        },
+        "llm_ms_total": 0,
+        "llm_events": [],
+        "llm_failures": [],
+        "retrying_events": 0,
+        "max_attempt": 1
+      },
+      "compliance": {
+        "overall_status": "MANUAL_REVIEW_REQUIRED",
+        "compliance_score": 0.0,
+        "total_rules": 6,
+        "evaluated_rules": 1,
+        "compliant_rules": 0,
+        "status_counts": {
+          "MANUAL_REVIEW_REQUIRED": 1,
+          "NOT_APPLICABLE": 5
+        },
+        "checker_types": {
+          "DETERMINISTIC": 6
+        }
+      },
+      "maker_check": {
+        "checked": 0,
+        "anchored_values": 0,
+        "grounding": {
+          "verified": 0,
+          "not_found": 0,
+          "no_text": 0,
+          "unavailable": 0
+        },
+        "violations": []
+      },
+      "review": {
+        "state_before": "NO_REVIEW",
+        "propose_status": 201,
+        "self_confirm_status": 403,
+        "self_confirm_detail": "Segregacao de funcoes: o autor da proposta nao pode confirma-la nem devolve-la.",
+        "checker_confirm_status": 201,
+        "state_after": "FINAL",
+        "final_decision": "REJECT"
+      },
+      "review_ms": 116.7,
+      "pdf": {
+        "http_status": 200,
+        "elapsed_ms": 142.8,
+        "content_type": "application/pdf",
+        "size_bytes": 21300,
+        "magic_pdf_ok": true,
+        "sha256": "155b8bda0d04cf892c6a9ef947226f65809fd3b29405b50be417eecf173d7dbe",
+        "attachment_header": true
+      },
+      "audit": {
+        "entries": 4,
+        "actions": [
+          "COMPLIANCE_EVALUATION",
+          "DOCUMENT_UPLOADED",
+          "REVIEW_CONFIRMED",
+          "REVIEW_PROPOSED"
+        ],
+        "performed_by": [
+          "demo.analista1",
+          "demo.analista2"
+        ],
+        "by_analyst1": 3,
+        "by_analyst2": 1
+      },
+      "decision": "REVISAO_FINAL:REJECT (laudo=MANUAL_REVIEW_REQUIRED)",
+      "errors": []
+    }
+  ],
+  "complementares": [
+    {
+      "endpoint": "portfolio/access",
+      "http_status": 200,
+      "elapsed_ms": 26.7,
+      "shape": {
+        "top_level_keys": [
+          "administer",
+          "emit"
+        ]
+      }
+    },
+    {
+      "endpoint": "portfolio/operations",
+      "http_status": 200,
+      "elapsed_ms": 25.6,
+      "shape": {
+        "top_level_keys": [
+          "items",
+          "total"
+        ],
+        "items_count": 0
+      }
+    },
+    {
+      "endpoint": "portfolio/revalidations",
+      "http_status": 200,
+      "elapsed_ms": 20.6,
+      "shape": {
+        "list_count": 0
+      }
+    },
+    {
+      "endpoint": "portfolio/deliveries",
+      "http_status": 200,
+      "elapsed_ms": 37.0,
+      "shape": {
+        "list_count": 0
+      }
+    },
+    {
+      "endpoint": "government",
+      "http_status": 200,
+      "elapsed_ms": 3.7,
+      "shape": {
+        "top_level_keys": [
+          "cgu",
+          "fgts",
+          "juntas",
+          "rfb",
+          "tst"
+        ]
+      }
+    },
+    {
+      "endpoint": "analytics",
+      "http_status": 200,
+      "elapsed_ms": 11.1,
+      "shape": {
+        "top_level_keys": [
+          "end",
+          "evaluations",
+          "history_truncated",
+          "operational",
+          "start"
+        ]
+      }
+    },
+    {
+      "endpoint": "documents/expiring",
+      "http_status": 200,
+      "elapsed_ms": 156.0,
+      "shape": {
+        "top_level_keys": [
+          "days",
+          "items",
+          "reference_date",
+          "total",
+          "undetermined_count"
+        ],
+        "items_count": 2
+      }
+    },
+    {
+      "endpoint": "compliance/rules",
+      "http_status": 200,
+      "elapsed_ms": 34.4,
+      "shape": {
+        "top_level_keys": [
+          "rules",
+          "total_rules"
+        ],
+        "rules_count": 6
+      }
+    },
+    {
+      "endpoint": "documents",
+      "http_status": 200,
+      "elapsed_ms": 14.7,
+      "shape": {
+        "top_level_keys": [
+          "counts",
+          "items",
+          "queue",
+          "total"
+        ],
+        "items_count": 5
+      }
+    }
+  ],
+  "audit_pages_error": null,
+  "text_grounding_available": true,
+  "limitations": [
+    "Documentos ficticios de docs/samples; sem dados reais.",
+    "Latencia do LLM = duration_ms dos estagios MAKER/CHECKER, medida no servidor.",
+    "Revisao usa decisao REJECT (fail-closed) so para testar a segregacao.",
+    "Grounding: normalizacao de espacos e caixa sobre texto extraido com pypdf.",
+    "Driver nao reinicia a stack; o ensaio pos-reinicio cabe ao coordenador."
+  ]
+}
