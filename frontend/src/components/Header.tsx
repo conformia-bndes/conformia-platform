@@ -92,7 +92,7 @@ export function Header({
               >
                 <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
                   {healthLoading ? (
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-bndes-ochre opacity-75"></span>
+                    <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-bndes-ochre opacity-75"></span>
                   ) : !healthError && health?.status === 'healthy' ? (
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-bndes-green"></span>
                   ) : !healthError ? (

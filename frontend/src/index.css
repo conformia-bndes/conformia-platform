@@ -73,6 +73,12 @@
   a {
     @apply text-bndes-blue-2 hover:text-bndes-blue underline-offset-2 transition-colors;
   }
+
+  /* O landmark <main> recebe foco programatico na troca de modulo. WCAG 2.4.7 exige foco
+     visivel em controles interativos, nao no contentor de conteudo. */
+  #conteudo-principal:focus {
+    outline: none;
+  }
 }
 
 /* Faixa gráfica institucional derivada do sistema visual BNDES (Manual p. 2 e Seção 1.8) */
@@ -163,5 +169,18 @@
       --entry-offset: 3px;
       animation-duration: 130ms;
     }
+  }
+}
+
+/* Preferencia "reduzir movimento": encerra animacoes e transicoes residuais. Spinners e pulsos
+   tambem declaram motion-reduce:animate-none nos componentes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -25,7 +25,7 @@ export function ChecklistTab({ rules, loadingRules, onRefreshRules }: ChecklistT
           onClick={onRefreshRules}
           className="px-3.5 py-2 rounded border border-bndes-border-strong bg-white text-xs font-semibold text-bndes-blue hover:bg-bndes-blue-tint hover:border-bndes-blue flex items-center space-x-1.5 transition-colors cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loadingRules ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loadingRules ? 'animate-spin motion-reduce:animate-none' : ''}`} />
           <span>Atualizar Catálogo</span>
         </button>
       </div>
