@@ -39,6 +39,25 @@ sequenceDiagram
 A confiança final é a média das confianças do Maker e do Checker quando a proposta é aceita, e
 zero quando não é.
 
+### 1.1 O que é persistido e devolvido
+
+O texto livre do modelo (`reasoning` do Maker, `critique` do Checker e qualquer outro campo além
+dos listados abaixo) não é gravado nem devolvido pela API, pelo laudo, pelo PDF ou pela exportação.
+O resultado do Maker-Checker guarda somente campos tipados do modelo, e as chaves de justificativa
+recebem texto gerado pelo sistema:
+
+| Chave (evidence / resultado) | Conteúdo persistido |
+| :-- | :-- |
+| `reasoning` (topo do resultado) | Justificativa calculada pelo sistema: critério atendido ou não atendido, motivo do encaminhamento com código (`GROUNDING_FAILED`, `CHECKER_REJECTED`, `LLM_UNAVAILABLE`, `BUDGET_EXHAUSTED`, `DOCUMENT_TOO_LONG_FOR_LLM`) |
+| `findings` da regra | `Avaliacao Maker-Checker: ` seguido da justificativa acima |
+| `maker_output` | `assessment` (somente valores do domínio), `extracted_value` (citação literal do Maker), `confidence` numérica e `reasoning` com nota do sistema; `null` quando o LLM não foi executado |
+| `checker_output` | `validation`, `hallucination_detected`, `evidence_supports_assessment`, `independent_assessment` tipados, `confidence` e `critique` com nota do sistema |
+| `evidence_grounded`, `evidence_related`, `is_verified`, `error` | Flags e código calculados pelo sistema |
+| `citations` | Linhas literais e página extraídas do documento |
+
+Compatibilidade: nenhuma chave deixou de existir. `reasoning` e `critique` continuam presentes, com
+texto do sistema. Chaves extras devolvidas pelo modelo são descartadas.
+
 ---
 
 ## 2. Comportamento em falhas (fail-closed)

@@ -375,6 +375,38 @@ def test_persisted_events_never_contain_document_text(pipeline, monkeypatch):
     assert "SENHA-DE-TESTE" not in dumped
 
 
+def test_model_free_text_is_never_persisted_in_compliance_checks(pipeline, monkeypatch):
+    """Texto livre do Maker e do Checker nao vai para findings nem para evidence gravados."""
+    marker = "MARCADOR-RACIOCINIO-PRIVADO-9731"
+    _stub_extractor(monkeypatch, HYBRID_TEXT)
+    _seed_document(pipeline.factory, "doc-raciocinio-1", HYBRID_TEXT)
+    pipeline.transport.maker = [
+        (200, _chat_body({**MAKER_OK, "reasoning": marker, "notas_livres": marker}))
+    ]
+    pipeline.transport.checker = [
+        (200, _chat_body({**CHECKER_OK, "critique": marker, "observacao": marker}))
+    ]
+
+    process_document_task.run("doc-raciocinio-1")
+
+    with pipeline.factory() as db:
+        checks = db.scalars(
+            select(ComplianceCheck).where(ComplianceCheck.document_id == "doc-raciocinio-1")
+        ).all()
+    hybrid = [c for c in checks if c.checker_type == "MAKER_CHECKER"]
+    assert hybrid, "a regra hibrida deve ter sido avaliada pelo Maker-Checker"
+    for check in hybrid:
+        assert check.findings.startswith("Avaliacao Maker-Checker: ")
+        assert "Criterio atendido" in check.findings
+        assert check.evidence["reasoning"].startswith("Criterio atendido")
+    dumped = json.dumps(
+        [{"findings": c.findings, "evidence": c.evidence} for c in checks],
+        ensure_ascii=False,
+    )
+    assert marker not in dumped
+    assert "raciocinio" not in dumped.lower()
+
+
 def test_manual_verification_records_verify_run_with_persist_after_commit(pipeline):
     _seed_document(pipeline.factory, "doc-verify-1", HYBRID_TEXT)
     with pipeline.factory() as db:

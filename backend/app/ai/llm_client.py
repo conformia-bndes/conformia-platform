@@ -727,24 +727,38 @@ class MakerCheckerValidator:
             else (independent in VALID_ASSESSMENTS and independent == assessment)
         )
 
-        is_approved = (
-            maker_parsed_ok
-            and checker_parsed_ok
+        checker_ok = (
+            checker_parsed_ok
             and checker_result.get("validation") == "APPROVED"
             and checker_result.get("hallucination_detected") is False
             and supports_ok
             and independent_ok
-            and assessment in VALID_ASSESSMENTS
+        )
+        assessment_ok = assessment in VALID_ASSESSMENTS
+        blocked_by_document = assessment == "COMPLIANT" and _document_blocks_compliant(
+            document_excerpt, rule_definition
+        )
+        is_approved = (
+            maker_parsed_ok
+            and checker_ok
+            and assessment_ok
             and is_grounded
             and is_related
+            and not blocked_by_document
         )
 
-        if assessment == "COMPLIANT" and _document_blocks_compliant(
-            document_excerpt, rule_definition
-        ):
-            is_approved = False
-
         final_status = assessment if is_approved else "MANUAL_REVIEW_REQUIRED"
+        justification = _system_justification(
+            status=final_status,
+            verified=is_approved,
+            maker_parsed=maker_parsed_ok,
+            checker_parsed=checker_parsed_ok,
+            checker_ok=checker_ok,
+            assessment_valid=assessment_ok,
+            grounded=is_grounded,
+            related=is_related,
+            blocked_by_document=blocked_by_document,
+        )
         if observer is not None:
             if is_approved:
                 observer.stage_finished(
@@ -773,8 +787,9 @@ class MakerCheckerValidator:
         return {
             "rule_id": rule_definition.get("id"),
             "status": final_status,
-            "maker_output": maker_result,
-            "checker_output": checker_result,
+            "reasoning": justification,
+            "maker_output": _maker_evidence(maker_result, maker_parsed_ok),
+            "checker_output": _checker_evidence(checker_result, checker_parsed_ok, checker_ok),
             "evidence_grounded": is_grounded,
             "evidence_related": is_related,
             "is_verified": is_approved,
@@ -834,3 +849,113 @@ def _as_confidence(value: Any) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool) and 0.0 <= value <= 1.0:
         return float(value)
     return 0.0
+
+
+def _flag_label(value: Optional[bool]) -> str:
+    if value is None:
+        return "nao informado"
+    return "sim" if value else "nao"
+
+
+def _maker_evidence(maker_result: Dict[str, Any], parsed: bool) -> Dict[str, Any]:
+    """
+    Persistencia do Maker por lista de campos tipados. O texto livre do modelo nunca entra:
+    `reasoning` recebe uma nota gerada pelo sistema; `extracted_value` e a citacao literal.
+    """
+    assessment = maker_result.get("assessment")
+    citation = maker_result.get("extracted_value")
+    assessment_valid = isinstance(assessment, str) and assessment in VALID_ASSESSMENTS
+    if not parsed:
+        note = "Resposta do Maker nao deserializada."
+    else:
+        verdict = assessment if assessment_valid else "fora do dominio"
+        has_citation = isinstance(citation, str) and bool(citation.strip())
+        note = (
+            f"Maker propos veredito {verdict}; citacao literal "
+            f"{'informada' if has_citation else 'ausente'}."
+        )
+    return {
+        "assessment": assessment if assessment_valid else None,
+        "extracted_value": citation if isinstance(citation, str) else None,
+        "confidence": _as_confidence(maker_result.get("confidence")),
+        "reasoning": note,
+    }
+
+
+def _checker_evidence(
+    checker_result: Dict[str, Any], parsed: bool, checker_ok: bool
+) -> Dict[str, Any]:
+    """Persistencia do Checker por campos tipados; `critique` recebe nota gerada pelo sistema."""
+    validation = checker_result.get("validation")
+    validation_valid = validation in ("APPROVED", "REJECTED")
+    hallucination = checker_result.get("hallucination_detected")
+    supports = checker_result.get("evidence_supports_assessment")
+    independent = checker_result.get("independent_assessment")
+    hallucination = hallucination if isinstance(hallucination, bool) else None
+    supports = supports if isinstance(supports, bool) else None
+    independent_valid = isinstance(independent, str) and independent in VALID_ASSESSMENTS
+    if not parsed:
+        note = "Resposta do Checker nao deserializada."
+    else:
+        note = (
+            f"Checker: validacao {validation if validation_valid else 'invalida'}; "
+            f"alucinacao {_flag_label(hallucination)}; "
+            f"suporte ao veredito {_flag_label(supports)}; "
+            f"proposta {'confirmada' if checker_ok else 'nao confirmada'}."
+        )
+    return {
+        "validation": validation if validation_valid else None,
+        "hallucination_detected": hallucination,
+        "evidence_supports_assessment": supports,
+        "independent_assessment": independent if independent_valid else None,
+        "confidence": _as_confidence(checker_result.get("confidence")),
+        "critique": note,
+    }
+
+
+def _system_justification(
+    *,
+    status: str,
+    verified: bool,
+    maker_parsed: bool,
+    checker_parsed: bool,
+    checker_ok: bool,
+    assessment_valid: bool,
+    grounded: bool,
+    related: bool,
+    blocked_by_document: bool,
+) -> str:
+    """Justificativa do veredito montada pelo sistema a partir de criterios e codigos."""
+    if verified:
+        if status == "COMPLIANT":
+            return (
+                "Criterio atendido: citacao literal localizada no documento, pertinente ao "
+                "criterio e confirmada pelo Checker."
+            )
+        if status == "NON_COMPLIANT":
+            return (
+                "Criterio nao atendido: citacao literal localizada no documento, pertinente ao "
+                "criterio e confirmada pelo Checker."
+            )
+        return (
+            "Revisao manual proposta pelo Maker e confirmada pelo Checker: citacao localizada "
+            "no documento e pertinente ao criterio."
+        )
+    reasons: List[str] = []
+    if not maker_parsed:
+        reasons.append("resposta do Maker nao e JSON valido")
+    if not assessment_valid:
+        reasons.append("veredito do Maker fora do dominio permitido")
+    if not checker_parsed:
+        reasons.append("resposta do Checker nao e JSON valido")
+    elif not checker_ok:
+        reasons.append("Checker nao aprovou a proposta do Maker (CHECKER_REJECTED)")
+    if not grounded:
+        reasons.append("citacao nao localizada literalmente no documento (GROUNDING_FAILED)")
+    if not related:
+        reasons.append("citacao nao pertinente ao criterio")
+    if blocked_by_document:
+        reasons.append("documento contem termo impeditivo ou tentativa de injecao")
+    if not reasons:
+        reasons.append("proposta nao confirmada na verificacao")
+    return "Encaminhado para revisao manual: " + "; ".join(reasons) + "."

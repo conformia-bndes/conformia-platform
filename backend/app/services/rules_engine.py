@@ -743,7 +743,8 @@ class RulesEngine:
             )
         harness_result = self.maker_checker.evaluate_rule(rule, full_text, budget=budget)
         maker_output = harness_result.get("maker_output") or {}
-        reasoning = maker_output.get("reasoning") or harness_result.get("reasoning", "")
+        # Justificativa gerada pelo sistema (criterios, codigos e flags); nunca o texto do modelo.
+        justification = harness_result.get("reasoning", "")
         extracted_quote = maker_output.get("extracted_value")
         hybrid_terms: List[str] = []
         if isinstance(extracted_quote, str) and extracted_quote.strip():
@@ -759,7 +760,7 @@ class RulesEngine:
             "rule_title": rule["title"],
             "category": rule["category"],
             "status": harness_result.get("status", "MANUAL_REVIEW_REQUIRED"),
-            "findings": f"Avaliacao Maker-Checker: {reasoning}",
+            "findings": f"Avaliacao Maker-Checker: {justification}",
             "confidence_score": harness_result.get("final_confidence", 0.0),
             "checker_type": "MAKER_CHECKER",
             "evidence": evidence_hybrid,
