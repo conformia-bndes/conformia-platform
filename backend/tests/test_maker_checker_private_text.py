@@ -132,3 +132,15 @@ def test_unparseable_responses_are_described_by_the_system_only():
     assert result["status"] == "MANUAL_REVIEW_REQUIRED"
     assert result["maker_output"]["reasoning"] == "Resposta do Maker nao deserializada."
     assert PRIVATE_MARKER not in json.dumps(result, ensure_ascii=False)
+
+
+def test_citation_not_found_in_document_is_not_persisted():
+    prose = f"{PRIVATE_MARKER} o documento parece atender ao criterio"
+    result = _run(_maker(citation=prose), _checker())
+
+    assert result["evidence_grounded"] is False
+    assert result["maker_output"]["extracted_value"] is None
+    assert result["maker_output"]["reasoning"] == (
+        "Maker propos veredito COMPLIANT; citacao nao localizada no documento."
+    )
+    assert PRIVATE_MARKER not in json.dumps(result, ensure_ascii=False)

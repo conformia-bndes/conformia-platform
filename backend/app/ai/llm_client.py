@@ -788,7 +788,7 @@ class MakerCheckerValidator:
             "rule_id": rule_definition.get("id"),
             "status": final_status,
             "reasoning": justification,
-            "maker_output": _maker_evidence(maker_result, maker_parsed_ok),
+            "maker_output": _maker_evidence(maker_result, maker_parsed_ok, is_grounded),
             "checker_output": _checker_evidence(checker_result, checker_parsed_ok, checker_ok),
             "evidence_grounded": is_grounded,
             "evidence_related": is_related,
@@ -857,26 +857,30 @@ def _flag_label(value: Optional[bool]) -> str:
     return "sim" if value else "nao"
 
 
-def _maker_evidence(maker_result: Dict[str, Any], parsed: bool) -> Dict[str, Any]:
+def _maker_evidence(maker_result: Dict[str, Any], parsed: bool, grounded: bool) -> Dict[str, Any]:
     """
     Persistencia do Maker por lista de campos tipados. O texto livre do modelo nunca entra:
-    `reasoning` recebe uma nota gerada pelo sistema; `extracted_value` e a citacao literal.
+    `reasoning` recebe uma nota gerada pelo sistema. `extracted_value` so e persistido quando
+    aparece literalmente no documento (`grounded`); citacao nao localizada e descartada.
     """
     assessment = maker_result.get("assessment")
     citation = maker_result.get("extracted_value")
     assessment_valid = isinstance(assessment, str) and assessment in VALID_ASSESSMENTS
+    persisted_citation = citation if grounded and isinstance(citation, str) else None
     if not parsed:
         note = "Resposta do Maker nao deserializada."
     else:
         verdict = assessment if assessment_valid else "fora do dominio"
-        has_citation = isinstance(citation, str) and bool(citation.strip())
-        note = (
-            f"Maker propos veredito {verdict}; citacao literal "
-            f"{'informada' if has_citation else 'ausente'}."
-        )
+        if persisted_citation is not None:
+            citation_note = "citacao literal ancorada no documento"
+        elif isinstance(citation, str) and citation.strip():
+            citation_note = "citacao nao localizada no documento"
+        else:
+            citation_note = "citacao literal ausente"
+        note = f"Maker propos veredito {verdict}; {citation_note}."
     return {
         "assessment": assessment if assessment_valid else None,
-        "extracted_value": citation if isinstance(citation, str) else None,
+        "extracted_value": persisted_citation,
         "confidence": _as_confidence(maker_result.get("confidence")),
         "reasoning": note,
     }
