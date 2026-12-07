@@ -81,6 +81,19 @@ usa a chave de servico do `.env`, sem exibi-la. Os componentes sao:
 O componente `llm` nao chama o provedor por padrao. Use `?probe_llm=true` apenas quando a
 cota estiver disponivel, pois cada consulta gasta uma chamada real.
 
+Regras do probe LLM:
+
+- exige chave pessoal de **ADMIN**: sem autenticacao ou com chave de servico responde 401;
+  ANALISTA ou AUDITOR responde 403;
+- faz uma unica tentativa, sem retry, com prazo total de `min(LLM_TIMEOUT_SECONDS, 30)` s e
+  `max_tokens` minimo, usando um prompt sintetico, sem documento real;
+- cooldown de 60 s por processo: consultas dentro dele devolvem o resultado anterior com
+  `probe_cached=true` e `probe_age_s`, sem tocar no provedor;
+- falhas viram codigos fixos (`LLM_TIMEOUT`, `LLM_RATE_LIMITED`, `LLM_HTTP_ERROR`,
+  `LLM_UNAVAILABLE`, `LLM_RESPONSE_INVALID`, `LLM_NOT_CONFIGURED`); a resposta nunca mostra
+  texto de excecao nem mensagem do provedor;
+- nenhum healthcheck, job ou script chama `probe_llm` por padrao.
+
 Mapeamento do estado geral para o preflight: `OPERATIONAL` gera PASS (codigo 0); `DEGRADED`
 ou `NOT_VERIFIED` gera DEGRADED (codigo 2); `UNAVAILABLE`, `NOT_CONFIGURED` ou qualquer outro
 valor gera BLOCKED (codigo 1).
@@ -110,8 +123,14 @@ que a migracao pendente esta aprovada.
 | `cnd_federal_vencida.pdf` | `NON_COMPLIANT` |
 | `cnd_federal_sem_validade.pdf` | `MANUAL_REVIEW_REQUIRED`, depois revisao em 4 olhos |
 | `licenca_ambiental_hibrida.pdf` | RULE-BNDES-005 aciona o Maker-Checker |
-| `licenca_ambiental_revisao_manual.pdf` | `MANUAL_REVIEW_REQUIRED` |
+| `licenca_ambiental_revisao_manual.pdf` | `MANUAL_REVIEW_REQUIRED` ou `COMPLIANT`, conforme o Checker (ver nota) |
 | `cnd_federal_digitalizada_ocr.pdf` | extracao por OCR (`method=ocr`, idioma `por`) |
+
+Nota sobre `licenca_ambiental_revisao_manual.pdf`: a regra semantica depende do modelo. Nos
+ensaios medidos, o mesmo documento ficou `MANUAL_REVIEW_REQUIRED` no ensaio 1 (HTTP 429 do
+provedor, fail-closed) e `COMPLIANT` no ensaio 2 (citacao literal ancorada e aprovada pelo
+Checker). Ambos os desfechos respeitam as garantias do sistema. O roteiro nao force o
+resultado: o apresentador deve dizer o que o ensaio mostrou naquele dia.
 
 A revisao em 4 olhos usa os analistas `demo.analista1` e `demo.analista2`. O autor nao pode
 confirmar a propria proposta (403).
