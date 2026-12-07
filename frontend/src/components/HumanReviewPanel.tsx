@@ -29,7 +29,6 @@ interface HumanReviewPanelProps {
   loading: boolean;
   loadError: string | null;
   apiKeyLabel: string | null;
-  onOpenApiKeyModal: () => void;
   onReviewUpdated: () => Promise<void> | void;
   onRefreshReview?: () => Promise<void> | void;
 }
@@ -41,7 +40,6 @@ export function HumanReviewPanel({
   loading,
   loadError,
   apiKeyLabel,
-  onOpenApiKeyModal,
   onReviewUpdated,
   onRefreshReview,
 }: HumanReviewPanelProps) {
@@ -178,18 +176,11 @@ export function HumanReviewPanel({
           {!apiKeyLabel && (
             <div className="p-3.5 rounded-md bg-bndes-ochre-tint border border-bndes-ochre-border border-l-4 border-l-bndes-ochre flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-2 text-xs text-bndes-ochre-ink">
-                <KeyRound className="w-4 h-4 text-bndes-ochre shrink-0" />
+                <KeyRound className="w-4 h-4 text-bndes-ochre shrink-0" aria-hidden="true" />
                 <span>
-                  Informe sua chave pessoal de <strong>ANALISTA</strong> para propor, confirmar ou devolver decisões.
+                  Informe sua chave pessoal de <strong>ANALISTA</strong> no botão <strong>Informar Chave</strong> do cabeçalho para propor, confirmar ou devolver decisões.
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={onOpenApiKeyModal}
-                className="px-3.5 py-1.5 rounded text-xs font-semibold bg-bndes-blue hover:bg-bndes-blue-3 text-white transition-colors cursor-pointer"
-              >
-                Informar Chave
-              </button>
             </div>
           )}
 

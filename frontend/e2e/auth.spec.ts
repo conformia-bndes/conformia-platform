@@ -34,8 +34,13 @@ test.describe('autenticacao por chave pessoal', () => {
     expect(alertText).not.toContain(wrongKey);
     expect(alertText).not.toMatch(/Traceback|sqlalchemy|stack|Exception|Errno/i);
 
-    // O toast fixo (canto superior direito) intercepta o botao do cabecalho em 1366 px:
-    // o fechamento pelo proprio controle da interface e registrado como achado de UX.
+    // Regressao do achado de UX: com o aviso de erro visivel, o botao do cabecalho continua
+    // recebendo o clique em 1366 px (o aviso fica no canto inferior direito). O trial falha se
+    // outro elemento interceptar o ponteiro sobre o botao.
+    const headerKeyButton = page.getByRole('button', { name: /Informar Chave|Chave de sess.o ativa|Analista:/ }).first();
+    await headerKeyButton.click({ trial: true });
+
+    // O aviso continua fechavel pelo proprio controle da interface.
     const closeToast = page.getByRole('button', { name: 'Fechar aviso' });
     await closeToast.click();
     await expect(closeToast).toBeHidden();

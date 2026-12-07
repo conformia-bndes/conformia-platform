@@ -46,7 +46,6 @@ interface DocumentUploadTabProps {
   onFileDrop: (file: File) => void;
   onRefreshDocuments: () => void;
   onVerifyCompliance: (docId: string, filename: string) => void;
-  onOpenApiKeyModal: () => void;
 }
 
 const FILTER_OPTIONS: Array<{ id: DocumentFilter; label: string; highlight?: boolean }> = [
@@ -82,7 +81,6 @@ export function DocumentUploadTab({
   onFileDrop,
   onRefreshDocuments,
   onVerifyCompliance,
-  onOpenApiKeyModal,
 }: DocumentUploadTabProps) {
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
@@ -163,18 +161,10 @@ export function DocumentUploadTab({
                 Autenticação necessária para envio de documentos
               </h3>
               <p className="text-xs text-bndes-ink-secondary mt-0.5">
-                Informe sua chave pessoal de analista para habilitar o upload de novos PDFs.
+                Informe sua chave pessoal de analista no botão <strong>Informar Chave</strong> do cabeçalho para habilitar o upload de novos PDFs.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenApiKeyModal}
-            className="w-full sm:w-auto justify-center inline-flex items-center space-x-1.5 px-4 py-2 rounded text-xs font-semibold text-white bg-bndes-blue hover:bg-bndes-blue-3 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bndes-blue-2"
-          >
-            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Informar Chave</span>
-          </button>
         </div>
       )}
 

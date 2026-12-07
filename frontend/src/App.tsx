@@ -592,7 +592,6 @@ export default function App() {
                   key={activeReport.document_id}
                   report={activeReport}
                   apiKeyLabel={getApiKeyLabel(sessionKey)}
-                  onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
                   onReviewStateChanged={loadDocuments}
                 />
               </div>
@@ -619,7 +618,6 @@ export default function App() {
                 onFileDrop={uploadPdfFile}
                 onRefreshDocuments={handleManualRefreshDocuments}
                 onVerifyCompliance={handleVerifyCompliance}
-                onOpenApiKeyModal={() => setApiKeyModalOpen(true)}
               />
             )
           )}
@@ -656,13 +654,13 @@ export default function App() {
 
       <Footer />
 
-      {/* Toast flutuante no canto superior direito */}
+      {/* Toast flutuante no canto inferior direito: fica abaixo do cabecalho e nao cobre o botao Informar Chave */}
       {toast && (
         <div
           key={toast.id}
           role={toast.tone === 'error' ? 'alert' : 'status'}
           aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
-          className={`toast-enter fixed top-5 right-5 z-50 max-w-md w-[calc(100%-2.5rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
+          className={`toast-enter fixed bottom-4 right-4 z-50 max-w-md w-[calc(100%-2rem)] p-4 rounded-md border border-l-4 text-sm flex items-start justify-between gap-3 shadow-(--shadow-bndes-elevated) ${
             toast.tone === 'error'
               ? 'bg-bndes-orange-tint border-bndes-orange-border border-l-bndes-orange text-bndes-orange-ink'
               : toast.tone === 'info'

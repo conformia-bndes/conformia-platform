@@ -36,7 +36,6 @@ const LazyPdfViewerPanel = lazy(() =>
 interface ComplianceReportPanelProps {
   report: ComplianceReport;
   apiKeyLabel: string | null;
-  onOpenApiKeyModal: () => void;
   onReviewStateChanged?: () => void;
 }
 
@@ -105,7 +104,6 @@ function renderRuleEvidenceSummary(
 export function ComplianceReportPanel({
   report,
   apiKeyLabel,
-  onOpenApiKeyModal,
   onReviewStateChanged,
 }: ComplianceReportPanelProps) {
   const [extraction, setExtraction] = useState<ExtractionResult | null | undefined>(undefined);
@@ -442,7 +440,6 @@ export function ComplianceReportPanel({
         loading={loadingReview}
         loadError={reviewError}
         apiKeyLabel={apiKeyLabel}
-        onOpenApiKeyModal={onOpenApiKeyModal}
         onReviewUpdated={loadReviewState}
         onRefreshReview={loadReviewState}
       />

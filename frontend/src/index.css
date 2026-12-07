@@ -156,7 +156,7 @@
   }
 
   .toast-enter {
-    --entry-offset: -8px;
+    --entry-offset: 8px;
     animation: detail-enter 200ms var(--entry-easing);
   }
 
