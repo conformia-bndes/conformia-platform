@@ -1,6 +1,6 @@
 import { requireSecretEnv } from './support/env';
-import type { APIRequestContext } from '@playwright/test';
-import { expect, test, type Page } from './support/fixtures';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { expect, test } from './support/fixtures';
 import { API_BASE, sampleBytes } from './support/api';
 import { applyApiKey, gotoModule, openReportFromList } from './support/ui';
 
