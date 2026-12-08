@@ -5,6 +5,16 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.5](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.4...v1.1.5) (2026-12-08)
+
+
+### Corrigido
+
+* **fuzz:** exclui de ancoragem trechos cuja forma decomposta termina em marca ([d6d3296](https://github.com/conformia-bndes/conformia-platform/commit/d6d329649dae74f1e7e7c9cc6cd95fefd5a43b5f))
+* **fuzz:** exclui de ancoragem trechos cuja forma decomposta termina em marca ([b064d2a](https://github.com/conformia-bndes/conformia-platform/commit/b064d2a1a7ea4ac98839cc6c4691fa56b3c3d102))
+* **harness:** serializa datas das execucoes com fuso UTC ([d7c4656](https://github.com/conformia-bndes/conformia-platform/commit/d7c4656889c17726faf6ad77fd52674dabb6b4a3))
+* **harness:** serializa datas das execucoes com fuso UTC ([022015c](https://github.com/conformia-bndes/conformia-platform/commit/022015ceae8339bf7f3121053a192bdf29d452d3))
+
 ## [1.1.4](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.3...v1.1.4) (2026-12-07)
 
 
