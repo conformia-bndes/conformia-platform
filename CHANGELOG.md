@@ -5,6 +5,72 @@ Todas as mudancas notaveis neste projeto serao documentadas neste arquivo.
 O formato e baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [1.1.4](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.3...v1.1.4) (2026-12-07)
+
+
+### Corrigido
+
+* **a11y:** respeita prefers-reduced-motion e remove foco visivel do landmark main ([7e1d24c](https://github.com/conformia-bndes/conformia-platform/commit/7e1d24c320508bb2cfb6a5bc96e61a037002cc85))
+* **ai:** ancoragem ignora o separador de pagina inserido pela extracao ([4041a85](https://github.com/conformia-bndes/conformia-platform/commit/4041a85b7b4c9cb0af11654826fb8ee708df82ba))
+* **api:** log de falha da consulta governamental nao ecoa a entrada ([4013b34](https://github.com/conformia-bndes/conformia-platform/commit/4013b341e338b2ac2fc6d1ae1f2287f157173940))
+* **api:** mensagens de falha distinguem timeout, conexao, 5xx e nao autorizado ([ce5feea](https://github.com/conformia-bndes/conformia-platform/commit/ce5feea79ff543c28d0262e5235380946454a8a2))
+* **compliance:** verificacao manual em tres fases sem transacao no LLM ([d9b8895](https://github.com/conformia-bndes/conformia-platform/commit/d9b8895ca10b4eedfa5a551dc067e4fd331e5608))
+* **demo:** cadeia MAKER-&gt;CHECKER so conta como real com sucesso nos dois estagios ([ce16727](https://github.com/conformia-bndes/conformia-platform/commit/ce16727ee6d085fdd5c27e40c0659217e82f139a))
+* **documents:** listagem nao falha quando o status muda entre as consultas ([87289b7](https://github.com/conformia-bndes/conformia-platform/commit/87289b7716c26875b7352e5c7cc3339e0b873466))
+* **fuzz:** alinha invariante de ancoragem ao separador e ao tamanho minimo ([6c107e3](https://github.com/conformia-bndes/conformia-platform/commit/6c107e33173b9eedec08501f558018eff2839765))
+* **fuzz:** exclui de ancoragem as fatias que comecam ou terminam com marca combinante ([de0adac](https://github.com/conformia-bndes/conformia-platform/commit/de0adacdfcec063625698e919e9cc186d53279be))
+* **harness-ui:** rotula tentativas HTTP separadamente da tentativa do processamento ([f291328](https://github.com/conformia-bndes/conformia-platform/commit/f291328f81ce9d6b5debee8fd95193b30eab30ee))
+* **harness:** separa tentativas HTTP do LLM da tentativa do processamento ([8000746](https://github.com/conformia-bndes/conformia-platform/commit/8000746b01b4a1a9918ccda0f18f78d44a1ef626))
+* **infra:** fecha bindings publicos, pina imagens e remove socket do Docker no scan ([0e4fdb0](https://github.com/conformia-bndes/conformia-platform/commit/0e4fdb03384e288ffa3a59ffa35cf29da1a0df95))
+* **infra:** isola o projeto da demo e impede apagar volumes no make clean ([1518df1](https://github.com/conformia-bndes/conformia-platform/commit/1518df132c94ad2e1ea330245bdd9de498fa7b84))
+* **llm:** envia reasoning_effort opcional ao endpoint compativel ([563ded6](https://github.com/conformia-bndes/conformia-platform/commit/563ded648d5bdce4e82c4713bba1fb19b3ff9ce4))
+* **llm:** limita cada chamada LLM a um orcamento total ([2211e9f](https://github.com/conformia-bndes/conformia-platform/commit/2211e9fc8440317b5721a2d2451c590cdaa92e87))
+* **llm:** prazo total real por chamada e orcamento global por documento ([ca95c4d](https://github.com/conformia-bndes/conformia-platform/commit/ca95c4d6e8adf12f44861c4c58c9524b25302191))
+* **maker-checker:** endurece Maker/Checker, regras e recuperacao do processamento ([5da3fef](https://github.com/conformia-bndes/conformia-platform/commit/5da3fef765edc9a58f97d1a1ca7e225f2bf9cc1b))
+* **readiness:** restringe probe LLM a admin com cooldown e prazo total ([26b3044](https://github.com/conformia-bndes/conformia-platform/commit/26b304426c07be490bcecba92497cdd1b7b893a4))
+* **security:** endurece autenticacao, uploads, configuracao e autorizacao ([1ac5acd](https://github.com/conformia-bndes/conformia-platform/commit/1ac5acdc8a50c6e03d8a150d0cb328c959467e54))
+* **style:** corrige contraste da aba ativa e dos badges de filtro ([3fdcf30](https://github.com/conformia-bndes/conformia-platform/commit/3fdcf301f8751e9fff1e47baf77f01d5e7d2fa02))
+* **test:** importa Page do Playwright no E2E da timeline ([51ab71a](https://github.com/conformia-bndes/conformia-platform/commit/51ab71a36d73371e01038900530b5b05a5082d8b))
+* **ui:** alvos de toque de 44 px e texto minimo de 12 px nas telas de revisao e laudo ([e1075e0](https://github.com/conformia-bndes/conformia-platform/commit/e1075e037878dd6c60881943f4a22fcd5d161777))
+* **ui:** alvos de toque de 44 px no mobile (390 px) ([ad98cc7](https://github.com/conformia-bndes/conformia-platform/commit/ad98cc739d294d242b40dd8df4292c0d08461977))
+* **ui:** anima indicador de aba e respeita reduced-motion ([db6b3c0](https://github.com/conformia-bndes/conformia-platform/commit/db6b3c07dfa43b3cd7213b97a13bd66546e2d979))
+* **ui:** aviso flutuante fora do cabecalho e uma unica acao Informar Chave ([10a8984](https://github.com/conformia-bndes/conformia-platform/commit/10a898465c55d572b55752422b03e086da7bc12f))
+* **worker:** falha por soft time limit sem retry ([910bc50](https://github.com/conformia-bndes/conformia-platform/commit/910bc503f1fb98b9c424400c87b4d55b6672ef0e))
+* **worker:** watchdog encerra PROCESSING sem atividade e tarefa em fases ([b7410d1](https://github.com/conformia-bndes/conformia-platform/commit/b7410d13c5bf844269afadb3a534a50663d90b6e))
+
+
+### Refatoracao
+
+* **harness:** adiciona consulta somente leitura das execucoes do documento ([d61d49d](https://github.com/conformia-bndes/conformia-platform/commit/d61d49dfc34a717daa4f66d8cf7025690b382324))
+* **harness:** adiciona contrato, estado incremental e mapeadores puros ([68ebf37](https://github.com/conformia-bndes/conformia-platform/commit/68ebf37603eedd3d5910ed406f065bf2bbd13116))
+* **harness:** adiciona timeline de execucao com recuperacao por polling ([0016dcd](https://github.com/conformia-bndes/conformia-platform/commit/0016dcdbd638445a184b309686712202725767b5))
+* **harness:** exibe painel Maker-Checker por regra no laudo ([195a639](https://github.com/conformia-bndes/conformia-platform/commit/195a639318323c58bcb239d36dbfab8435e9cccb))
+* **harness:** integra painel de execucao na aba de documentos ([5412a35](https://github.com/conformia-bndes/conformia-platform/commit/5412a354895160b2a7e81e62b4bed5cdb9e7a378))
+* **harness:** oculta texto livre do Maker no laudo ([8ebb615](https://github.com/conformia-bndes/conformia-platform/commit/8ebb6156b9f2bffe65ddbfa9039f907e45adf4b5))
+* **harness:** registra etapas do pipeline nas execucoes observaveis ([de5acac](https://github.com/conformia-bndes/conformia-platform/commit/de5acac44b0fd1ae9ede248e5a3394e0d4753895))
+* **harness:** remove texto livre do modelo das saidas persistidas ([e278902](https://github.com/conformia-bndes/conformia-platform/commit/e278902836de50f77078172ccbd2f970a799eded))
+* **maker-checker:** persiste citacao do Maker somente quando ancorada ([681ae2d](https://github.com/conformia-bndes/conformia-platform/commit/681ae2d980b603b449a5f973f3509787a487897f))
+* **maker-checker:** remove pedido de texto livre dos prompts ([d25ab8e](https://github.com/conformia-bndes/conformia-platform/commit/d25ab8e772559f311713328ca82ad57bc5f026c1))
+* **processing:** transacoes curtas com tentativa vigente ([fd25bdf](https://github.com/conformia-bndes/conformia-platform/commit/fd25bdf46e3d67919dbf06a4af2ec4106176f8c8))
+* **processing:** transacoes curtas com tentativa vigente ([1339a89](https://github.com/conformia-bndes/conformia-platform/commit/1339a89f68d685fbc35cb5f0c09a656243d551c0))
+* **ui:** componentes padronizados de estado e botao; erro nao vira estado vazio ([befc0bf](https://github.com/conformia-bndes/conformia-platform/commit/befc0bf526d1481c4bfdd972754c782e827f8869))
+* **ui:** padroniza tabelas, campos e modal ([f23148d](https://github.com/conformia-bndes/conformia-platform/commit/f23148d1fd931b500496e6134f033d2494550c9c))
+
+
+### Documentacao
+
+* **demo:** adiciona runbook e notas de isolamento da demonstracao ([e709312](https://github.com/conformia-bndes/conformia-platform/commit/e709312e17ab903727b159434bdf191c69447aa2))
+* **demo:** atualiza dossie de readiness com veredito, ensaios e evidencias sanitizadas ([a355e28](https://github.com/conformia-bndes/conformia-platform/commit/a355e2874467a4688bf5527ed254bb6ef53d6cb4))
+* **demo:** registra ensaio 4 com provedor em HTTP 429 ([472b234](https://github.com/conformia-bndes/conformia-platform/commit/472b234197e0a35859fec4fc701a84be966a03bc))
+* **demo:** registra ensaio 5 com provedor em HTTP 429 ([f90a6a2](https://github.com/conformia-bndes/conformia-platform/commit/f90a6a289a3cb149b8c4ed2b09d1ccb236f3ca5d))
+* **demo:** registra ensaio 6 com modelo local no Ollama ([b06f2f3](https://github.com/conformia-bndes/conformia-platform/commit/b06f2f3b049ed001af38decd8bbe1d01495f9fee))
+* **demo:** registra ensaio 7 com qwen3.5:4b no Ollama ([808fdf2](https://github.com/conformia-bndes/conformia-platform/commit/808fdf2882d764e06fbf6bcaef874d97fde7890c))
+* **demo:** registra ensaio rehearsal-8 com qwen3.5 local ([9fe4df1](https://github.com/conformia-bndes/conformia-platform/commit/9fe4df18262a0648867a84f4c9babcf672d1d3a1))
+* **demo:** registra fechamento de L-04, L-05 e L-14 ([f351ffd](https://github.com/conformia-bndes/conformia-platform/commit/f351ffdfeda82cae2f233aaa7de04cf1140928bc))
+* **harness:** documenta contrato, estagios, codigos e limites do harness ([dfb3505](https://github.com/conformia-bndes/conformia-platform/commit/dfb35059d4153343a3903ce4c03870c45a5a7460))
+* **llm:** orcamento de tempo da avaliacao e fail-closed por orcamento ([5fd1b9f](https://github.com/conformia-bndes/conformia-platform/commit/5fd1b9f7205d5244ede65afb8fb79df87b0e650c))
+* **runbook:** documenta regras do probe LLM e variacao do veredito ([85bff73](https://github.com/conformia-bndes/conformia-platform/commit/85bff73a1cea0f025453508407980f183a0651e6))
+
 ## [1.1.3](https://github.com/conformia-bndes/conformia-platform/compare/v1.1.2...v1.1.3) (2026-12-02)
 
 
