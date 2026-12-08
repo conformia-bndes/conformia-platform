@@ -131,7 +131,9 @@ def _starts_or_ends_with_combining_mark(excerpt: str) -> bool:
     decomposed = unicodedata.normalize("NFD", excerpt)
     if not decomposed:
         return False
-    return unicodedata.category(decomposed[0]) == "Mn" or unicodedata.category(decomposed[-1]) == "Mn"
+    return (
+        unicodedata.category(decomposed[0]) == "Mn" or unicodedata.category(decomposed[-1]) == "Mn"
+    )
 
 
 def _touches_page_break(text: str, start: int, end: int) -> bool:
