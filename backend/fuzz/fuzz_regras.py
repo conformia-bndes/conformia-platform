@@ -114,8 +114,8 @@ def check(
     excerpt = text[start:end]
     # So trechos com tamanho minimo de citacao sao exigidos como fundamentados. Ficam de fora
     # trechos que tocam o marcador de pagina (nao sao conteudo do documento) e trechos que
-    # comecam ou terminam com marca combinante: a remocao de marcas depende do caractere anterior
-    # na string, que fora da fatia muda.
+    # comecam ou terminam com marca combinante, na forma decomposta: a remocao de marcas e a
+    # ordenacao canonica (NFD) dependem dos caracteres vizinhos, que fora da fatia mudam.
     excerpt_chars = len(_normalize_for_match(excerpt).replace(" ", ""))
     if (
         excerpt_chars >= MIN_GROUNDED_CITATION_CHARS
@@ -126,9 +126,14 @@ def check(
 
 
 def _starts_or_ends_with_combining_mark(excerpt: str) -> bool:
-    if not excerpt:
+    # NFD: um caractere composto (ex.: Ѐ) termina em marca combinante quando decomposto, e a
+    # reordenacao canonica desloca essa marca para alem da fatia.
+    decomposed = unicodedata.normalize("NFD", excerpt)
+    if not decomposed:
         return False
-    return unicodedata.category(excerpt[0]) == "Mn" or unicodedata.category(excerpt[-1]) == "Mn"
+    return (
+        unicodedata.category(decomposed[0]) == "Mn" or unicodedata.category(decomposed[-1]) == "Mn"
+    )
 
 
 def _touches_page_break(text: str, start: int, end: int) -> bool:
